@@ -1,0 +1,59 @@
+{
+    "##": "Inno Setup installer (installer/setup.iss). The 436MB setup bundles a relocatable Python 3.13 venv, so it is installed with /DIR into the Scoop version dir instead of being extracted. checkver uses the releases API because this repo pushes draft releases that leak into releases.atom.",
+    "version": "0.2.25",
+    "description": "Local-first terminal for charting, quantitative research and AI agents (charts, backtests, an embedded agent).",
+    "homepage": "https://github.com/TalyxTerminal/TalyxTerminal",
+    "license": {
+        "identifier": "Apache-2.0",
+        "url": "https://github.com/TalyxTerminal/TalyxTerminal/blob/main/LICENSE"
+    },
+    "notes": [
+        "启动方式: 开始菜单里的 'TALYX'（等同于 pythonw.exe -B -X utf8 \"$dir\\launch.py\"）。",
+        "用户数据固定写在 %LOCALAPPDATA%\\TALYX\\Data（不随版本目录），scoop uninstall 不会删除它。",
+        "自带更新会绕过 Scoop 原地覆盖安装，请在应用设置里关掉 '检查更新 / checkForUpdates'，升级统一用 scoop update talyx。",
+        "安装包带完整 Python 3.13 运行时，安装后约 1.35 GB / 5.4 万个文件；安装耗时 2-3 分钟属正常。"
+    ],
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/TalyxTerminal/TalyxTerminal/releases/download/v0.2.25/TALYX-Setup-x64.exe",
+            "hash": "5fd84ca54e65a5f8d0685c6eaa531e916186482a767a2400dd18392b5c8e2d38"
+        }
+    },
+    "installer": {
+        "script": [
+            "$installer = Join-Path $dir $fname",
+            "$argList = @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-', ('/DIR=\"' + $dir + '\"'))",
+            "$proc = Start-Process -FilePath $installer -ArgumentList $argList -Wait -PassThru",
+            "if ($proc.ExitCode -ne 0) { abort \"TALYX installer failed with exit code $($proc.ExitCode).\" }",
+            "if (!(Test-Path \"$dir\\unins000.exe\")) { abort 'TALYX installer did not produce unins000.exe.' }",
+            "Remove-Item $installer -Force",
+            "foreach ($folder in @([Environment]::GetFolderPath('Programs'), [Environment]::GetFolderPath('Desktop'))) { $link = Join-Path $folder 'TALYX.lnk'; if (Test-Path -LiteralPath $link) { Remove-Item -LiteralPath $link -Force } }"
+        ]
+    },
+    "uninstaller": {
+        "script": [
+            "$c=@((Join-Path $dir 'unins000.exe'))",
+            "foreach ($u in $c) { if (Test-Path -LiteralPath $u) { $p = Start-Process -FilePath $u -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait -PassThru; if ($p.ExitCode -ne 0) { abort \"TALYX uninstaller failed with exit code $($p.ExitCode).\" }; break } }"
+        ]
+    },
+    "shortcuts": [
+        [
+            ".venv\\Scripts\\pythonw.exe",
+            "TALYX",
+            "-B -X utf8 \"$dir\\launch.py\"",
+            "host\\desktop\\talyx.ico"
+        ]
+    ],
+    "checkver": "github",
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/TalyxTerminal/TalyxTerminal/releases/download/v$version/TALYX-Setup-x64.exe"
+            }
+        },
+        "hash": {
+            "url": "https://api.github.com/repos/TalyxTerminal/TalyxTerminal/releases/tags/v$version",
+            "regex": "\"name\":\\s*\"TALYX-Setup-x64\\.exe\"[\\s\\S]*?\"digest\":\\s*\"sha256:([0-9a-f]{64})\""
+        }
+    }
+}

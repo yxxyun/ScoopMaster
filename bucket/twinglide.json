@@ -1,0 +1,106 @@
+{
+    "version": "0.1.0-alpha.5",
+    "description": "TwinGlide 双游：Windows/macOS 原生局域网键鼠共享与系统音频转发，支持自动发现、双端配对和自动重连（Alpha 源码预览，安装时在本机构建）",
+    "homepage": "https://github.com/FantasticJerryFox/TwinGlide",
+    "license": {
+        "identifier": "GPL-2.0-only",
+        "url": "https://github.com/FantasticJerryFox/TwinGlide/blob/main/LICENSE"
+    },
+    "url": "https://github.com/FantasticJerryFox/TwinGlide/releases/download/v0.1.0-alpha.5/TwinGlide-0.1.0-alpha.5-source.zip",
+    "hash": "040dd40fe0d8cf81a4acb84e57b474a86045d4a1710ff422d36acdff5b517e5c",
+    "extract_dir": "TwinGlide",
+    "depends": "go",
+    "pre_install": [
+        "$ErrorActionPreference = 'Stop'",
+        "# 上游仅发布源码 zip，需在本机构建。要求 Go 与 .NET Framework 4.7.2+（Windows 自带 csc）。",
+        "if (-not (Get-Command go -ErrorAction SilentlyContinue)) {",
+        "    error 'TwinGlide 需要 Go 工具链构建。请先执行: scoop install go'",
+        "    throw 'go toolchain missing'",
+        "}",
+        "Push-Location $dir",
+        "try {",
+        "    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $dir 'scripts\\build-windows.ps1')",
+        "    if ($LASTEXITCODE -ne 0) { throw \"build-windows.ps1 exited with $LASTEXITCODE\" }",
+        "} finally { Pop-Location }",
+        "# 构建产物在 dist\\TwinGlide-windows-x64，拷到 $dir 根并删除源码与中间产物",
+        "$dist = Join-Path $dir 'dist\\TwinGlide-windows-x64'",
+        "if (-not (Test-Path (Join-Path $dist 'TwinGlide.exe'))) { throw 'build output missing TwinGlide.exe' }",
+        "Copy-Item -Path (Join-Path $dist '*') -Destination $dir -Recurse -Force",
+        "# 清理源码与构建目录，仅保留运行所需文件",
+        "$keep = @('TwinGlide.exe','TwinGlide.exe.config','TwinGlideAudio.exe','twinglide-agent.exe','engine','LICENSE','THIRD_PARTY_NOTICES.md','README.md','README.en.md','SECURITY.md','licenses','docs','Install.ps1','Install.cmd','Uninstall.ps1','Firewall.ps1')",
+        "Get-ChildItem -LiteralPath $dir -Force | Where-Object { $keep -notcontains $_.Name } | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue"
+    ],
+    "bin": [
+        [
+            "TwinGlide.exe",
+            "twinglide"
+        ]
+    ],
+    "shortcuts": [
+        [
+            "TwinGlide.exe",
+            "TwinGlide 双游"
+        ]
+    ],
+    "persist": "data",
+    "env_set": {
+        "TWINGLIDE_DATA_DIR": "$persist_dir\\data"
+    },
+    "post_install": [
+        "$ErrorActionPreference = 'Stop'",
+        "# 幂等配置防火墙：仅首次（persist 为空）提示并执行；升级时不再重复弹 UAC",
+        "$marker = Join-Path $persist_dir 'data\\.firewall-done'",
+        "if (-not (Test-Path -LiteralPath $marker)) {",
+        "    $sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value",
+        "    $appPath = $dir",
+        "    $dataPath = Join-Path $persist_dir 'data'",
+        "    New-Item -ItemType Directory -Path $dataPath -Force | Out-Null",
+        "    $fw = Join-Path $dir 'Firewall.ps1'",
+        "    $arguments = @('-NoProfile','-ExecutionPolicy','Bypass','-File',(\"`\"$fw`\"\"),'-AppPath',(\"`\"$appPath`\"\"),'-DataPath',(\"`\"$dataPath`\"\"),'-OwnerSid',$sid)",
+        "    $process = Start-Process powershell.exe -WindowStyle Hidden -Verb RunAs -ArgumentList $arguments -PassThru -Wait",
+        "    if ($process.ExitCode -ne 0) {",
+        "        warn '防火墙规则配置未完成，可能 TwinGlide 无法被局域网发现。可手动以管理员运行 Firewall.ps1'",
+        "    } else {",
+        "        New-Item -ItemType File -Path $marker -Force | Out-Null",
+        "        info '防火墙规则已创建（仅 TCP/UDP 59120-59122 局域网）'",
+        "    }",
+        "}",
+        "# 旧数据迁移：若 %LOCALAPPDATA%\\TwinGlide 已有数据且 persist 为空，拷贝一次（copy 而非 move，源保留）",
+        "$legacy = Join-Path $env:LOCALAPPDATA 'TwinGlide'",
+        "$target = Join-Path $persist_dir 'data'",
+        "if ((Test-Path -LiteralPath $legacy) -and -not (Get-ChildItem -LiteralPath $target -Force -ErrorAction SilentlyContinue)) {",
+        "    Copy-Item -Path (Join-Path $legacy '*') -Destination $target -Recurse -Force -ErrorAction SilentlyContinue",
+        "    info \"已将 $legacy 中的旧数据拷贝到 persist（源目录保留，可手动删除）\"",
+        "}"
+    ],
+    "pre_uninstall": [
+        "# 移除防火墙规则（提权执行）",
+        "$sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value",
+        "$fw = Join-Path $dir 'Firewall.ps1'",
+        "if (Test-Path -LiteralPath $fw) {",
+        "    $dataPath = Join-Path $persist_dir 'data'",
+        "    $arguments = @('-NoProfile','-ExecutionPolicy','Bypass','-File',(\"`\"$fw`\"\"),'-AppPath',(\"`\"$dir`\"\"),'-DataPath',(\"`\"$dataPath`\"\"),'-OwnerSid',$sid,'-Remove')",
+        "    $process = Start-Process powershell.exe -WindowStyle Hidden -Verb RunAs -ArgumentList $arguments -PassThru -Wait",
+        "    if ($process.ExitCode -ne 0) { warn '防火墙规则移除失败，可手动以管理员运行 Firewall.ps1 -Remove' }",
+        "}",
+        "# 移除开机启动项（上游 Install.ps1 写入 Startup 文件夹）",
+        "$startup = Join-Path ([Environment]::GetFolderPath('Startup')) 'TwinGlide.lnk'",
+        "if (Test-Path -LiteralPath $startup) { Remove-Item -LiteralPath $startup -Force -ErrorAction SilentlyContinue }"
+    ],
+    "checkver": "github",
+    "autoupdate": {
+        "url": "https://github.com/FantasticJerryFox/TwinGlide/releases/download/v$version/TwinGlide-$version-source.zip",
+        "hash": {
+            "url": "https://github.com/FantasticJerryFox/TwinGlide/releases/download/v$version/TwinGlide-$version-source-SHA256SUMS.txt",
+            "regex": "$sha256"
+        }
+    },
+    "notes": [
+        "Alpha 版本：上游仅发布源码 zip，没有预编译 Windows 二进制包，本清单在 scoop install 时在你机器上构建（需要 Go，scoop 已通过 depends 声明；编译约 3-8 分钟，首次还要下载 deskflow 引擎约 30MB）。",
+        "数据目录：通过用户环境变量 TWINGLIDE_DATA_DIR 重定向到 persist\\twinglide\\data（即 apps\\twinglide\\current\\data 的 junction 目标），设备身份/配对状态/设置都在这里；scoop uninstall 不带 -p 时数据保留。首次安装若 %LOCALAPPDATA%\\TwinGlide 已有旧数据，post_install 会在 persist 为空时拷贝一次（源目录保留）。",
+        "防火墙：首次安装会弹一次 UAC，创建仅允许 UDP 59120、TCP 59121/59122 局域网入站的规则。卸载时再次弹 UAC 移除规则。",
+        "开机自启：双游的「登录自启」偏好在应用内开启（个性化页），由应用写入 Startup 文件夹的 TwinGlide.lnk，参数 --background。卸载时若该快捷方式存在会一并删除。",
+        "需要 .NET Framework 4.7.2 或更新（Windows 10/11 自带）。",
+        "使用限制：仅支持一对电脑；Windows 桌面模式下不支持 UAC/锁屏/登录前安全桌面。完整限制见仓库 README 与 docs/VALIDATION.md。"
+    ]
+}

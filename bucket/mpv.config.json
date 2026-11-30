@@ -1,0 +1,46 @@
+{
+    "homepage": "https://github.com/akFace/mpv.config",
+    "version": "1.9.33",
+    "description": "Chinese modernz theme and configuration pack for mpv",
+    "license": "LGPL-2.1-only",
+    "url": "https://github.com/akFace/mpv.config/releases/download/v1.9.33/modernz_zh.zip",
+    "hash": "9b692d7384e38f295d6b8c521782222cab512f2066baca9dba17025ec55e2b0a",
+    "depends": [
+        "mpv"
+    ],
+    "post_install": [
+        "$mpvDir = \"$(appdir mpv)\\current\"",
+        "$configDir = Join-Path $mpvDir 'portable_config'",
+        "if (!(Test-Path -LiteralPath $configDir)) { New-Item -ItemType Directory -Path $configDir -Force | Out-Null }",
+        "Get-ChildItem -LiteralPath $dir -Force | Copy-Item -Destination $configDir -Recurse -Force"
+    ],
+    "pre_uninstall": [
+        "if ($cmd -ne 'uninstall') { return }",
+        "$mpvDir = \"$(appdir mpv)\\current\"",
+        "$configDir = Join-Path $mpvDir 'portable_config'",
+        "if (!(Test-Path -LiteralPath $configDir -PathType Container)) { return }",
+        "Get-ChildItem -LiteralPath $dir -File -Recurse -Force | ForEach-Object {",
+        "    $relativePath = $_.FullName.Substring($dir.TrimEnd('\\').Length).TrimStart('\\')",
+        "    $target = Join-Path $configDir $relativePath",
+        "    if (Test-Path -LiteralPath $target -PathType Leaf) {",
+        "        $sourceHash = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash",
+        "        $targetHash = (Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash",
+        "        if ($sourceHash -eq $targetHash) {",
+        "            Remove-Item -LiteralPath $target -Force",
+        "        }",
+        "    }",
+        "}",
+        "$directories = Get-ChildItem -LiteralPath $configDir -Directory -Recurse -Force | Sort-Object { $_.FullName.Length } -Descending",
+        "foreach ($directory in $directories) {",
+        "    if ((Get-ChildItem -LiteralPath $directory.FullName -Force | Measure-Object).Count -eq 0) {",
+        "        Remove-Item -LiteralPath $directory.FullName -Force",
+        "    }",
+        "}"
+    ],
+    "checkver": {
+        "github": "https://github.com/akFace/mpv.config"
+    },
+    "autoupdate": {
+        "url": "https://github.com/akFace/mpv.config/releases/download/v$version/modernz_zh.zip"
+    }
+}
