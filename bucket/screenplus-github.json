@@ -5,15 +5,19 @@
     "license": "MIT",
     "url": "https://github.com/CoolNinja2009/ScreenPlus/releases/download/v2.8.7/ScreenPlus-2.8.7-win-x64-portable.zip",
     "hash": "9c2832b5ea115b3c0e0b522416145addfd6ee77e0012f4be10f86c577d707bf8",
+    "pre_install": [
+        "if (-not (Test-Path -LiteralPath (Join-Path $dir 'ScreenPlus.exe') -PathType Leaf)) { throw 'ScreenPlus.exe was not found in the extracted archive.' }",
+        "$dataPath = Join-Path $persist_dir 'data'",
+        "$launcherPath = Join-Path $dir 'ScreenPlus-Scoop.cmd'",
+        "$launcherContent = @('@echo off', 'setlocal', ('set ' + [char]34 + 'SCREENPLUS_DATA_DIR=' + $dataPath + [char]34), ([char]34 + '%~dp0ScreenPlus.exe' + [char]34 + ' %*'), 'exit /b %errorlevel%')",
+        "Set-Content -LiteralPath $launcherPath -Value $launcherContent -Encoding ASCII"
+    ],
     "shortcuts": [
         [
-            "ScreenPlus.exe",
+            "ScreenPlus-Scoop.cmd",
             "Screen+"
         ]
     ],
-    "env_set": {
-        "SCREENPLUS_DATA_DIR": "$persist_dir\\data"
-    },
     "persist": "data",
     "checkver": {
         "url": "https://gitlab.com/api/v4/projects/screenplus-group%2Fscreenplus/releases/permalink/latest",
@@ -27,5 +31,15 @@
             "jsonpath": "$.assets[?(@.name == 'ScreenPlus-$version-win-x64-portable.zip')].digest"
         }
     },
-    "notes": "CoolNinja2009/ScreenPlus is the GitHub release mirror used by the original ScreenPlus-group/ScreenPlus GitLab project. Both publish the same Screen+ application. GitLab release assets link to the GitHub mirror; the GitLab download URL serves an HTML redirect page rather than the ZIP, so Scoop downloads the binary from GitHub directly while GitLab remains the version and upstream source. This single manifest avoids duplicate Scoop installations."
+    "post_install": [
+        "$dataPath = Join-Path $persist_dir 'data'",
+        "$scope = if ($global) { 'Machine' } else { 'User' }",
+        "$configuredData = [Environment]::GetEnvironmentVariable('SCREENPLUS_DATA_DIR', $scope)",
+        "if ([string]::Equals($configuredData, $dataPath, [StringComparison]::OrdinalIgnoreCase)) { [Environment]::SetEnvironmentVariable('SCREENPLUS_DATA_DIR', $null, $scope) }",
+        "if ([string]::Equals($env:SCREENPLUS_DATA_DIR, $dataPath, [StringComparison]::OrdinalIgnoreCase)) { Remove-Item Env:SCREENPLUS_DATA_DIR }"
+    ],
+    "notes": [
+        "The Start Menu shortcut sets SCREENPLUS_DATA_DIR for this launch only, using this manifest's Scoop persistent data folder. No user-wide environment variable is set.",
+        "The post-install hook removes the old Scoop-managed SCREENPLUS_DATA_DIR value when it still points to this manifest's former persistent path."
+    ]
 }

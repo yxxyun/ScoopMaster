@@ -1,0 +1,111 @@
+{
+    "version": "37.0.3",
+    "description": "Android SDK Platform-Tools from Google: adb (debugging, app install and removal, shell, file transfer over USB or Wi-Fi) and fastboot (flashing in bootloader mode).",
+    "homepage": "https://developer.android.com/tools/releases/platform-tools",
+    "license": {
+        "identifier": "Proprietary",
+        "url": "https://developer.android.com/studio/terms"
+    },
+    "notes": [
+        "Commands: adb, fastboot, etc1tool, hprof-conv. The 'Android SDK Platform-Tools' shortcut in Scoop Apps",
+        "shows the versions and common commands and waits for a key.",
+        "Windows needs a USB driver for adb and fastboot: Google phones get it from gesu/Google-USB-Driver,",
+        "other phones usually from their maker (or bind Google's driver by hand, see that package's notes).",
+        "",
+        "adb keeps its keys (adbkey, adbkey.pub) in %USERPROFILE%\\.android, outside the Scoop folder:",
+        "they survive updates, and 'scoop uninstall' leaves them, so paired phones stay authorised.",
+        "",
+        "Only one adb server can run: if another adb (Android Studio, a phone tool with its own copy) of a",
+        "different version starts, the two kill each other's server ('adb server version doesn't match this client').",
+        "Stop the other one with its own 'adb kill-server' first.",
+        "",
+        "The adb server keeps running after any adb command. Run 'adb kill-server' before 'scoop update platform-tools':",
+        "Scoop skips the update while it runs ('scoop uninstall' stops it by itself)."
+    ],
+    "suggest": {
+        "Google USB Driver": "gesu/Google-USB-Driver"
+    },
+    "url": "https://dl.google.com/android/repository/platform-tools_r37.0.3-win.zip",
+    "hash": "sha1:7fea85bc18d0480bc81d3603952d666f49496e5a",
+    "extract_dir": "platform-tools",
+    "pre_install": [
+        "# main/adb puts the same adb.exe and fastboot.exe on the PATH: only one of the two may be installed.",
+        "if ($cmd -eq 'install' -and (installed 'adb') -and $env:GESU_ALLOW_EXISTING -ne '1') {",
+        "  error \"adb from Scoop's Main bucket is installed and puts the same adb and fastboot on the PATH. Run 'scoop uninstall adb' first, or run `$env:GESU_ALLOW_EXISTING = '1' and install again to keep both (the one installed last owns the adb and fastboot shims). Scoop has already downloaded and unpacked ${app}: run 'scoop uninstall $app' or simply install again, which cleans that up.\"",
+        "  break",
+        "}"
+    ],
+    "installer": {
+        "script": [
+            "# adb and fastboot print help and exit at once, so the shortcut opens this micro-launcher instead.",
+            "$lines = @(",
+            "  '@ECHO OFF',",
+            "  ':: Android SDK Platform-Tools: shows the versions and common commands, then waits for a key.',",
+            "  ':: Written by the gesu Scoop bucket at install time.',",
+            "  'ECHO Android SDK Platform-Tools: adb and fastboot from Google.',",
+            "  'ECHO Run them from any console as adb and fastboot.',",
+            "  'ECHO.',",
+            "  'CALL \"%~dp0adb.exe\" version',",
+            "  'ECHO.',",
+            "  'CALL \"%~dp0fastboot.exe\" --version',",
+            "  'ECHO.',",
+            "  'ECHO Examples:',",
+            "  'ECHO   adb devices -l',",
+            "  'ECHO       Lists connected phones; accept the prompt on the phone the first time',",
+            "  'ECHO   adb shell pm list packages -s',",
+            "  'ECHO       Lists system apps',",
+            "  'ECHO   adb shell pm uninstall -k --user 0 ^<package^>',",
+            "  'ECHO       Removes an app for the current user (restore: cmd package install-existing ^<package^>)',",
+            "  'ECHO   adb pair ^<ip^>:^<port^>  then  adb connect ^<ip^>:^<port^>',",
+            "  'ECHO       Wireless debugging (Android 11 or newer)',",
+            "  'ECHO   adb reboot bootloader',",
+            "  'ECHO       Reboots into bootloader (fastboot) mode',",
+            "  'ECHO   fastboot devices',",
+            "  'ECHO       Lists phones in bootloader mode',",
+            "  'ECHO   adb kill-server',",
+            "  'ECHO       Stops the adb server, e.g. before another tool with its own adb',",
+            "  'ECHO.',",
+            "  'ECHO Run adb help or fastboot --help for every option.',",
+            "  'ECHO.',",
+            "  'PAUSE',",
+            "  ''",
+            ")",
+            "[IO.File]::WriteAllText(\"$dir\\platform-tools.cmd\", ($lines -join \"`r`n\") + \"`r`n\")"
+        ]
+    },
+    "bin": [
+        "adb.exe",
+        "fastboot.exe",
+        "etc1tool.exe",
+        "hprof-conv.exe"
+    ],
+    "shortcuts": [
+        [
+            "platform-tools.cmd",
+            "Android SDK Platform-Tools"
+        ]
+    ],
+    "pre_uninstall": [
+        "# The adb server keeps running in the background after any adb command, and Scoop refuses to uninstall",
+        "# while it runs from the app folder. Scoop runs this hook before that check on uninstall (on update the",
+        "# check comes first, hence the note). Stop the server only if it is this package's, not another adb's;",
+        "# it may run through 'current' or the version folder, so match the whole app folder.",
+        "$adb = \"$dir\\adb.exe\"",
+        "$appRoot = Split-Path $dir",
+        "if (Get-Process adb -ErrorAction SilentlyContinue | Where-Object { $_.Path -like \"$appRoot\\*\" }) {",
+        "  & $adb kill-server 2>$null | Out-Null",
+        "  Start-Sleep -Seconds 1",
+        "}"
+    ],
+    "checkver": {
+        "url": "https://dl.google.com/android/repository/repository2-3.xml",
+        "regex": "platform-tools_r([\\d.]+)-win\\.zip"
+    },
+    "autoupdate": {
+        "url": "https://dl.google.com/android/repository/platform-tools_r$version-win.zip",
+        "hash": {
+            "url": "https://dl.google.com/android/repository/repository2-3.xml",
+            "regex": "<checksum type=\"sha1\">([a-fA-F0-9]{40})</checksum>\\s*<url>$basename</url>"
+        }
+    }
+}

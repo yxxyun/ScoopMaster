@@ -1,0 +1,165 @@
+{
+    "version": "3.62-20261126.1825",
+    "description": "EDLClient (bkerler/edl): Qualcomm Sahara and Firehose client for devices in EDL mode. Reads, writes and erases partitions and whole flash, peeks and pokes memory, runs Firehose XML; a FLOSS alternative to QFIL.",
+    "homepage": "https://github.com/bkerler/edl",
+    "license": {
+        "identifier": "GPL-3.0-only",
+        "url": "https://github.com/bkerler/edl/blob/HEAD/LICENSE"
+    },
+    "notes": [
+        "Tracks upstream master, not releases: the version is the version in pyproject.toml plus the UTC time of the commit.",
+        "",
+        "Install needs internet access: uv downloads a private Python 3.14 (x64, also on ARM64, because the bundled",
+        "libusb is x64 only) into the app folder, and the packages pinned in upstream's uv.lock from PyPI.",
+        "pylzma is left out: it has no Windows wheel (it would need a C compiler) and edl never imports it.",
+        "",
+        "Firehose loaders come from gesu/EDLClient-Loaders (a dependency), linked into the app folder as 'Loaders'.",
+        "",
+        "USB driver: bind WinUSB to the device in EDL mode (05c6:9008) with Zadig (suggested gesu/Zadig), or install",
+        "UsbDk (suggested gesu/UsbDk) and keep the Qualcomm serial driver. With only the serial driver, use --serial.",
+        "",
+        "Writing and erasing change the device and can brick it: back up first (edl rl dumps --genxml)."
+    ],
+    "depends": [
+        "uv",
+        "gesu/EDLClient-Loaders"
+    ],
+    "suggest": {
+        "USB access": [
+            "gesu/Zadig",
+            "gesu/UsbDk"
+        ]
+    },
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/bkerler/edl/archive/2ce7cf2d8e7767e0d7f1bba9b25905a5095f85c4.zip",
+            "hash": "ee2b21a322896cce92537a6052735f9af207a9edd2408d96c7afbcf4c2338799"
+        },
+        "arm64": {
+            "url": "https://github.com/bkerler/edl/archive/2ce7cf2d8e7767e0d7f1bba9b25905a5095f85c4.zip",
+            "hash": "ee2b21a322896cce92537a6052735f9af207a9edd2408d96c7afbcf4c2338799"
+        }
+    },
+    "extract_dir": "edl-2ce7cf2d8e7767e0d7f1bba9b25905a5095f85c4",
+    "installer": {
+        "script": [
+            "# There is no Windows build: uv installs the source from $dir with the dependency versions pinned in",
+            "# upstream's uv.lock into a virtual environment in the app folder, on a private Python kept there too, so",
+            "# updates of Scoop's own python cannot break it. The Python is x64 also on ARM64 (runs emulated), because",
+            "# the libusb-1.0.dll bundled with edl is x64 only. The install stays editable (uv's default): edl looks for",
+            "# its loaders in 'Loaders' next to the edlclient package, which only exists like that in the source folder.",
+            "$uv = \"$(appdir uv $global)\\current\\uv.exe\"",
+            "$vars = @{",
+            "    UV_PYTHON_INSTALL_DIR      = \"$dir\\python\"",
+            "    UV_PROJECT_ENVIRONMENT     = \"$dir\\venv\"",
+            "    UV_PYTHON_INSTALL_BIN      = '0'",
+            "    UV_PYTHON_INSTALL_REGISTRY = '0'",
+            "}",
+            "foreach ($v in $vars.Keys) { Set-Item \"env:$v\" $vars[$v] }",
+            "try {",
+            "    # pylzma has no wheels (its sdist needs a C compiler) and nothing in edl imports it.",
+            "    & $uv sync --project \"$dir\" --frozen --no-dev --no-install-package pylzma --managed-python --python cpython-3.14-windows-x86_64-none",
+            "    if ($LASTEXITCODE) { throw \"uv sync failed with exit code $LASTEXITCODE\" }",
+            "} finally {",
+            "    foreach ($v in $vars.Keys) { Remove-Item \"env:$v\" -ErrorAction SilentlyContinue }",
+            "}",
+            "# The loaders submodule is not in GitHub's archive: link gesu/EDLClient-Loaders in its place, through its",
+            "# 'current' folder, so that loader updates need no reinstall of EDLClient.",
+            "$loaders = \"$(appdir EDLClient-Loaders $global)\\current\"",
+            "if (Test-Path -LiteralPath \"$dir\\Loaders\") { Remove-Item -LiteralPath \"$dir\\Loaders\" -Recurse -Force }",
+            "New-Item -ItemType Junction -Path \"$dir\\Loaders\" -Target $loaders | Out-Null"
+        ]
+    },
+    "post_install": [
+        "# edl prints its usage and exits at once, so the 'EDLClient' shortcut opens this micro-launcher instead.",
+        "$lines = @(",
+        "  '@ECHO OFF',",
+        "  ':: EDLClient: shows what edl does and how to run it, then waits for a key.',",
+        "  ':: Written by the gesu Scoop bucket at install time.',",
+        "  'ECHO EDLClient (bkerler/edl) talks to Qualcomm devices in EDL mode (USB 05c6:9008) over Sahara and Firehose:',",
+        "  'ECHO it reads, writes and erases partitions and whole flash, and picks a Firehose loader from gesu/EDLClient-Loaders.',",
+        "  'ECHO Run it from any console as edl.',",
+        "  'ECHO.',",
+        "  'ECHO Examples:',",
+        "  'ECHO   edl printgpt',",
+        "  'ECHO       Partition table of a device with eMMC (add --memory=ufs for UFS)',",
+        "  'ECHO   edl rl dumps --skip=userdata --genxml',",
+        "  'ECHO       Backs up every partition except userdata into dumps, with rawprogram0.xml',",
+        "  'ECHO   edl r boot_a boot.img',",
+        "  'ECHO       Reads one partition into a file',",
+        "  'ECHO   edl w boot_a boot.img',",
+        "  'ECHO       Writes a file to a partition',",
+        "  'ECHO   edl --loader=prog_firehose.elf printgpt',",
+        "  'ECHO       Uses your own Firehose loader when none in the collection fits',",
+        "  'ECHO   edl reset',",
+        "  'ECHO       Reboots the device',",
+        "  'ECHO.',",
+        "  'ECHO USB: bind WinUSB to the 9008 device with Zadig, or install UsbDk and keep the Qualcomm serial driver;',",
+        "  'ECHO with only the serial driver, add --serial (or --portname=\\\\.\\COM5).',",
+        "  'ECHO Writing and erasing can brick the device: back up first.',",
+        "  'ECHO.',",
+        "  'ECHO Run edl -h for every command and option.',",
+        "  'ECHO.',",
+        "  'PAUSE',",
+        "  ''",
+        ")",
+        "[IO.File]::WriteAllText(\"$dir\\EDLClient.cmd\", ($lines -join \"`r`n\") + \"`r`n\")"
+    ],
+    "pre_uninstall": [
+        "# Delete only the junction to the loaders before Scoop removes the app folder, never the files it points to.",
+        "$link = Get-Item -LiteralPath \"$dir\\Loaders\" -Force -ErrorAction SilentlyContinue",
+        "if ($link -and $link.LinkType -eq 'Junction') { [IO.Directory]::Delete($link.FullName) }"
+    ],
+    "bin": [
+        "venv\\Scripts\\edl.exe",
+        "venv\\Scripts\\qc_diag.exe",
+        "venv\\Scripts\\sierrakeygen.exe",
+        [
+            "venv\\Scripts\\boottodwnload.exe",
+            "edl_boottodwnload"
+        ],
+        [
+            "venv\\Scripts\\enableadb.exe",
+            "edl_enableadb"
+        ],
+        [
+            "venv\\Scripts\\fhloaderparse.exe",
+            "edl_fhloaderparse"
+        ],
+        [
+            "venv\\Scripts\\beagle_to_loader.exe",
+            "edl_beagle_to_loader"
+        ]
+    ],
+    "shortcuts": [
+        [
+            "EDLClient.cmd",
+            "EDLClient"
+        ]
+    ],
+    "checkver": {
+        "script": [
+            "# Upstream's releases stop at 3.52.1 while master moves on (pyproject.toml says 3.62), so the version",
+            "# is the version in master's pyproject.toml plus the UTC time of the newest commit, which the URL is pinned to.",
+            "$headers = @{}",
+            "$token = Get-GitHubToken",
+            "if ($token) { $headers['Authorization'] = \"token $token\" }",
+            "$project = (Invoke-WebRequest -UseBasicParsing 'https://raw.githubusercontent.com/bkerler/edl/master/pyproject.toml').Content",
+            "$commit = (Invoke-WebRequest -UseBasicParsing -Headers $headers 'https://api.github.com/repos/bkerler/edl/commits/master').Content",
+            "\"$project`n$commit\""
+        ],
+        "regex": "(?m)^version\\s*=\\s*\"(?<tag>[\\d.]+)\"[\\s\\S]*?\"sha\":\\s*\"(?<sha>[0-9a-f]{40})\"[\\s\\S]*?\"committer\":\\s*\\{[^}]*?\"date\":\\s*\"(?<y>\\d{4})-(?<m>\\d\\d)-(?<d>\\d\\d)T(?<hh>\\d\\d):(?<mm>\\d\\d)",
+        "replace": "${tag}-${y}${m}${d}.${hh}${mm}"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/bkerler/edl/archive/$matchSha.zip"
+            },
+            "arm64": {
+                "url": "https://github.com/bkerler/edl/archive/$matchSha.zip"
+            }
+        },
+        "extract_dir": "edl-$matchSha"
+    }
+}

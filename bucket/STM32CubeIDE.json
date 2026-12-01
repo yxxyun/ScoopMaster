@@ -1,0 +1,95 @@
+{
+    "version": "2.3.0",
+    "description": "STMicroelectronics' Eclipse-based C/C++ IDE for STM32 microcontrollers and microprocessors, with GCC and Clang toolchains and ST-LINK and J-Link debugging. Installs from the zip you download from st.com (myST login).",
+    "homepage": "https://www.st.com/en/development-tools/stm32cubeide.html",
+    "license": {
+        "identifier": "Freeware",
+        "url": "https://www.st.com/resource/en/license_agreement/dm00218346.pdf"
+    },
+    "notes": [
+        "Scoop cannot download STM32CubeIDE: ST gives it out only to signed-in myST users (or by an e-mailed link).",
+        "Before 'scoop install' and before each 'scoop update', download STM32CubeIDE-Win 2.3.0 from",
+        "https://www.st.com/en/development-tools/stm32cubeide.html (Get Software) and leave the zip in your Downloads",
+        "folder (or put it into %USERPROFILE%\\scoop\\cache). Without it, 'scoop update' stops before removing anything.",
+        "To keep updating inside the IDE instead (Help > Check for Updates), run: scoop hold STM32CubeIDE",
+        "",
+        "Portable: the zip is checked for ST's signature and unpacked with 7-Zip; ST's installer never runs.",
+        "No drivers are installed. The ST-LINK and SEGGER J-Link driver setups from the installer are kept in",
+        "%USERPROFILE%\\scoop\\apps\\STM32CubeIDE\\current\\setup: run the ones you need as administrator.",
+        "",
+        "The workspace (%USERPROFILE%\\STM32CubeIDE) and firmware packages (%USERPROFILE%\\STM32Cube\\Repository) live in",
+        "your profile and survive updates and 'scoop uninstall'. In-IDE updates and plug-ins go into the app folder",
+        "and are replaced by the next 'scoop update'."
+    ],
+    "architecture": {
+        "64bit": {
+            "url": "https://raw.githubusercontent.com/Gesugao-san/scoop-bucket/HEAD/scripts/stm32cubeide/Scoop-README.txt",
+            "hash": "3686119dd6901c1fbd9ec7c42d1792cfe511526e3018c719a1b0b96c6ca36274"
+        }
+    },
+    "pre_install": [
+        "# A copy from ST's installer can stay: versions of STM32CubeIDE run side by side, and 'scoop uninstall' never touches it.",
+        "$roots = 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall', 'HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall', 'HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall'",
+        "$stCopies = @(Get-ChildItem $roots -ErrorAction SilentlyContinue | Get-ItemProperty -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -like 'STM32CubeIDE*' })",
+        "foreach ($stCopy in $stCopies) {",
+        "    $where = if ($stCopy.InstallLocation) { \" in '$($stCopy.InstallLocation -replace [regex]::Escape($env:USERPROFILE), '%USERPROFILE%')'\" } else { '' }",
+        "    warn \"$($stCopy.DisplayName) is also installed by ST's installer$where. Both copies work side by side and share your workspace; 'scoop uninstall' leaves that copy alone.\"",
+        "}"
+    ],
+    "installer": {
+        "script": [
+            "# The IDE comes from the zip the user downloaded from st.com: the helper finds it, checks ST's signature and",
+            "# unpacks it with Scoop's Expand-7zipArchive (named here so that Scoop installs 7-Zip first).",
+            "$tool = Join-Path (Find-BucketDirectory -Name $bucket -Root) 'scripts\\stm32cubeide\\Install-STM32CubeIDE.ps1'",
+            "try {",
+            "    & $tool -Action Install -Version $version -Destination $dir | ForEach-Object { info $_ }",
+            "} catch {",
+            "    error $_.Exception.Message",
+            "    if ($cmd -eq 'install') { error \"Scoop counts this install as failed; the next 'scoop install $app' cleans it up first (or run 'scoop uninstall $app').\" }",
+            "    break",
+            "}"
+        ]
+    },
+    "pre_uninstall": [
+        "# 'scoop update' stops here, before the installed version is removed, until the new version's zip is downloaded.",
+        "# Scoop sets $version to the new version during an update.",
+        "if ($cmd -ne 'update') { return }",
+        "$tool = Join-Path (Find-BucketDirectory -Name $bucket -Root) 'scripts\\stm32cubeide\\Install-STM32CubeIDE.ps1'",
+        "# Without the helper (e.g. the bucket was removed) let Scoop go on: the install step reports the problem.",
+        "if (!(Test-Path -LiteralPath $tool)) { return }",
+        "try {",
+        "    $null = & $tool -Action Check -Version $version",
+        "} catch {",
+        "    error $_.Exception.Message",
+        "    error \"Nothing was changed. To skip $app in 'scoop update *' until then (or for good, if you update inside the IDE): scoop hold $app\"",
+        "    break",
+        "}"
+    ],
+    "shortcuts": [
+        [
+            "stm32cubeide.exe",
+            "STM32CubeIDE"
+        ]
+    ],
+    "checkver": {
+        "url": "https://raw.githubusercontent.com/archlinux/aur/stm32cubeide/.SRCINFO",
+        "regex": "pkgver = ([\\d.]+)"
+    },
+    "autoupdate": {
+        "notes": [
+            "Scoop cannot download STM32CubeIDE: ST gives it out only to signed-in myST users (or by an e-mailed link).",
+            "Before 'scoop install' and before each 'scoop update', download STM32CubeIDE-Win $version from",
+            "https://www.st.com/en/development-tools/stm32cubeide.html (Get Software) and leave the zip in your Downloads",
+            "folder (or put it into %USERPROFILE%\\scoop\\cache). Without it, 'scoop update' stops before removing anything.",
+            "To keep updating inside the IDE instead (Help > Check for Updates), run: scoop hold STM32CubeIDE",
+            "",
+            "Portable: the zip is checked for ST's signature and unpacked with 7-Zip; ST's installer never runs.",
+            "No drivers are installed. The ST-LINK and SEGGER J-Link driver setups from the installer are kept in",
+            "%USERPROFILE%\\scoop\\apps\\STM32CubeIDE\\current\\setup: run the ones you need as administrator.",
+            "",
+            "The workspace (%USERPROFILE%\\STM32CubeIDE) and firmware packages (%USERPROFILE%\\STM32Cube\\Repository) live in",
+            "your profile and survive updates and 'scoop uninstall'. In-IDE updates and plug-ins go into the app folder",
+            "and are replaced by the next 'scoop update'."
+        ]
+    }
+}

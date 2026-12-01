@@ -1,24 +1,76 @@
 {
-  "version": "0.2.3",
-  "description": "Personal YouTube music downloader with a Y2K retro aesthetic",
-  "homepage": "https://github.com/Margarets00/mixtape",
-  "license": "MIT",
-  "url": "https://github.com/Margarets00/mixtape/releases/download/v0.2.3/mixtape_0.2.3_x64-setup-np.exe",
-  "hash": "e34b0f6f9219b0a705d5f8c82cdb01f20db70235abf9eee49530cac2b2b38bbc",
-  "installer": {
-    "script": "$dir\\mixtape_$version_x64-setup-np.exe /S"
-  },
-  "suggest": {
-    "yt-dlp": "main/yt-dlp",
-    "ffmpeg": "main/ffmpeg"
-  },
-  "checkver": {
-    "github": "https://github.com/Margarets00/mixtape"
-  },
-  "autoupdate": {
-    "url": "https://github.com/Margarets00/mixtape/releases/download/v$version/mixtape_$version_x64-setup-np.exe",
-    "hash": {
-      "url": "https://github.com/Margarets00/mixtape/releases/download/v$version/mixtape_$version_x64-setup-np.exe.sha256"
-    }
-  }
+    "version": "1.2",
+    "description": "Portable Windows music player with online search, playlists, lyrics, and offline library.",
+    "homepage": "https://github.com/Lorine-ui/Mixtape",
+    "license": "MIT",
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/Lorine-ui/Mixtape/releases/download/v1.2/Mixtape.exe",
+            "hash": "91639b266cdd02c1ea018448630a6c8f98436884b87265500814908834e589bd"
+        }
+    },
+    "shortcuts": [
+        [
+            "Mixtape.exe",
+            "Mixtape"
+        ]
+    ],
+    "persist": "data",
+    "post_install": [
+        "$appDataPath = Join-Path $env:APPDATA 'Mixtape'",
+        "$persistedPath = Join-Path $persist_dir 'data'",
+        "$markerPath = Join-Path $persistedPath '.scoop-managed'",
+        "New-Item -ItemType Directory -Path $persistedPath -Force | Out-Null",
+        "if (Test-Path -LiteralPath $appDataPath) {",
+        "    $appDataItem = Get-Item -LiteralPath $appDataPath -Force",
+        "    if (($appDataItem.Attributes -band [IO.FileAttributes]::ReparsePoint) -eq 0) {",
+        "        $legacyItems = @(Get-ChildItem -LiteralPath $appDataPath -Force)",
+        "        $persistedItems = @(Get-ChildItem -LiteralPath $persistedPath -Force)",
+        "        if ($legacyItems.Count -gt 0) {",
+        "            if ($persistedItems.Count -eq 0) {",
+        "                foreach ($item in $legacyItems) { Move-Item -LiteralPath $item.FullName -Destination $persistedPath -Force }",
+        "                Remove-Item -LiteralPath $appDataPath -Force",
+        "            } else {",
+        "                $backupPath = Join-Path $persist_dir ('legacy-data-' + (Get-Date -Format 'yyyyMMddHHmmss'))",
+        "                Move-Item -LiteralPath $appDataPath -Destination $backupPath",
+        "            }",
+        "        } else {",
+        "            Remove-Item -LiteralPath $appDataPath -Force",
+        "        }",
+        "    }",
+        "}",
+        "Set-Content -LiteralPath $markerPath -Value 'kirobucket-managed-mixtape-data' -Encoding utf8",
+        "if (-not (Test-Path -LiteralPath $appDataPath)) { New-Item -ItemType Junction -Path $appDataPath -Target $persistedPath | Out-Null }"
+    ],
+    "post_uninstall": [
+        "$appDataPath = Join-Path $env:APPDATA 'Mixtape'",
+        "$markerPath = Join-Path $appDataPath '.scoop-managed'",
+        "if ((Test-Path -LiteralPath $appDataPath -PathType Container) -and (Test-Path -LiteralPath $markerPath -PathType Leaf)) {",
+        "    $marker = (Get-Content -LiteralPath $markerPath -Raw).Trim()",
+        "    $appDataItem = Get-Item -LiteralPath $appDataPath -Force",
+        "    if (($appDataItem.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0 -and $marker -eq 'kirobucket-managed-mixtape-data') {",
+        "        Remove-Item -LiteralPath $appDataPath -Force",
+        "    }",
+        "}"
+    ],
+    "checkver": {
+        "url": "https://api.github.com/repos/Lorine-ui/Mixtape/releases/latest",
+        "jsonpath": "$.tag_name",
+        "regex": "^v(?<version>[\\d.]+)$"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/Lorine-ui/Mixtape/releases/download/v$version/Mixtape.exe",
+                "hash": {
+                    "url": "https://api.github.com/repos/Lorine-ui/Mixtape/releases/tags/v$version",
+                    "jsonpath": "$.assets[?(@.name == '$basename')].digest"
+                }
+            }
+        }
+    },
+    "notes": [
+        "Mixtape stores its library and offline files under %APPDATA%\\Mixtape. This manifest redirects that directory to Scoop's persistent data folder.",
+        "Existing Mixtape data is migrated on first install. If the Scoop data folder already contains files, the old roaming-profile directory is retained as a legacy-data backup inside the persistent folder."
+    ]
 }

@@ -5,12 +5,33 @@
     "license": "MIT",
     "url": "https://github.com/CoolNinja2009/ScreenPlus/releases/download/v2.8.7/ScreenPlus-2.8.7-win-x64-portable.zip",
     "hash": "9c2832b5ea115b3c0e0b522416145addfd6ee77e0012f4be10f86c577d707bf8",
+    "pre_install": [
+        "$dataPath = Join-Path $persist_dir 'data'",
+        "$legacyPath = Join-Path $env:LOCALAPPDATA 'ScreenPlus'",
+        "if (Test-Path -LiteralPath $legacyPath -PathType Container) {",
+        "    New-Item -ItemType Directory -Path $persist_dir -Force | Out-Null",
+        "    if (-not (Test-Path -LiteralPath $dataPath)) {",
+        "        Move-Item -LiteralPath $legacyPath -Destination $dataPath",
+        "    } else {",
+        "        $backupPath = Join-Path $persist_dir 'legacy-localappdata'",
+        "        if (Test-Path -LiteralPath $backupPath) {",
+        "            $backupPath = Join-Path $persist_dir ('legacy-localappdata-' + (Get-Date -Format 'yyyyMMddHHmmssfff'))",
+        "        }",
+        "        Move-Item -LiteralPath $legacyPath -Destination $backupPath",
+        "    }",
+        "}",
+        "if (-not (Test-Path -LiteralPath (Join-Path $dir 'ScreenPlus.exe') -PathType Leaf)) { throw 'ScreenPlus.exe was not found in the extracted archive.' }",
+        "$launcherPath = Join-Path $dir 'ScreenPlus-Scoop.cmd'",
+        "$launcherContent = @('@echo off', 'setlocal', ('set ' + [char]34 + 'SCREENPLUS_DATA_DIR=' + $dataPath + [char]34), ([char]34 + '%~dp0ScreenPlus.exe' + [char]34 + ' %*'), 'exit /b %errorlevel%')",
+        "Set-Content -LiteralPath $launcherPath -Value $launcherContent -Encoding ASCII"
+    ],
     "shortcuts": [
         [
-            "ScreenPlus.exe",
+            "ScreenPlus-Scoop.cmd",
             "Screen+ (GitLab)"
         ]
     ],
+    "persist": "data",
     "checkver": {
         "url": "https://gitlab.com/api/v4/projects/screenplus-group%2Fscreenplus/releases/permalink/latest",
         "jsonpath": "$.tag_name",
@@ -23,5 +44,8 @@
             "jsonpath": "$.assets[?(@.name == 'ScreenPlus-$version-win-x64-portable.zip')].digest"
         }
     },
-    "notes": "Separate Scoop entry for the original ScreenPlus-group/ScreenPlus GitLab repository. The GitLab release links its Windows portable ZIP through the CoolNinja2009/ScreenPlus GitHub mirror; the GitLab download endpoint serves an HTML redirect page rather than the ZIP, so the manifest downloads the mirrored binary directly. This is the same Screen+ application as screenplus-github, with a distinct Start Menu shortcut. App data uses Screen+'s default %LOCALAPPDATA%\\ScreenPlus location unless SCREENPLUS_DATA_DIR is already configured."
+    "notes": [
+        "The Start Menu shortcut sets SCREENPLUS_DATA_DIR for this launch only, using this manifest's Scoop persistent data folder. No user-wide environment variable is changed.",
+        "On first install/update, existing %LOCALAPPDATA%\\ScreenPlus data is moved into this manifest's persistent data folder. If that folder already contains data, the legacy folder is kept in a separate legacy-localappdata backup."
+    ]
 }

@@ -1,0 +1,84 @@
+{
+    "version": "4.0.26241.138",
+    "description": "System Informer (formerly Process Hacker): monitors processes, services, network, disk and GPU, inspects handles, modules and memory, and helps find malware.",
+    "homepage": "https://systeminformer.sourceforge.io/",
+    "license": {
+        "identifier": "MIT",
+        "url": "https://github.com/winsiderss/systeminformer/blob/HEAD/LICENSE.txt"
+    },
+    "notes": [
+        "Stable releases only. For the frequent pre-release builds, use gesu/System-Informer-Canary.",
+        "Only one of System-Informer and System-Informer-Canary can be installed: both add the systeminformer and",
+        "peview commands. Installing one while the other is installed stops.",
+        "",
+        "Settings stay in %APPDATA%\\SystemInformer (shared by both packages and by a copy from the setup)",
+        "and survive updates and 'scoop uninstall'.",
+        "The kernel driver (KSystemInformer) is loaded from a temporary copy when System Informer runs",
+        "elevated, so it never locks the app folder.",
+        "",
+        "'scoop uninstall' undoes 'Replace Task Manager' and 'Start when I log on' if they point into this",
+        "package; the Task Manager replacement lives in HKLM and needs an elevated shell."
+    ],
+    "url": "https://github.com/winsiderss/systeminformer/releases/download/v4.0.26241.138/systeminformer-4.0.26241.138-bin.zip",
+    "hash": "3e12cc4f1ffa1cc34ab9202a9dfe410724cb8b68aaf2efa43c01d3705b27219e",
+    "architecture": {
+        "64bit": {
+            "extract_dir": "amd64"
+        },
+        "32bit": {
+            "extract_dir": "i386"
+        },
+        "arm64": {
+            "extract_dir": "arm64"
+        }
+    },
+    "pre_install": [
+        "# System-Informer-Canary adds the same commands (systeminformer, peview): only one of the two may be installed.",
+        "if ($cmd -eq 'install' -and (installed 'System-Informer-Canary')) { error \"$app conflicts with System-Informer-Canary, which is installed. Run 'scoop uninstall System-Informer-Canary' first. Scoop has already downloaded and unpacked ${app}: run 'scoop uninstall $app' or simply install again, which cleans that up.\"; break }",
+        "# A copy from upstream's setup can stay (it runs side by side and shares the settings); 'scoop uninstall' leaves it alone.",
+        "$roots = 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall', 'HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall', 'HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall'",
+        "$others = @(Get-ChildItem $roots -ErrorAction SilentlyContinue | Get-ItemProperty -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -like 'System Informer*' })",
+        "foreach ($copy in $others) {",
+        "  warn \"$($copy.DisplayName) is also installed by upstream's setup. Both copies work side by side and share the settings in %APPDATA%\\SystemInformer; run only one of them elevated at a time, since both load the same kernel driver.\"",
+        "}"
+    ],
+    "bin": [
+        [
+            "SystemInformer.exe",
+            "systeminformer"
+        ],
+        [
+            "peview.exe",
+            "peview"
+        ]
+    ],
+    "shortcuts": [
+        [
+            "SystemInformer.exe",
+            "System Informer"
+        ],
+        [
+            "peview.exe",
+            "PE Viewer (System Informer)"
+        ]
+    ],
+    "uninstaller": {
+        "script": [
+            "# Only on 'scoop uninstall': 'Replace Task Manager' and 'Start when I log on' point at 'current', which stays valid across updates.",
+            "# scripts/common/Remove-AppHooks.ps1 removes those that point into this package (HKLM needs an elevated shell).",
+            "if ($cmd -ne 'uninstall') { return }",
+            "$bucketDir = if ($bucket) { Find-BucketDirectory -Name $bucket -Root } else { $null }",
+            "$hooks = if ($bucketDir) { Join-Path $bucketDir 'scripts\\common\\Remove-AppHooks.ps1' } else { $null }",
+            "if (!$hooks -or !(Test-Path -LiteralPath $hooks)) { warn \"Could not check for entries $app left in Windows: the gesu bucket's scripts\\common\\Remove-AppHooks.ps1 is missing.\"; return }",
+            "foreach ($result in & $hooks -AppRoot (Split-Path $dir) -ImageFileExecutionOptions 'taskmgr.exe' -Autostart) {",
+            "  if ($result.Removed) { info $result.Message } else { warn $result.Message }",
+            "}"
+        ]
+    },
+    "checkver": {
+        "github": "https://github.com/winsiderss/systeminformer"
+    },
+    "autoupdate": {
+        "url": "https://github.com/winsiderss/systeminformer/releases/download/v$version/systeminformer-$version-bin.zip"
+    }
+}
