@@ -1,14 +1,18 @@
 {
-    "version": "2.1.4.1-20261125.1722",
-    "description": "MTKClient: MediaTek reverse engineering and flashing tool. Reads and writes flash over BROM, preloader and DA, unlocks seccfg (bootloader), dumps keys and RPMB.",
+    "version": "2.1.4.1",
+    "description": "MTKClient (latest release, not main): MediaTek reverse engineering and flashing tool. Reads and writes flash over BROM, preloader and DA, unlocks seccfg (bootloader), dumps keys and RPMB.",
     "homepage": "https://github.com/bkerler/mtkclient",
     "license": {
         "identifier": "GPL-3.0-only",
         "url": "https://github.com/bkerler/mtkclient/blob/HEAD/LICENSE"
     },
     "notes": [
-        "Tracks upstream main, not releases: the version is the last release tag plus the UTC time of the main commit.",
-        "Only one of MTKClient and MTKClient-Release (latest release) can be installed: both add the same commands. Installing one while the other is installed stops.",
+        "Renamed on 2026-12-01: this package was gesu/MTKClient-Release; gesu/MTKClient used to track main, which is now",
+        "gesu/MTKClient-Git. See CHANGELOG.md in the bucket.",
+        "",
+        "Latest upstream release, not main: v2.1.4.1 from 18 March 2026. gesu/MTKClient-Git tracks main and has fixes",
+        "this release lacks, among them a safer 'da seccfg unlock' (this release's unlock can brick some devices).",
+        "Only one of MTKClient and MTKClient-Git can be installed: both add the same commands (mtk, mtk_gui, ...). Installing one while the other is installed stops.",
         "",
         "Install needs internet access: uv downloads a private Python 3.14 (x64, also on ARM64, because the bundled",
         "libusb is x64 only) into the app folder, and the packages pinned in upstream's uv.lock from PyPI.",
@@ -35,18 +39,20 @@
     },
     "architecture": {
         "64bit": {
-            "url": "https://github.com/bkerler/mtkclient/archive/f591dcffa90684ea6e6973c373dd06a8a0a5c640.zip",
-            "hash": "1125163ec69bfe3cadb06a5b040ed01ed9cfdcd4c5c5c510ba376089a35267dd"
+            "url": "https://github.com/bkerler/mtkclient/archive/refs/tags/v2.1.4.1.zip",
+            "hash": "2971f4074e99667af72d90f4ae53633fc1aa93179bd185e387689449f237cd7a"
         },
         "arm64": {
-            "url": "https://github.com/bkerler/mtkclient/archive/f591dcffa90684ea6e6973c373dd06a8a0a5c640.zip",
-            "hash": "1125163ec69bfe3cadb06a5b040ed01ed9cfdcd4c5c5c510ba376089a35267dd"
+            "url": "https://github.com/bkerler/mtkclient/archive/refs/tags/v2.1.4.1.zip",
+            "hash": "2971f4074e99667af72d90f4ae53633fc1aa93179bd185e387689449f237cd7a"
         }
     },
-    "extract_dir": "mtkclient-f591dcffa90684ea6e6973c373dd06a8a0a5c640",
+    "extract_dir": "mtkclient-2.1.4.1",
     "pre_install": [
-        "# MTKClient-Release adds the same commands (mtk, mtk_gui, ...): only one of the two may be installed.",
-        "if ($cmd -eq 'install' -and (installed 'MTKClient-Release')) { error \"$app conflicts with MTKClient-Release, which is installed. Run 'scoop uninstall MTKClient-Release' first.\"; break }"
+        "# MTKClient-Git (upstream main) adds the same commands (mtk, mtk_gui, ...): only one of the two may be installed.",
+        "# MTKClient-Release is this package's name before 2026-12-01; an old copy under that name clashes too.",
+        "$conflict = @('MTKClient-Git', 'MTKClient-Release') | Where-Object { installed $_ } | Select-Object -First 1",
+        "if ($cmd -eq 'install' -and $conflict) { error \"$app conflicts with $conflict, which is installed. Run 'scoop uninstall $conflict' first. Scoop has already downloaded and unpacked ${app}: run 'scoop uninstall $app' or simply install again, which cleans that up.\"; break }"
     ],
     "installer": {
         "script": [
@@ -103,28 +109,17 @@
         ]
     ],
     "checkver": {
-        "script": [
-            "# Upstream releases rarely (v2.1.4.1 in March 2026) while main moves on, so the version is the latest",
-            "# release tag plus the UTC time of the newest commit on main, which the URL is pinned to.",
-            "$headers = @{}",
-            "$token = Get-GitHubToken",
-            "if ($token) { $headers['Authorization'] = \"token $token\" }",
-            "$release = (Invoke-WebRequest -UseBasicParsing -Headers $headers 'https://api.github.com/repos/bkerler/mtkclient/releases/latest').Content",
-            "$commit = (Invoke-WebRequest -UseBasicParsing -Headers $headers 'https://api.github.com/repos/bkerler/mtkclient/commits/main').Content",
-            "\"$release`n$commit\""
-        ],
-        "regex": "\"tag_name\":\\s*\"v?(?<tag>[\\d.]+)\"[\\s\\S]*?\"sha\":\\s*\"(?<sha>[0-9a-f]{40})\"[\\s\\S]*?\"committer\":\\s*\\{[^}]*?\"date\":\\s*\"(?<y>\\d{4})-(?<m>\\d\\d)-(?<d>\\d\\d)T(?<hh>\\d\\d):(?<mm>\\d\\d)",
-        "replace": "${tag}-${y}${m}${d}.${hh}${mm}"
+        "github": "https://github.com/bkerler/mtkclient"
     },
     "autoupdate": {
         "architecture": {
             "64bit": {
-                "url": "https://github.com/bkerler/mtkclient/archive/$matchSha.zip"
+                "url": "https://github.com/bkerler/mtkclient/archive/refs/tags/v$version.zip"
             },
             "arm64": {
-                "url": "https://github.com/bkerler/mtkclient/archive/$matchSha.zip"
+                "url": "https://github.com/bkerler/mtkclient/archive/refs/tags/v$version.zip"
             }
         },
-        "extract_dir": "mtkclient-$matchSha"
+        "extract_dir": "mtkclient-$version"
     }
 }

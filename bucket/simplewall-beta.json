@@ -1,0 +1,98 @@
+{
+    "version": "3.9.2.1",
+    "description": "Beta builds of simplewall, a firewall that configures the Windows Filtering Platform (WFP) directly: block or allow programs, services and Store apps.",
+    "homepage": "https://github.com/henrypp/simplewall",
+    "license": {
+        "identifier": "GPL-3.0-only",
+        "url": "https://github.com/henrypp/simplewall/blob/HEAD/LICENSE"
+    },
+    "notes": [
+        "Beta: upstream's 3.9.x builds, marked Beta in its own history. For the latest stable release, use gesu/simplewall.",
+        "Only one of simplewall and simplewall-beta can be installed: both add the simplewall command and own the same",
+        "filters. Installing one while the other is installed stops.",
+        "",
+        "Portable mode: settings (simplewall.ini) and rules (profile.xml) are kept in",
+        "%USERPROFILE%\\scoop\\persist\\simplewall-beta and survive updates. To bring over the rules of gesu/simplewall,",
+        "close simplewall and run:",
+        "copy \"%USERPROFILE%\\scoop\\persist\\simplewall\\*\" \"%USERPROFILE%\\scoop\\persist\\simplewall-beta\"   (cmd)",
+        "Copy-Item \"$env:USERPROFILE\\scoop\\persist\\simplewall\\*\" \"$env:USERPROFILE\\scoop\\persist\\simplewall-beta\"   (PowerShell)",
+        "",
+        "simplewall runs elevated (UAC prompt). Its filters live in Windows and keep working after simplewall is closed.",
+        "'scoop uninstall simplewall-beta' removes them ('simplewall -uninstall') and its startup task.",
+        "",
+        "Do not run a second firewall (Fort Firewall, TinyWall, Portmaster) next to it: their rules stack up."
+    ],
+    "url": "https://github.com/henrypp/simplewall/releases/download/v.3.9.2.1/simplewall-3.9.2.1-bin.7z",
+    "hash": "020bae61260ad59b1f4b812affa2ae62161a790d8fa899f469f5d5fd900035cf",
+    "architecture": {
+        "64bit": {
+            "extract_dir": "simplewall\\64"
+        },
+        "arm64": {
+            "extract_dir": "simplewall\\ARM64"
+        }
+    },
+    "pre_install": [
+        "# simplewall (stable) adds the same command and owns the same WFP filters: only one of the two may be installed.",
+        "if ($cmd -eq 'install' -and (installed 'simplewall')) { error \"$app conflicts with simplewall, which is installed. Run 'scoop uninstall simplewall' first (it removes its filters; copy profile.xml from %USERPROFILE%\\scoop\\persist\\simplewall to keep the rules). Scoop has already downloaded and unpacked ${app}: run 'scoop uninstall $app' or simply install again, which cleans that up.\"; break }",
+        "# Another firewall filtering next to this one: only a warning (scripts/common/Find-OtherFirewall.ps1).",
+        "if ($cmd -eq 'install') {",
+        "  $bucketDir = if ($bucket) { Find-BucketDirectory -Name $bucket -Root } else { $null }",
+        "  $finder = if ($bucketDir) { Join-Path $bucketDir 'scripts\\common\\Find-OtherFirewall.ps1' } else { $null }",
+        "  if ($finder -and (Test-Path -LiteralPath $finder)) {",
+        "    foreach ($line in & $finder -Except 'simplewall') { warn \"$line Running two firewalls at once stacks their rules; keep one.\" }",
+        "  }",
+        "}",
+        "# simplewall runs portable when simplewall.ini is next to it; profile.xml holds the rules.",
+        "# Scoop would make a folder for a persisted file that is missing, so create both as empty files first.",
+        "'simplewall.ini', 'profile.xml' | ForEach-Object {",
+        "  if (!(Test-Path \"$persist_dir\\$_\")) { New-Item \"$dir\\$_\" -ItemType File | Out-Null }",
+        "}"
+    ],
+    "bin": "simplewall.exe",
+    "shortcuts": [
+        [
+            "simplewall.exe",
+            "simplewall beta"
+        ]
+    ],
+    "persist": [
+        "simplewall.ini",
+        "profile.xml"
+    ],
+    "uninstaller": {
+        "script": [
+            "# Only on 'scoop uninstall': an update keeps the filters, which are meant to outlive simplewall itself.",
+            "if ($cmd -ne 'uninstall') { return }",
+            "# Without this, the filters would keep blocking with no simplewall left to change them.",
+            "try {",
+            "  Start-Process \"$dir\\simplewall.exe\" -ArgumentList '-uninstall' -Wait -ErrorAction Stop",
+            "} catch {",
+            "  warn \"simplewall could not remove its filters ($($_.Exception.Message)). Run 'simplewall -uninstall' from an elevated shell before uninstalling, or reinstall it and press 'Disable filters'.\"",
+            "}",
+            "# 'Load on system startup' is a scheduled task that starts simplewall from this package.",
+            "$appRoot = Split-Path $dir",
+            "$tasks = @(Get-ScheduledTask -ErrorAction SilentlyContinue | Where-Object { $_.Actions | Where-Object { $_.PSObject.Properties['Execute'] -and $_.Execute -and $_.Execute.Trim('\"').StartsWith($appRoot, [StringComparison]::OrdinalIgnoreCase) } })",
+            "foreach ($task in $tasks) {",
+            "  try {",
+            "    Unregister-ScheduledTask -TaskName $task.TaskName -TaskPath $task.TaskPath -Confirm:$false -ErrorAction Stop",
+            "    info \"Removed the startup task $($task.TaskPath)$($task.TaskName).\"",
+            "  } catch {",
+            "    warn \"Could not remove the startup task $($task.TaskPath)$($task.TaskName) (needs an elevated shell): schtasks /delete /tn `\"$($task.TaskPath)$($task.TaskName)`\" /f\"",
+            "  }",
+            "}"
+        ]
+    },
+    "checkver": {
+        "url": "https://api.github.com/repos/henrypp/simplewall/releases",
+        "jsonpath": "$[0].assets[*].browser_download_url",
+        "regex": "simplewall-([\\d.]+)-bin\\.7z"
+    },
+    "autoupdate": {
+        "url": "https://github.com/henrypp/simplewall/releases/download/v.$version/simplewall-$version-bin.7z",
+        "hash": {
+            "url": "$baseurl/simplewall-$version.sha256",
+            "regex": "$sha256 \\*$basename"
+        }
+    }
+}

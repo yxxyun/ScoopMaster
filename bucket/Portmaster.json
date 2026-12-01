@@ -1,0 +1,95 @@
+{
+    "version": "2.2.9",
+    "description": "Application firewall with network monitoring: rules per program, system-wide tracker and ad blocking, and DNS-over-HTTPS or DNS-over-TLS for every app.",
+    "homepage": "https://safing.io/",
+    "license": {
+        "identifier": "GPL-3.0-only",
+        "url": "https://github.com/safing/portmaster/blob/HEAD/LICENSE"
+    },
+    "notes": [
+        "Not portable: this runs the official installer into %ProgramFiles%\\Portmaster. It adds the kernel driver",
+        "portmaster-kext, the service PortmasterCore and a logon autostart for its window (HKLM Run key 'Portmaster').",
+        "Install, update and uninstall from an elevated (admin) shell. Restart Windows after the first install.",
+        "",
+        "Settings and rules are kept in %ProgramData%\\Portmaster and survive updates; 'scoop uninstall Portmaster'",
+        "removes the program, logs, history and cached data, but keeps the settings.",
+        "Portmaster can also update itself; Scoop then still lists the version it installed until its next update.",
+        "Some features (SPN, Plus) need a paid Safing subscription; the firewall itself is free.",
+        "",
+        "Do not run a second firewall (simplewall, Fort Firewall, TinyWall) next to it: their rules stack up.",
+        "",
+        "A fresh install stops if Portmaster is already installed without Scoop. To let Scoop take over that copy,",
+        "run $env:GESU_ALLOW_EXISTING = '1' in the same shell and install again."
+    ],
+    "architecture": {
+        "64bit": {
+            "url": "https://updates.safing.io/latest/windows_amd64/packages/Portmaster_2.2.9_x64-setup.exe#/setup.exe",
+            "hash": "3e94e1dd7c7efb2533e9d240103e041ce0a6098fdc567c2d90bd648f2ebddbd3"
+        }
+    },
+    "pre_install": [
+        "if (!(is_admin)) { error \"$app installs a driver and a service: run this from an elevated shell.\"; break }",
+        "if (!$global) { error \"$app installs a driver and a service for every user: install it globally, 'scoop install -g gesu/$app'.\"; break }",
+        "# A fresh 'scoop install' must not silently take over a copy installed without Scoop; 'scoop update' is not affected.",
+        "$entry = Get-ItemProperty 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Portmaster', 'HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Portmaster' -ErrorAction SilentlyContinue | Select-Object -First 1",
+        "if (($cmd -eq 'install') -and $entry -and ($env:GESU_ALLOW_EXISTING -ne '1')) {",
+        "  error \"$($entry.DisplayName) ($($entry.DisplayVersion)) is already installed on this system. Uninstall it first, or run `$env:GESU_ALLOW_EXISTING = '1' and install again to let Scoop install over it and manage it from now on. Scoop has already downloaded ${app}: run 'scoop uninstall -g $app', or simply install again, which cleans that up.\"",
+        "  break",
+        "}",
+        "# Another firewall filtering next to this one: only a warning (scripts/common/Find-OtherFirewall.ps1).",
+        "if ($cmd -eq 'install') {",
+        "  $bucketDir = if ($bucket) { Find-BucketDirectory -Name $bucket -Root } else { $null }",
+        "  $finder = if ($bucketDir) { Join-Path $bucketDir 'scripts\\common\\Find-OtherFirewall.ps1' } else { $null }",
+        "  if ($finder -and (Test-Path -LiteralPath $finder)) {",
+        "    foreach ($line in & $finder -Except 'Portmaster') { warn \"$line Running two firewalls at once stacks their rules; keep one.\" }",
+        "  }",
+        "}"
+    ],
+    "installer": {
+        "script": [
+            "# NSIS (Tauri). It stops the PortmasterCore service itself and upgrades in place.",
+            "$setup = Start-Process \"$dir\\setup.exe\" -ArgumentList '/S' -Wait -PassThru",
+            "if ($setup.ExitCode -ne 0) { error \"The Portmaster installer failed (exit code $($setup.ExitCode)).\"; break }",
+            "Remove-Item \"$dir\\setup.exe\" -Force",
+            "$entry = Get-ItemProperty 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Portmaster', 'HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Portmaster' -ErrorAction SilentlyContinue | Select-Object -First 1",
+            "$installDir = if ($entry -and $entry.PSObject.Properties['InstallLocation'] -and $entry.InstallLocation) { $entry.InstallLocation.Trim('\"') } else { \"$env:ProgramFiles\\Portmaster\" }",
+            "# Link the install folder into $dir, so that 'shortcuts' (which Scoop resolves inside $dir) can point at it.",
+            "if (!(Test-Path \"$installDir\\portmaster.exe\")) { warn \"portmaster.exe was not found in the Portmaster install folder; no Scoop shortcut was made.\"; return }",
+            "New-Item -ItemType Junction -Path \"$dir\\Portmaster\" -Target $installDir.TrimEnd('\\') | Out-Null"
+        ]
+    },
+    "uninstaller": {
+        "script": [
+            "if (!(is_admin)) { error \"$app runs a driver and a service: run this from an elevated shell.\"; break }",
+            "# Remove only the junction to the install folder, never what it points to, before Scoop deletes $dir.",
+            "if (Test-Path \"$dir\\Portmaster\") { [System.IO.Directory]::Delete(\"$dir\\Portmaster\") }",
+            "# On update the new installer upgrades in place; only a real uninstall removes the app.",
+            "if ($cmd -ne 'uninstall') { return }",
+            "$entry = Get-ItemProperty 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Portmaster', 'HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Portmaster' -ErrorAction SilentlyContinue | Select-Object -First 1",
+            "if (!$entry) { warn 'Portmaster was not found among installed programs; nothing to remove.'; return }",
+            "# The silent uninstaller stops and removes the service and keeps the settings in %ProgramData%\\Portmaster.",
+            "$uninstaller = ($entry.UninstallString -replace '^\"([^\"]+)\".*$', '$1').Trim()",
+            "Start-Process $uninstaller -ArgumentList '/S' -Wait"
+        ]
+    },
+    "shortcuts": [
+        [
+            "Portmaster\\portmaster.exe",
+            "Portmaster"
+        ]
+    ],
+    "checkver": {
+        "github": "https://github.com/safing/portmaster"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://updates.safing.io/latest/windows_amd64/packages/Portmaster_$version_x64-setup.exe#/setup.exe"
+            }
+        },
+        "hash": {
+            "url": "https://raw.githubusercontent.com/safing/checksums/HEAD/sha256_installers.txt",
+            "regex": "$sha256\\s+\\./$basename"
+        }
+    }
+}
