@@ -1,0 +1,147 @@
+{
+    "version": "14.52.37029.0",
+    "description": "Microsoft Visual C++ v14 Redistributable: the C and C++ runtime (MSVC 14.x) for programs built with Visual Studio 2015 to 2026, such as KeePassXC. Installs only what Windows does not have yet.",
+    "homepage": "https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist",
+    "license": {
+        "identifier": "Proprietary",
+        "url": "https://visualstudio.microsoft.com/license-terms/"
+    },
+    "notes": [
+        "Global install only, from an elevated shell: scoop install -g gesu/VCRedist-14",
+        "",
+        "The runtime is a Windows component shared by many programs. If the same or a newer version is already",
+        "installed, Scoop installs nothing and only records the package; otherwise it runs Microsoft's installers",
+        "silently (x64 and x86 on 64-bit and ARM64 Windows, where the x64 package also carries the ARM64 files).",
+        "",
+        "'scoop uninstall' leaves the runtime in place: other programs use it. It can be removed in",
+        "Settings > Apps > Installed apps ('Microsoft Visual C++ v14 Redistributable')."
+    ],
+    "architecture": {
+        "64bit": {
+            "url": [
+                "https://download.visualstudio.microsoft.com/download/pr/78d061c5-9ef3-42ab-98ed-3309d1095dc4/9C02C9ED120F671B900E6B9471D890E3B2414117A7E53F4AE2E855466FA2B7C9/VC_redist.x64.exe",
+                "https://download.visualstudio.microsoft.com/download/pr/78d061c5-9ef3-42ab-98ed-3309d1095dc4/7B0117E6E20E9E349029C000A8A2715A52CF37C15B6BB697B2908E8BC7066CDF/VC_redist.x86.exe"
+            ],
+            "hash": [
+                "9c02c9ed120f671b900e6b9471d890e3b2414117a7e53f4ae2e855466fa2b7c9",
+                "7b0117e6e20e9e349029c000a8a2715a52cf37c15b6bb697b2908e8bc7066cdf"
+            ]
+        },
+        "32bit": {
+            "url": "https://download.visualstudio.microsoft.com/download/pr/78d061c5-9ef3-42ab-98ed-3309d1095dc4/7B0117E6E20E9E349029C000A8A2715A52CF37C15B6BB697B2908E8BC7066CDF/VC_redist.x86.exe",
+            "hash": "7b0117e6e20e9e349029c000a8a2715a52cf37c15b6bb697b2908e8bc7066cdf"
+        },
+        "arm64": {
+            "url": [
+                "https://download.visualstudio.microsoft.com/download/pr/78d061c5-9ef3-42ab-98ed-3309d1095dc4/9C02C9ED120F671B900E6B9471D890E3B2414117A7E53F4AE2E855466FA2B7C9/VC_redist.x64.exe",
+                "https://download.visualstudio.microsoft.com/download/pr/78d061c5-9ef3-42ab-98ed-3309d1095dc4/7B0117E6E20E9E349029C000A8A2715A52CF37C15B6BB697B2908E8BC7066CDF/VC_redist.x86.exe"
+            ],
+            "hash": [
+                "9c02c9ed120f671b900e6b9471d890e3b2414117a7e53f4ae2e855466fa2b7c9",
+                "7b0117e6e20e9e349029c000a8a2715a52cf37c15b6bb697b2908e8bc7066cdf"
+            ]
+        }
+    },
+    "pre_install": [
+        "if (!(is_admin)) { error \"$app installs a Windows component: run this from an elevated shell.\"; break }",
+        "if (!$global) { error \"The Visual C++ runtime is installed for the whole machine; install it globally: scoop install -g $app\"; break }"
+    ],
+    "installer": {
+        "script": [
+            "# Each installer registers its version under HKLM\\SOFTWARE\\Microsoft\\VisualStudio\\14.0\\VC\\Runtimes\\<arch>",
+            "# (the x86 one in the 32-bit view, that is under WOW6432Node on 64-bit Windows).",
+            "function Get-VCRuntimeVersion([string] $arch) {",
+            "  $view = if ($arch -eq 'x86') { [Microsoft.Win32.RegistryView]::Registry32 } else { [Microsoft.Win32.RegistryView]::Registry64 }",
+            "  $hklm = [Microsoft.Win32.RegistryKey]::OpenBaseKey('LocalMachine', $view)",
+            "  $key = $hklm.OpenSubKey(\"SOFTWARE\\Microsoft\\VisualStudio\\14.0\\VC\\Runtimes\\$arch\")",
+            "  if (!$key -or $key.GetValue('Installed') -ne 1) { return $null }",
+            "  [version]('{0}.{1}.{2}.{3}' -f $key.GetValue('Major'), $key.GetValue('Minor'), $key.GetValue('Bld'), $key.GetValue('Rbld'))",
+            "}",
+            "$restart = $false",
+            "Get-ChildItem -LiteralPath $dir -Filter 'VC_redist.*.exe' -File | ForEach-Object {",
+            "  $arch = $_.BaseName.Split('.')[-1].ToLowerInvariant()",
+            "  $installed = Get-VCRuntimeVersion $arch",
+            "  if ($installed -and $installed -ge [version]$version) {",
+            "    info \"Visual C++ v14 runtime ($arch) $installed is already installed: nothing to do.\"",
+            "  } else {",
+            "    info \"Installing the Visual C++ v14 runtime ($arch) $version silently...\"",
+            "    $rc = (Start-Process -FilePath $_.FullName -ArgumentList '/install', '/quiet', '/norestart' -Wait -PassThru).ExitCode",
+            "    # 0: done; 3010 and 1641: done, a restart is needed; 1638: a newer version is installed; 1618: another install is running.",
+            "    if ($rc -eq 1618) { error 'Another installation is running (Windows Installer is busy). Wait for it to finish and try again.'; break }",
+            "    if ($rc -notin 0, 1638, 1641, 3010) { error \"The Visual C++ runtime ($arch) setup failed with exit code $rc. Its logs are in %TEMP% (files named 'dd_vcredist_*').\"; break }",
+            "    if ($rc -in 1641, 3010) { $restart = $true }",
+            "  }",
+            "  # The installer is not needed any more; Scoop's cache keeps a copy.",
+            "  Remove-Item -LiteralPath $_.FullName -Force",
+            "}",
+            "if ($restart) { warn 'Restart Windows to finish installing the Visual C++ runtime.' }",
+            "",
+            "# The 'VCRedist 14' shortcut opens this micro-launcher, which shows the installed versions.",
+            "$lines = @(",
+            "  '@ECHO OFF',",
+            "  ':: VCRedist 14: shows which Visual C++ v14 runtimes are installed, then waits for a key.',",
+            "  ':: Written by the gesu Scoop bucket at install time.',",
+            "  'ECHO The Visual C++ v14 runtime (gesu/VCRedist-14) is part of Windows: programs built with',",
+            "  'ECHO Visual Studio 2015 to 2026 use it, there is nothing to start. Installed runtimes:',",
+            "  'ECHO.',",
+            "  'FOR %%A IN (x64 arm64) DO REG QUERY \"HKLM\\SOFTWARE\\Microsoft\\VisualStudio\\14.0\\VC\\Runtimes\\%%A\" /v Version /reg:64 2>NUL',",
+            "  'REG QUERY \"HKLM\\SOFTWARE\\Microsoft\\VisualStudio\\14.0\\VC\\Runtimes\\x86\" /v Version /reg:32 2>NUL',",
+            "  ('ECHO This package installs {0}.' -f $version),",
+            "  'ECHO.',",
+            "  'PAUSE',",
+            "  ''",
+            ")",
+            "[IO.File]::WriteAllText(\"$dir\\VCRedist-14.cmd\", ($lines -join \"`r`n\") + \"`r`n\")"
+        ]
+    },
+    "shortcuts": [
+        [
+            "VCRedist-14.cmd",
+            "VCRedist 14"
+        ]
+    ],
+    "uninstaller": {
+        "script": [
+            "if ($cmd -ne 'uninstall') { return }",
+            "info 'The Visual C++ runtime stays installed: other programs use it.'"
+        ]
+    },
+    "checkver": {
+        "script": [
+            "# Follow Microsoft's permalinks to the pinned download URLs, which contain each file's SHA-256,",
+            "# and read the version from the version resource in the first 1 MB of the x64 installer.",
+            "Add-Type -AssemblyName System.Net.Http",
+            "$client = [System.Net.Http.HttpClient]::new()",
+            "$urls = foreach ($arch in 'x64', 'x86') {",
+            "  $head = [System.Net.Http.HttpRequestMessage]::new([System.Net.Http.HttpMethod]::Head, \"https://aka.ms/vc14/vc_redist.$arch.exe\")",
+            "  $client.SendAsync($head).GetAwaiter().GetResult().RequestMessage.RequestUri.AbsoluteUri",
+            "}",
+            "$get = [System.Net.Http.HttpRequestMessage]::new([System.Net.Http.HttpMethod]::Get, $urls[0])",
+            "$get.Headers.Range = [System.Net.Http.Headers.RangeHeaderValue]::new(0, 1048575)",
+            "$bytes = $client.SendAsync($get).GetAwaiter().GetResult().Content.ReadAsByteArrayAsync().GetAwaiter().GetResult()",
+            "$text = [Text.Encoding]::Unicode.GetString($bytes)",
+            "if ($text -notmatch 'ProductVersion\\x00+(?<v>[\\d.]+)') { return '' }",
+            "\"$($Matches['v']) $($urls -join ' ')\""
+        ],
+        "regex": "^(?<version>[\\d.]+) https://download\\.visualstudio\\.microsoft\\.com/download/pr/(?<x64>[0-9a-f-]{36}/[0-9A-F]{64})/VC_redist\\.x64\\.exe https://download\\.visualstudio\\.microsoft\\.com/download/pr/(?<x86>[0-9a-f-]{36}/[0-9A-F]{64})/VC_redist\\.x86\\.exe$"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": [
+                    "https://download.visualstudio.microsoft.com/download/pr/$matchX64/VC_redist.x64.exe",
+                    "https://download.visualstudio.microsoft.com/download/pr/$matchX86/VC_redist.x86.exe"
+                ]
+            },
+            "32bit": {
+                "url": "https://download.visualstudio.microsoft.com/download/pr/$matchX86/VC_redist.x86.exe"
+            },
+            "arm64": {
+                "url": [
+                    "https://download.visualstudio.microsoft.com/download/pr/$matchX64/VC_redist.x64.exe",
+                    "https://download.visualstudio.microsoft.com/download/pr/$matchX86/VC_redist.x86.exe"
+                ]
+            }
+        }
+    }
+}

@@ -1,0 +1,140 @@
+{
+    "version": "1.5.3",
+    "description": "RustDesk with its Windows service: unattended remote access to this PC (also at the sign-in screen and through UAC prompts), started with Windows. Global install only.",
+    "homepage": "https://rustdesk.com/",
+    "license": {
+        "identifier": "AGPL-3.0-only",
+        "url": "https://github.com/rustdesk/rustdesk/blob/HEAD/LICENCE"
+    },
+    "notes": [
+        "Global install only, from an elevated shell: scoop install -g gesu/RustDesk-Service",
+        "Scoop registers the 'RustDesk' service (LocalSystem, starts with Windows), the 'RustDesk Service' firewall rules,",
+        "the rustdesk:// links and the 'RustDesk Tray' entry in the common Startup folder, all pointing to",
+        "%ProgramData%\\scoop\\apps\\RustDesk-Service\\current; 'scoop uninstall' removes them again.",
+        "Set a permanent password in Settings > Security before you rely on unattended access.",
+        "",
+        "Scoop refuses to update or uninstall while RustDesk runs from its folder, and the service always does.",
+        "From an elevated shell, quit RustDesk in the tray, then:",
+        "  sc.exe stop RustDesk",
+        "  scoop update -g RustDesk-Service      (or: scoop uninstall -g RustDesk-Service)",
+        "An update starts the service again. Do not update from inside RustDesk, and do not enable its 'Auto update':",
+        "it would overwrite Scoop's folder behind Scoop's back.",
+        "",
+        "Your ID, password and settings are in %APPDATA%\\RustDesk\\config and the service's profile; they survive",
+        "updates and 'scoop uninstall'. Only one of RustDesk and RustDesk-Service can be installed.",
+        "Own server: gesu/RustDesk-Server; enter its address and key in Settings > Network > ID/Relay server."
+    ],
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/rustdesk/rustdesk/releases/download/1.5.3/rustdesk-1.5.3-x86_64.msi",
+            "hash": "27f6bfb48a93d524860dd7f4a79e349be14b6dc71295746cf132a060ba4869c8",
+            "extract_dir": "PFiles64\\RustDesk"
+        },
+        "arm64": {
+            "url": "https://github.com/rustdesk/rustdesk/releases/download/1.5.3/rustdesk-1.5.3-aarch64.msi",
+            "hash": "b41893aed2cf411d557babc3cd02b74836dd199fc152a3b63147591f52f981aa",
+            "extract_dir": "PFiles64\\RustDesk"
+        }
+    },
+    "pre_install": [
+        "if (!(is_admin) -or !$global) { error \"$app registers a Windows service that runs as SYSTEM: install it globally from an elevated shell, so that only administrators can change its files: scoop install -g gesu/$app\"; break }",
+        "$appRoot = Split-Path $dir",
+        "if ($cmd -eq 'install') {",
+        "  # The portable package would act as this copy's window instead of on its own: only one of the two.",
+        "  if (installed 'RustDesk') { error \"$app conflicts with RustDesk (the portable package), which is installed. Run 'scoop uninstall RustDesk' first (your ID and settings stay); this package includes the RustDesk window. Scoop has already downloaded and unpacked ${app}: run 'scoop uninstall -g $app' or simply install again, which cleans that up.\"; break }",
+        "  # A copy installed with upstream's MSI or with RustDesk's own 'Install' button owns the same service name,",
+        "  # registry keys and firewall rules; Scoop cannot take it over.",
+        "  $roots = 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall', 'HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall'",
+        "  $other = $roots | ForEach-Object { Get-ChildItem -LiteralPath $_ -ErrorAction SilentlyContinue } | Get-ItemProperty -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -like 'RustDesk*' } | Select-Object -First 1",
+        "  $service = (Get-ItemProperty 'HKLM:\\SYSTEM\\CurrentControlSet\\Services\\RustDesk' -Name ImagePath -ErrorAction SilentlyContinue).ImagePath",
+        "  $where = if ($other) { \"RustDesk $($other.DisplayVersion) is already installed without Scoop\" } elseif ($service -and $service -notlike \"*$appRoot\\*\") { \"A 'RustDesk' service from another copy is registered ($service)\" }",
+        "  if ($where) {",
+        "    error \"$where. Uninstall that copy first in Settings > Apps (your ID and settings in %APPDATA%\\RustDesk stay); Scoop cannot take it over. Scoop has already downloaded and unpacked ${app}: run 'scoop uninstall -g $app' or simply install again, which cleans that up.\"",
+        "    break",
+        "  }",
+        "}"
+    ],
+    "post_install": [
+        "# Everything points through the 'current' junction, so it keeps working after updates.",
+        "$exe = Join-Path (Split-Path $dir) 'current\\RustDesk.exe'",
+        "# RustDesk reads its install folder from here (src/platform/windows.rs, get_valid_subkey), before the uninstall",
+        "# entries upstream's installers write; without WindowsInstaller = 1 it does not treat this copy as an MSI install.",
+        "$state = 'HKLM:\\SOFTWARE\\RustDesk\\InstallState\\RustDesk'",
+        "New-Item -Path $state -Force | Out-Null",
+        "Set-ItemProperty -Path $state -Name 'InstallLocation' -Value (Split-Path $exe)",
+        "# rustdesk:// links (as upstream's MSI registers them).",
+        "$links = 'HKLM:\\SOFTWARE\\Classes\\rustdesk'",
+        "New-Item -Path \"$links\\shell\\open\\command\" -Force | Out-Null",
+        "Set-ItemProperty -Path $links -Name '(default)' -Value 'URL:RustDesk Protocol'",
+        "Set-ItemProperty -Path $links -Name 'URL Protocol' -Value ''",
+        "Set-ItemProperty -Path \"$links\\shell\\open\\command\" -Name '(default)' -Value \"`\"$exe`\" `\"%1`\"\"",
+        "# Firewall rules under the name RustDesk itself uses, so its own service controls find them.",
+        "netsh advfirewall firewall delete rule name=\"RustDesk Service\" | Out-Null",
+        "netsh advfirewall firewall add rule name=\"RustDesk Service\" dir=in action=allow program=\"$exe\" enable=yes | Out-Null",
+        "netsh advfirewall firewall add rule name=\"RustDesk Service\" dir=out action=allow program=\"$exe\" enable=yes | Out-Null",
+        "# Tray icon at sign-in, as upstream's MSI does.",
+        "$tray = \"$env:ProgramData\\Microsoft\\Windows\\Start Menu\\Programs\\Startup\\RustDesk Tray.lnk\"",
+        "$shell = New-Object -ComObject WScript.Shell",
+        "$link = $shell.CreateShortcut($tray)",
+        "$link.TargetPath = $exe",
+        "$link.Arguments = '--tray'",
+        "$link.WorkingDirectory = Split-Path $exe",
+        "$link.Save()",
+        "# The service: created on a fresh install; on an update it is only started again, so a service removed with",
+        "# RustDesk's own 'Stop service' stays removed.",
+        "$registered = Get-Service -Name 'RustDesk' -ErrorAction SilentlyContinue",
+        "if (!$registered -and $cmd -eq 'install') {",
+        "  sc.exe create RustDesk binpath= \"`\"$exe`\" --service\" start= auto DisplayName= \"RustDesk Service\" | Out-Null",
+        "  $registered = Get-Service -Name 'RustDesk' -ErrorAction SilentlyContinue",
+        "}",
+        "if ($registered) {",
+        "  Start-Service -Name 'RustDesk' -ErrorAction SilentlyContinue",
+        "  if ((Get-Service -Name 'RustDesk').Status -eq 'Running') { info 'The RustDesk service is running.' } else { warn \"The RustDesk service did not start; check it in services.msc.\" }",
+        "}"
+    ],
+    "uninstaller": {
+        "script": [
+            "if ($cmd -ne 'uninstall') { return }",
+            "# Remove only what points into this package's folders; another copy's entries stay.",
+            "$appRoot = Split-Path $dir",
+            "$service = (Get-ItemProperty 'HKLM:\\SYSTEM\\CurrentControlSet\\Services\\RustDesk' -Name ImagePath -ErrorAction SilentlyContinue).ImagePath",
+            "if ($service -like \"*$appRoot\\*\") {",
+            "  sc.exe stop RustDesk | Out-Null",
+            "  sc.exe delete RustDesk | Out-Null",
+            "  info 'Removed the RustDesk service.'",
+            "}",
+            "$state = 'HKLM:\\SOFTWARE\\RustDesk\\InstallState\\RustDesk'",
+            "if ((Get-ItemProperty -Path $state -Name 'InstallLocation' -ErrorAction SilentlyContinue).InstallLocation -like \"$appRoot\\*\") {",
+            "  Remove-Item -Path $state -Recurse -Force",
+            "  if (!(Get-ChildItem 'HKLM:\\SOFTWARE\\RustDesk\\InstallState' -ErrorAction SilentlyContinue)) { Remove-Item 'HKLM:\\SOFTWARE\\RustDesk\\InstallState' -Force -ErrorAction SilentlyContinue }",
+            "}",
+            "$command = (Get-ItemProperty 'HKLM:\\SOFTWARE\\Classes\\rustdesk\\shell\\open\\command' -ErrorAction SilentlyContinue).'(default)'",
+            "if ($command -like \"*$appRoot\\*\") { Remove-Item 'HKLM:\\SOFTWARE\\Classes\\rustdesk' -Recurse -Force }",
+            "$rules = netsh advfirewall firewall show rule name=\"RustDesk Service\" verbose | Out-String",
+            "if ($rules -like \"*$appRoot\\*\") { netsh advfirewall firewall delete rule name=\"RustDesk Service\" | Out-Null }",
+            "$tray = \"$env:ProgramData\\Microsoft\\Windows\\Start Menu\\Programs\\Startup\\RustDesk Tray.lnk\"",
+            "if ((Test-Path -LiteralPath $tray) -and (New-Object -ComObject WScript.Shell).CreateShortcut($tray).TargetPath -like \"$appRoot\\*\") { Remove-Item -LiteralPath $tray -Force }"
+        ]
+    },
+    "shortcuts": [
+        [
+            "RustDesk.exe",
+            "RustDesk"
+        ]
+    ],
+    "checkver": {
+        "github": "https://github.com/rustdesk/rustdesk"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/rustdesk/rustdesk/releases/download/$version/rustdesk-$version-x86_64.msi",
+                "extract_dir": "PFiles64\\RustDesk"
+            },
+            "arm64": {
+                "url": "https://github.com/rustdesk/rustdesk/releases/download/$version/rustdesk-$version-aarch64.msi",
+                "extract_dir": "PFiles64\\RustDesk"
+            }
+        }
+    }
+}

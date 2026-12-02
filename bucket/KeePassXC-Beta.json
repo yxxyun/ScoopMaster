@@ -1,0 +1,139 @@
+{
+    "version": "2.8.0",
+    "description": "KeePassXC beta builds: the newest release upstream publishes, beta or stable. Password manager for KeePass (.kdbx) databases with browser integration, SSH agent, TOTP, passkeys and keepassxc-cli.",
+    "homepage": "https://keepassxc.org/",
+    "license": {
+        "identifier": "GPL-2.0-only OR GPL-3.0-only",
+        "url": "https://github.com/keepassxreboot/keepassxc/blob/HEAD/COPYING"
+    },
+    "notes": [
+        "Upstream's beta builds (now none newer than the stable 2.8.0, so this is 2.8.0 too). Only one of KeePassXC",
+        "and KeePassXC-Beta can be installed. Back up your databases before trying a beta.",
+        "",
+        "KeePassXC runs in portable mode: its settings are kept in %USERPROFILE%\\scoop\\persist\\KeePassXC-Beta\\config",
+        "and survive updates; a fresh install copies them from gesu/KeePassXC's persist folder or %APPDATA%\\KeePassXC.",
+        "Your databases (.kdbx) stay wherever you save them; Scoop never touches them.",
+        "",
+        "KeePassXC needs the Visual C++ v14 runtime. If it does not start ('VCRUNTIME140.dll was not found'), run",
+        "from an elevated shell: scoop install -g gesu/VCRedist-14",
+        "",
+        "Browser integration, autostart and the SSH agent work as in gesu/KeePassXC; see its notes or package page."
+    ],
+    "suggest": {
+        "Visual C++ v14 runtime": "gesu/VCRedist-14"
+    },
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/keepassxreboot/keepassxc/releases/download/2.8.0/KeePassXC-2.8.0-x64.zip",
+            "hash": "48ff4f088e9ce70e241da1270e5081528dba77c38b17dae4aa6690ffc50fc828",
+            "extract_dir": "KeePassXC-2.8.0-x64"
+        },
+        "arm64": {
+            "url": "https://github.com/keepassxreboot/keepassxc/releases/download/2.8.0/KeePassXC-2.8.0-ARM64.zip",
+            "hash": "408a44bc121d089ec7c63945fce0774044aea82316a4094033a9524493ab512e",
+            "extract_dir": "KeePassXC-2.8.0-ARM64"
+        }
+    },
+    "pre_install": [
+        "if ($cmd -eq 'install') {",
+        "  # KeePassXC adds the same commands and registers the same browser integration and autostart entry.",
+        "  if (installed 'KeePassXC') { error \"$app conflicts with KeePassXC, which is installed. Run 'scoop uninstall KeePassXC' first (your databases are not touched; its settings stay in %USERPROFILE%\\scoop\\persist\\KeePassXC and are copied into this package's persist folder on install). Scoop has already downloaded and unpacked ${app}: run 'scoop uninstall $app' or simply install again, which cleans that up.\"; break }",
+        "  # Upstream's MSI installs for the whole machine; Scoop cannot take it over, and two copies would fight over",
+        "  # the browser integration, the autostart entry and the single-instance lock.",
+        "  $roots = 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall', 'HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall', 'HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall'",
+        "  $msiCopy = $roots | ForEach-Object { Get-ChildItem -LiteralPath $_ -ErrorAction SilentlyContinue } | Get-ItemProperty -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -like 'KeePassXC*' } | Select-Object -First 1",
+        "  if ($msiCopy) {",
+        "    $where = if ($msiCopy.InstallLocation) { \" in '$($msiCopy.InstallLocation -replace [regex]::Escape($env:USERPROFILE), '%USERPROFILE%')'\" } else { '' }",
+        "    error \"KeePassXC $($msiCopy.DisplayVersion) is already installed with upstream's installer$where. Uninstall it first in Settings > Apps; your databases are not touched, and its settings in %APPDATA%\\KeePassXC and %LOCALAPPDATA%\\KeePassXC stay and are copied into Scoop's persist folder on install. Scoop has already downloaded and unpacked ${app}: run 'scoop uninstall $app' or simply install again, which cleans that up.\"",
+        "    break",
+        "  }",
+        "  # A fresh install stops if KeePassXC runs from anywhere (scripts/common/Test-AppBusy.ps1).",
+        "  # Updates are checked in pre_uninstall, which Scoop runs before it removes the old version.",
+        "  $busyCheck = Join-Path (Find-BucketDirectory -Name $bucket -Root) 'scripts\\common\\Test-AppBusy.ps1'",
+        "  if (!(Test-Path -LiteralPath $busyCheck)) { error \"Cannot check whether KeePassXC is running: '$($busyCheck -replace [regex]::Escape($env:USERPROFILE), '%USERPROFILE%')' is missing.\"; break }",
+        "  $busy = @(& $busyCheck -ProcessName 'KeePassXC', 'keepassxc-proxy', 'keepassxc-cli')",
+        "  if ($busy) { error \"KeePassXC is running. Close it (and the browser, which starts keepassxc-proxy for the browser integration) and try again:`n  $($busy -join \"`n  \")\"; break }",
+        "  # The portable zip has no Visual C++ runtime of its own.",
+        "  $vcArch = if ($architecture -eq 'arm64') { 'arm64' } else { 'x64' }",
+        "  $vc = [Microsoft.Win32.RegistryKey]::OpenBaseKey('LocalMachine', 'Registry64').OpenSubKey(\"SOFTWARE\\Microsoft\\VisualStudio\\14.0\\VC\\Runtimes\\$vcArch\")",
+        "  if (!$vc -or $vc.GetValue('Installed') -ne 1) { warn \"The Visual C++ v14 runtime ($vcArch) was not found; KeePassXC needs it. From an elevated shell: scoop install -g gesu/VCRedist-14\" }",
+        "}",
+        "",
+        "# Settings of the stable package (its persist folder sits next to this one), else of a copy from upstream's MSI",
+        "# (or of KeePassXC run without .portable), go into the empty persist folder; the originals stay.",
+        "# keepassxc.ini is roaming, keepassxc_local.ini is per machine.",
+        "$config = \"$persist_dir\\config\"",
+        "$stable = Join-Path (Split-Path $persist_dir) 'KeePassXC\\config'",
+        "if (!$global -and !(Test-Path -LiteralPath \"$config\\keepassxc.ini\")) {",
+        "  $sources = if (Test-Path -LiteralPath \"$stable\\keepassxc.ini\") { \"$stable\\keepassxc.ini\", \"$stable\\keepassxc_local.ini\" } else { \"$env:APPDATA\\KeePassXC\\keepassxc.ini\", \"$env:LOCALAPPDATA\\KeePassXC\\keepassxc_local.ini\" }",
+        "  foreach ($ini in $sources) {",
+        "    if (Test-Path -LiteralPath $ini) {",
+        "      ensure $config | Out-Null",
+        "      info \"Copying KeePassXC's settings from '$($ini -replace [regex]::Escape($env:USERPROFILE), '%USERPROFILE%')' (the original stays in place).\"",
+        "      Copy-Item -LiteralPath $ini -Destination $config",
+        "    }",
+        "  }",
+        "}"
+    ],
+    "pre_uninstall": [
+        "# 'scoop update' and 'scoop uninstall' stop here, before anything is removed, if KeePassXC is running",
+        "# (scripts/common/Test-AppBusy.ps1).",
+        "$busyCheck = Join-Path (Find-BucketDirectory -Name $bucket -Root) 'scripts\\common\\Test-AppBusy.ps1'",
+        "# Without the helper (e.g. the bucket was removed) only warn: uninstalling must stay possible.",
+        "if (!(Test-Path -LiteralPath $busyCheck)) { warn \"Cannot check whether KeePassXC is running: '$($busyCheck -replace [regex]::Escape($env:USERPROFILE), '%USERPROFILE%')' is missing.\"; return }",
+        "$busy = @(& $busyCheck -ProcessName 'KeePassXC', 'keepassxc-proxy', 'keepassxc-cli')",
+        "if ($busy) { error \"KeePassXC is running. Close it (and the browser, which starts keepassxc-proxy for the browser integration) and try again:`n  $($busy -join \"`n  \")\"; break }"
+    ],
+    "bin": "keepassxc-cli.exe",
+    "shortcuts": [
+        [
+            "KeePassXC.exe",
+            "KeePassXC Beta"
+        ]
+    ],
+    "persist": "config",
+    "uninstaller": {
+        "script": [
+            "if ($cmd -ne 'uninstall') { return }",
+            "# The autostart entry and the browser integration point into this app's folders; without the app they",
+            "# would only fail. Entries of another copy (pointing elsewhere) are left alone.",
+            "$appRoot = Split-Path $dir",
+            "$run = 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run'",
+            "$startup = (Get-ItemProperty -LiteralPath $run -Name 'KeePassXC' -ErrorAction SilentlyContinue).KeePassXC",
+            "if ($startup -and $startup.IndexOf($appRoot, [StringComparison]::OrdinalIgnoreCase) -ge 0) {",
+            "  Remove-ItemProperty -LiteralPath $run -Name 'KeePassXC'",
+            "  info 'Removed the autostart entry of KeePassXC.'",
+            "}",
+            "foreach ($browser in 'Google\\Chrome', 'Chromium', 'Mozilla', 'Microsoft\\Edge') {",
+            "  $key = \"HKCU:\\Software\\$browser\\NativeMessagingHosts\\org.keepassxc.keepassxc_browser\"",
+            "  $json = (Get-ItemProperty -LiteralPath $key -ErrorAction SilentlyContinue).'(default)'",
+            "  # KeePassXC writes the path through the app folder (...\\current/config/...), which links to $persist_dir.",
+            "  $json = if ($json) { $json.Replace('/', '\\') }",
+            "  if ($json -and ($json.IndexOf($appRoot, [StringComparison]::OrdinalIgnoreCase) -ge 0 -or $json.StartsWith($persist_dir, [StringComparison]::OrdinalIgnoreCase))) {",
+            "    Remove-Item -LiteralPath $key -Force",
+            "    info \"Removed KeePassXC's browser integration for $($browser.Split('\\')[-1]).\"",
+            "  }",
+            "}"
+        ]
+    },
+    "checkver": {
+        "url": "https://api.github.com/repos/keepassxreboot/keepassxc/releases",
+        "jsonpath": "$[0].assets[*].browser_download_url",
+        "regex": "/download/(?:[^/]+)/KeePassXC-([\\w.-]+)-x64\\.zip"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/keepassxreboot/keepassxc/releases/download/$version/KeePassXC-$version-x64.zip",
+                "extract_dir": "KeePassXC-$version-x64"
+            },
+            "arm64": {
+                "url": "https://github.com/keepassxreboot/keepassxc/releases/download/$version/KeePassXC-$version-ARM64.zip",
+                "extract_dir": "KeePassXC-$version-ARM64"
+            }
+        },
+        "hash": {
+            "url": "$url.DIGEST"
+        }
+    }
+}

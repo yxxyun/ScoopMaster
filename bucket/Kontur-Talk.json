@@ -1,0 +1,97 @@
+{
+    "version": "3.8.0",
+    "description": "Kontur.Talk (Толк): video meetings, webinars, team chats and whiteboards from SKB Kontur; desktop client for ktalk.ru spaces and on-premise servers.",
+    "homepage": "https://kontur.ru/talk",
+    "license": {
+        "identifier": "Proprietary",
+        "url": "https://kontur.ru/talk/oferta"
+    },
+    "notes": [
+        "Portable: unpacked from the official installer (its x64 or ARM64 app archive), without running it,",
+        "so there is no uninstall entry and no desktop shortcut.",
+        "",
+        "Sign-in, settings and cache live in %APPDATA%\\ktalk: they survive updates and are kept on uninstall.",
+        "",
+        "Do not install updates the app offers, and keep its automatic update download off: its updater runs",
+        "Kontur's installer, which puts a second copy outside Scoop. Update with 'scoop update Kontur-Talk' instead.",
+        "",
+        "The app registers ktalk:// links (and 'Start with Windows', if turned on) itself on each start, pointing to",
+        "Scoop's 'current' folder; 'scoop uninstall' removes both."
+    ],
+    "architecture": {
+        "64bit": {
+            "url": "https://st.ktalk.host/ktalk-app/windows/ktalk.3.8.0-win.exe#/dl.7z",
+            "hash": "sha512:065e6e2a59b8ed5816aacbf083ac9d7406ca86f64d6b3589729e0337aee60dfc59a4e5c1709ca678c2c0808399d963a247e4548da6ee170e6ff8785cedc849db"
+        },
+        "arm64": {
+            "url": "https://st.ktalk.host/ktalk-app/windows/ktalk.3.8.0-win.exe#/dl.7z",
+            "hash": "sha512:065e6e2a59b8ed5816aacbf083ac9d7406ca86f64d6b3589729e0337aee60dfc59a4e5c1709ca678c2c0808399d963a247e4548da6ee170e6ff8785cedc849db"
+        }
+    },
+    "pre_install": [
+        "# Kontur's own installer (per-user NSIS or the MSI) would make a second copy that shares %APPDATA%\\ktalk with this one",
+        "# and fights over ktalk:// links and autostart. Scoop cannot take it over, so there is no GESU_ALLOW_EXISTING override.",
+        "$roots = 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall', 'HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall', 'HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall'",
+        "# 'Толк' or 'Толк 3.8.0' from SKB Kontur; the Outlook add-in has a longer name and is not a conflict.",
+        "$standalone = Get-ChildItem $roots -ErrorAction SilentlyContinue | Get-ItemProperty -ErrorAction SilentlyContinue | Where-Object { ($_.Publisher -like 'SKB Kontur*') -and ($_.DisplayName -match '^Толк(\\s+[\\d.]+)?$') } | Select-Object -First 1",
+        "if ($standalone) {",
+        "    $where = if ($standalone.InstallLocation) { \" in $($standalone.InstallLocation -replace [regex]::Escape($env:USERPROFILE), '%USERPROFILE%')\" } else { '' }",
+        "    error \"Kontur.Talk is already installed with Kontur's own installer$where. Remove 'Толк' in Settings > Apps first: the sign-in and settings in %APPDATA%\\ktalk stay, and this copy uses them. This failed install left its files behind; the next 'scoop install' or 'scoop uninstall $app' removes them.\"",
+        "    break",
+        "}",
+        "# The installer holds one app archive per architecture.",
+        "$archive = @{ '64bit' = 'app-64.7z'; 'arm64' = 'app-arm64.7z' }[$architecture]",
+        "Expand-7zipArchive \"$dir\\`$PLUGINSDIR\\$archive\" \"$dir\"",
+        "Remove-Item \"$dir\\`$*\", \"$dir\\Unins*\" -Force -Recurse"
+    ],
+    "uninstaller": {
+        "script": [
+            "# Only on 'scoop uninstall': the app points ktalk:// links and 'Start with Windows' at Scoop's 'current' folder,",
+            "# which stays valid across updates.",
+            "if ($cmd -ne 'uninstall') { return }",
+            "$appRoot = (Split-Path $dir) + '\\'",
+            "$protocol = 'HKCU:\\Software\\Classes\\ktalk'",
+            "$command = (Get-ItemProperty -LiteralPath \"$protocol\\shell\\open\\command\" -ErrorAction SilentlyContinue).'(default)'",
+            "if ($command -and ($command.IndexOf($appRoot, [StringComparison]::OrdinalIgnoreCase) -ge 0)) {",
+            "    Remove-Item -LiteralPath $protocol -Recurse -Force",
+            "    info 'Removed the ktalk:// link registration.'",
+            "}",
+            "# scripts/common/Remove-AppHooks.ps1 removes the 'Kontur.Talk' autostart entry if it points into this package.",
+            "$bucketDir = if ($bucket) { Find-BucketDirectory -Name $bucket -Root } else { $null }",
+            "$hooks = if ($bucketDir) { Join-Path $bucketDir 'scripts\\common\\Remove-AppHooks.ps1' } else { $null }",
+            "if (!$hooks -or !(Test-Path -LiteralPath $hooks)) { warn \"Could not check for entries $app left in Windows: the gesu bucket's scripts\\common\\Remove-AppHooks.ps1 is missing.\"; return }",
+            "foreach ($result in & $hooks -AppRoot (Split-Path $dir) -Autostart) {",
+            "    if ($result.Removed) { info $result.Message } else { warn $result.Message }",
+            "}"
+        ]
+    },
+    "bin": "ktalk.exe",
+    "shortcuts": [
+        [
+            "ktalk.exe",
+            "Kontur.Talk"
+        ]
+    ],
+    "checkver": {
+        "url": "https://app.ktalk.ru/system/dist/v2/windows/latest.yml",
+        "regex": "version: ([\\d.]+)"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://st.ktalk.host/ktalk-app/windows/ktalk.$version-win.exe#/dl.7z",
+                "hash": {
+                    "url": "$baseurl/latest.yml",
+                    "regex": "sha512: $base64"
+                }
+            },
+            "arm64": {
+                "url": "https://st.ktalk.host/ktalk-app/windows/ktalk.$version-win.exe#/dl.7z",
+                "hash": {
+                    "url": "$baseurl/latest.yml",
+                    "regex": "sha512: $base64"
+                }
+            }
+        }
+    }
+}

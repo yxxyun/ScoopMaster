@@ -1,5 +1,5 @@
 {
-    "version": "2.4.2",
+    "version": "2.5",
     "description": "Windows Dynamic Island with media controls, synced lyrics, per-app audio, clipboard, system statistics, privacy indicators, and Spotlight search.",
     "homepage": "https://github.com/w0otdev/V-Notch",
     "license": {
@@ -8,8 +8,8 @@
     },
     "architecture": {
         "64bit": {
-            "url": "https://github.com/w0otdev/V-Notch/releases/download/v2.4.2/V-Notch-Setup.exe#/dl.7z",
-            "hash": "483e0ede5a4c05ec04897bfca762c9561975eea40e25786120a82e65a293452d"
+            "url": "https://github.com/w0otdev/V-Notch/releases/download/v2.5/V-Notch-Setup.exe#/dl.7z",
+            "hash": "36f62a9fa8126feb47763fa70c06ae25c9dfe30f8d6912f7a1a8810e4b8939ef"
         }
     },
     "bin": "V-Notch.exe",
@@ -20,7 +20,7 @@
         ]
     ],
     "suggest": {
-        ".NET 8 Desktop Runtime": "versions/windowsdesktop-runtime-8.0"
+        ".NET 10 Desktop Runtime": "extras/windowsdesktop-runtime-lts"
     },
     "checkver": {
         "github": "https://github.com/w0otdev/V-Notch"
@@ -32,14 +32,21 @@
             }
         }
     },
-    "notes": "Requires the .NET 8 Desktop Runtime. Scoop does not run the NSIS bootstrapper that would install this prerequisite; install it separately if missing.",
+    "notes": "Requires the .NET 10 Desktop Runtime. Scoop extracts the NSIS payload without running the bootstrapper, so install the runtime separately if it is missing.",
     "pre_install": [
-        "$payloadExtractor = Join-Path $dir '$PLUGINSDIR\\extract-payload.exe'",
-        "if (-not (Test-Path -LiteralPath $payloadExtractor -PathType Leaf)) { throw 'V-Notch embedded payload extractor is missing.' }",
-        "& $payloadExtractor -y \"-o$dir\"",
-        "if ($LASTEXITCODE -ne 0) { throw \"V-Notch embedded payload extraction failed with exit code $LASTEXITCODE.\" }",
+        "$pluginDir = Join-Path $dir '$PLUGINSDIR'",
+        "$payloadExtractor = Join-Path $pluginDir 'extract-payload.exe'",
+        "$payloadDir = Join-Path $pluginDir 'payload'",
         "$appExe = Join-Path $dir 'V-Notch.exe'",
+        "if (Test-Path -LiteralPath $payloadExtractor -PathType Leaf) {",
+        "    & $payloadExtractor -y \"-o$dir\"",
+        "    if ($LASTEXITCODE -ne 0) { throw \"V-Notch payload extraction failed with exit code $LASTEXITCODE.\" }",
+        "} elseif (Test-Path -LiteralPath $payloadDir -PathType Container) {",
+        "    Get-ChildItem -LiteralPath $payloadDir -Force | ForEach-Object { Move-Item -LiteralPath $_.FullName -Destination $dir -Force }",
+        "} elseif (-not (Test-Path -LiteralPath $appExe -PathType Leaf)) {",
+        "    throw 'V-Notch payload was not found in either NSIS extraction layout.'",
+        "}",
         "if (-not (Test-Path -LiteralPath $appExe -PathType Leaf)) { throw 'V-Notch.exe was not extracted.' }",
-        "Remove-Item -LiteralPath (Join-Path $dir '$PLUGINSDIR') -Recurse -Force"
+        "if (Test-Path -LiteralPath $pluginDir) { Remove-Item -LiteralPath $pluginDir -Recurse -Force }"
     ]
 }

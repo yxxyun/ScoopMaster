@@ -1,23 +1,96 @@
 {
     "version": "5.9.2",
-    "description": "Python library and command line tool for configuring any YubiKey over all USB interfaces.",
+    "description": "YubiKey Manager CLI (ykman): configures YubiKeys over all their interfaces: FIDO2 PIN and passkeys, OATH, PIV, OpenPGP, OTP slots, enabled applications.",
     "homepage": "https://developers.yubico.com/yubikey-manager/",
-    "license": "BSD-2-Clause",
+    "license": {
+        "identifier": "BSD-2-Clause",
+        "url": "https://github.com/Yubico/yubikey-manager/blob/HEAD/COPYING"
+    },
+    "notes": [
+        "Command: ykman. The 'YubiKey Manager' shortcut in Scoop Apps shows the version, the connected keys",
+        "and common commands, and waits for a key.",
+        "",
+        "Windows lets only administrators talk to the FIDO interface directly: run 'ykman fido ...' from an",
+        "elevated console. OATH, PIV, OpenPGP and OTP commands work without it.",
+        "",
+        "ykman keeps its few settings in %USERPROFILE%\\.config\\ykman, and OATH passwords you choose to remember",
+        "in %USERPROFILE%\\.local\\share\\ykman, encrypted with a key in Windows Credential Manager ('ykman').",
+        "Both are outside the Scoop folder; 'scoop uninstall' leaves them."
+    ],
     "architecture": {
         "64bit": {
             "url": "https://github.com/Yubico/yubikey-manager/releases/download/5.9.2/yubikey-manager-5.9.2-win64.msi",
-            "hash": "54e5830c56fafcdde80037de490a88de4fe3afc398fc2ad7ccbffcfc6b93be9f"
+            "hash": "54e5830c56fafcdde80037de490a88de4fe3afc398fc2ad7ccbffcfc6b93be9f",
+            "extract_dir": "PFiles\\Yubico\\YubiKey Manager CLI"
         }
     },
-    "extract_dir": "PFiles\\Yubico\\YubiKey Manager CLI",
+    "pre_install": [
+        "if ($cmd -eq 'install' -and $env:GESU_ALLOW_EXISTING -ne '1') {",
+        "  # Upstream's MSI adds its folder to the system PATH, which Windows searches before Scoop's shims in the user PATH.",
+        "  $roots = 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall', 'HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall'",
+        "  $msiCopy = $roots | ForEach-Object { Get-ChildItem -LiteralPath $_ -ErrorAction SilentlyContinue } | Get-ItemProperty -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -like 'YubiKey Manager*' } | Select-Object -First 1",
+        "  if ($msiCopy) {",
+        "    error \"$($msiCopy.DisplayName) $($msiCopy.DisplayVersion) is already installed with Yubico's installer and puts its own ykman on the system PATH, ahead of Scoop's. Uninstall it first in Settings > Apps, or run `$env:GESU_ALLOW_EXISTING = '1' and install again to keep both (the installer's ykman then wins in new consoles). Scoop has already downloaded and unpacked ${app}: run 'scoop uninstall $app' or simply install again, which cleans that up.\"",
+        "    break",
+        "  }",
+        "  # extras/yubikey-manager-qt (the retired GUI) bundles an old ykman and puts it on the PATH too.",
+        "  if (installed 'yubikey-manager-qt') {",
+        "    error \"yubikey-manager-qt from Scoop's Extras bucket is installed and puts its own, older ykman on the PATH. Run 'scoop uninstall yubikey-manager-qt' first, or run `$env:GESU_ALLOW_EXISTING = '1' and install again to keep both (the one installed last owns the ykman shim). Scoop has already downloaded and unpacked ${app}: run 'scoop uninstall $app' or simply install again, which cleans that up.\"",
+        "    break",
+        "  }",
+        "}"
+    ],
+    "installer": {
+        "script": [
+            "# ykman prints its help and exits at once, so the shortcut opens this micro-launcher instead.",
+            "$lines = @(",
+            "  '@ECHO OFF',",
+            "  ':: YubiKey Manager: shows the version, the connected YubiKeys and common commands, then waits for a key.',",
+            "  ':: Written by the gesu Scoop bucket at install time.',",
+            "  'ECHO YubiKey Manager CLI (ykman) from Yubico. Run it from any console as ykman.',",
+            "  'ECHO.',",
+            "  'CALL \"%~dp0ykman.exe\" --version',",
+            "  'ECHO.',",
+            "  'ECHO Connected YubiKeys:',",
+            "  'CALL \"%~dp0ykman.exe\" list',",
+            "  'ECHO.',",
+            "  'ECHO Examples:',",
+            "  'ECHO   ykman info',",
+            "  'ECHO       Model, serial number, firmware and enabled applications',",
+            "  'ECHO   ykman fido info',",
+            "  'ECHO       FIDO2 PIN status (elevated console)',",
+            "  'ECHO   ykman fido access change-pin',",
+            "  'ECHO       Sets or changes the FIDO2 PIN (elevated console)',",
+            "  'ECHO   ykman fido credentials list',",
+            "  'ECHO       Lists passkeys and resident SSH keys stored on the key (elevated console)',",
+            "  'ECHO   ssh-keygen -t ed25519-sk -O resident -O verify-required',",
+            "  'ECHO       Creates an SSH key that never leaves the YubiKey (Windows OpenSSH)',",
+            "  'ECHO   ykman oath accounts code',",
+            "  'ECHO       Shows TOTP codes stored on the key',",
+            "  'ECHO.',",
+            "  'ECHO Run ykman --help or ykman ^<command^> --help for every option.',",
+            "  'ECHO.',",
+            "  'PAUSE',",
+            "  ''",
+            ")",
+            "[IO.File]::WriteAllText(\"$dir\\YubiKey-Manager.cmd\", ($lines -join \"`r`n\") + \"`r`n\")"
+        ]
+    },
     "bin": "ykman.exe",
+    "shortcuts": [
+        [
+            "YubiKey-Manager.cmd",
+            "YubiKey Manager"
+        ]
+    ],
     "checkver": {
         "github": "https://github.com/Yubico/yubikey-manager"
     },
     "autoupdate": {
         "architecture": {
             "64bit": {
-                "url": "https://github.com/Yubico/yubikey-manager/releases/download/$version/yubikey-manager-$version-win64.msi"
+                "url": "https://github.com/Yubico/yubikey-manager/releases/download/$version/yubikey-manager-$version-win64.msi",
+                "extract_dir": "PFiles\\Yubico\\YubiKey Manager CLI"
             }
         }
     }

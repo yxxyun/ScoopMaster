@@ -1,17 +1,51 @@
 {
+    "version": "2.0.26142.10",
+    "description": "Download and decrypt Samsung firmware from the Firmware Update Server.",
     "homepage": "https://github.com/SlackingVeteran/frija",
-    "version": "1.4.4",
-    "license": "Proprietary",
-    "url": "https://github.com/SlackingVeteran/frija/releases/download/v1.4.4/Frija-v1.4.4.zip",
-    "hash": "1067f48de201e26596f473613cb2ceac31f1a10550ce6ae352827cce9fa23161",
+    "license": "Unknown",
+    "url": "https://github.com/SlackingVeteran/frija/releases/download/v2.0.26142.10/Frija_v2.0.26142.10.zip",
+    "hash": "3e57eb7611c784adc360edc6a9ee5cb63037242382c88bd63b9e6900f4318093",
     "shortcuts": [
         [
             "Frija.exe",
             "Frija"
         ]
     ],
+    "persist": "firmware",
+    "post_install": [
+        "$link = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'Frija'",
+        "$target = Join-Path $persist_dir 'profile'",
+        "$entry = Get-Item -LiteralPath $link -Force -ErrorAction SilentlyContinue",
+        "if (!($entry -and $entry.LinkType -eq 'Junction' -and $entry.Target -eq $target)) {",
+        "    if ($entry) {",
+        "        if (!$entry.PSIsContainer -or ($entry.Attributes -band [IO.FileAttributes]::ReparsePoint) -or (Test-Path -LiteralPath $target)) {",
+        "            throw \"Cannot safely migrate $link to $target. Both locations have been preserved.\"",
+        "        }",
+        "        [IO.Directory]::Move($link, $target)",
+        "    } else {",
+        "        [IO.Directory]::CreateDirectory($target) | Out-Null",
+        "    }",
+        "    try {",
+        "        New-Item -ItemType Junction -Path $link -Target $target -ErrorAction Stop | Out-Null",
+        "    } catch {",
+        "        if ($entry -and !(Test-Path -LiteralPath $link)) { [IO.Directory]::Move($target, $link) }",
+        "        throw",
+        "    }",
+        "}"
+    ],
+    "pre_uninstall": [
+        "$link = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'Frija'",
+        "$target = Join-Path $persist_dir 'profile'",
+        "$entry = Get-Item -LiteralPath $link -Force -ErrorAction SilentlyContinue",
+        "if ($entry -and $entry.LinkType -eq 'Junction' -and $entry.Target -eq $target) { [IO.Directory]::Delete($link) }"
+    ],
+    "notes": [
+        "Frija requires Microsoft .NET 8 Desktop Runtime for Windows x86, including on x64 Windows: https://dotnet.microsoft.com/en-us/download/dotnet/8.0",
+        "Select the firmware folder under the Scoop installation of Frija when saving downloads. Purging the package deletes firmware saved there.",
+        "Use scoop update frija to update the application."
+    ],
     "checkver": "github",
     "autoupdate": {
-        "url": "https://github.com/SlackingVeteran/frija/releases/download/v$version/Frija-v$version.zip"
+        "url": "https://github.com/SlackingVeteran/frija/releases/download/v$version/Frija_v$version.zip"
     }
 }

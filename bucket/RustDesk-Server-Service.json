@@ -1,0 +1,145 @@
+{
+    "version": "1.1.16",
+    "description": "RustDesk Server OSS as Windows services: hbbs (ID server) and hbbr (relay) start with Windows through Shawl, under the restricted Local Service account. Global install only.",
+    "homepage": "https://rustdesk.com/docs/en/self-host/",
+    "license": {
+        "identifier": "AGPL-3.0-only",
+        "url": "https://github.com/rustdesk/rustdesk-server/blob/HEAD/LICENSE"
+    },
+    "notes": [
+        "Global install only, from an elevated shell: scoop install -g gesu/RustDesk-Server-Service",
+        "Scoop registers two services, 'RustDesk-hbbs' and 'RustDesk-hbbr' (automatic start, Local Service account,",
+        "wrapped with gesu/Shawl), and inbound firewall rules for hbbs.exe and hbbr.exe; 'scoop uninstall' removes them.",
+        "",
+        "Data (key pair id_ed25519/id_ed25519.pub, peer database) and logs: %ProgramData%\\scoop\\persist\\RustDesk-Server-Service.",
+        "A fresh install copies the key pair from gesu/RustDesk-Server's data folder when there is one, so clients keep working.",
+        "The 'RustDesk Server (services)' shortcut in Scoop Apps shows the services, the public key and the ports.",
+        "",
+        "Forward TCP 21115, 21116, 21117 and UDP 21116 on the router for clients outside your network.",
+        "",
+        "Scoop refuses to update or uninstall while the services run from its folders. From an elevated shell:",
+        "  sc.exe stop RustDesk-hbbs & sc.exe stop RustDesk-hbbr",
+        "  scoop update -g RustDesk-Server-Service      (the same before 'scoop update -g Shawl')",
+        "An update starts the services again. Only one of RustDesk-Server and RustDesk-Server-Service can be installed."
+    ],
+    "depends": "gesu/Shawl",
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/rustdesk/rustdesk-server/releases/download/1.1.16/rustdesk-server-windows-x86_64-unsigned.zip",
+            "hash": "b865a3a62fc8755b45480c508f1c4871c3338590408dda8c58c7e9c373b7adb0",
+            "extract_dir": "x86_64"
+        }
+    },
+    "pre_install": [
+        "if (!(is_admin) -or !$global) { error \"$app registers Windows services: install it globally from an elevated shell, so that only administrators can change the files they run: scoop install -g gesu/$app\"; break }",
+        "if ($cmd -eq 'install') {",
+        "  # RustDesk-Server runs the same servers in windows, on the same ports: only one of the two.",
+        "  if (installed 'RustDesk-Server') { error \"$app conflicts with RustDesk-Server, which is installed and uses the same ports. Close its hbbs and hbbr windows and run 'scoop uninstall RustDesk-Server' (without -p: its key pair is copied here on install). Scoop has already downloaded and unpacked ${app}: run 'scoop uninstall -g $app' or simply install again, which cleans that up.\"; break }",
+        "  # Upstream's GUI installer runs its own hbbs and hbbr on the same ports; Scoop cannot take it over.",
+        "  $roots = 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall', 'HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall', 'HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall'",
+        "  $other = $roots | ForEach-Object { Get-ChildItem -LiteralPath $_ -ErrorAction SilentlyContinue } | Get-ItemProperty -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -like 'RustDesk Server*' } | Select-Object -First 1",
+        "  if ($other) { error \"$($other.DisplayName) is already installed without Scoop; its hbbs and hbbr use the same ports. Copy id_ed25519 and id_ed25519.pub from its folder into %ProgramData%\\scoop\\persist\\RustDesk-Server-Service\\data to keep the key, uninstall it in Settings > Apps, then install again. Scoop has already downloaded and unpacked ${app}: run 'scoop uninstall -g $app' or simply install again, which cleans that up.\"; break }",
+        "}",
+        "",
+        "# The zip also holds upstream's GUI installer, which installs a second copy under %ProgramFiles%: not used here.",
+        "Remove-Item -LiteralPath \"$dir\\RustDeskServer.Setup.exe\" -Force -ErrorAction SilentlyContinue",
+        "",
+        "# Keep the key pair of the window package, so clients set up for it keep working (the original stays).",
+        "$data = \"$persist_dir\\data\"",
+        "$userData = \"$env:USERPROFILE\\scoop\\persist\\RustDesk-Server\\data\"",
+        "if (!(Test-Path -LiteralPath \"$data\\id_ed25519\") -and (Test-Path -LiteralPath \"$userData\\id_ed25519\")) {",
+        "  ensure $data | Out-Null",
+        "  Copy-Item -LiteralPath \"$userData\\id_ed25519\", \"$userData\\id_ed25519.pub\" -Destination $data",
+        "  if (Test-Path -LiteralPath \"$userData\\db_v2.sqlite3\") { Copy-Item -LiteralPath \"$userData\\db_v2.sqlite3\" -Destination $data }",
+        "  info \"Copied RustDesk-Server's key pair and peer database from '$($userData -replace [regex]::Escape($env:USERPROFILE), '%USERPROFILE%')' (the originals stay).\"",
+        "}",
+        "",
+        "# The 'RustDesk Server (services)' shortcut opens this micro-launcher.",
+        "$lines = @(",
+        "  '@ECHO OFF',",
+        "  ':: RustDesk Server (services): shows the state of the hbbs and hbbr services, the public key and the ports,',",
+        "  ':: then waits for a key. Written by the gesu Scoop bucket at install time.',",
+        "  'ECHO RustDesk Server OSS as Windows services (gesu/RustDesk-Server-Service):',",
+        "  'FOR %%S IN (RustDesk-hbbs RustDesk-hbbr) DO (FOR /F \"tokens=4\" %%T IN (''SC QUERY %%S ^| FIND \"STATE\"'') DO ECHO   %%S: %%T)',",
+        "  'ECHO.',",
+        "  'ECHO Key for the clients (Settings ^> Network ^> ID/Relay server ^> Key):',",
+        "  'IF EXIST \"%~dp0data\\id_ed25519.pub\" (TYPE \"%~dp0data\\id_ed25519.pub\" & ECHO.) ELSE ECHO   not written yet: is RustDesk-hbbs running?',",
+        "  'ECHO.',",
+        "  'ECHO Ports: TCP 21115, 21116, 21117 and UDP 21116 (TCP 21118, 21119 for the web client).',",
+        "  'ECHO Data and logs: %%ProgramData%%\\scoop\\persist\\RustDesk-Server-Service',",
+        "  'ECHO Stop or start them from an elevated console: sc.exe stop RustDesk-hbbs, sc.exe start RustDesk-hbbs (same for hbbr)',",
+        "  'ECHO.',",
+        "  'PAUSE',",
+        "  ''",
+        ")",
+        "[IO.File]::WriteAllText(\"$dir\\RustDesk-Server-Service.cmd\", ($lines -join \"`r`n\") + \"`r`n\")"
+    ],
+    "post_install": [
+        "# Paths that survive updates: the 'current' junctions of this package and of Shawl, and the persist folder.",
+        "$current = Join-Path (Split-Path $dir) 'current'",
+        "$shawl = Join-Path (appdir 'Shawl' $global) 'current\\shawl.exe'",
+        "if (!(Test-Path -LiteralPath $shawl)) { error \"Shawl was not found at '$shawl'; install it globally: scoop install -g gesu/Shawl\"; break }",
+        "$data = \"$persist_dir\\data\"",
+        "$logs = \"$persist_dir\\logs\"",
+        "ensure $logs | Out-Null",
+        "# The services run as Local Service, not SYSTEM: it may only change the data and log folders (S-1-5-19 is Local Service).",
+        "icacls $persist_dir /grant '*S-1-5-19:(OI)(CI)M' /T /Q | Out-Null",
+        "$services = [ordered]@{",
+        "  'RustDesk-hbbs' = @{ Exe = 'hbbs.exe'; Display = 'RustDesk Server: hbbs (ID server)' }",
+        "  'RustDesk-hbbr' = @{ Exe = 'hbbr.exe'; Display = 'RustDesk Server: hbbr (relay)' }",
+        "}",
+        "foreach ($name in $services.Keys) {",
+        "  $exe = Join-Path $current $services[$name].Exe",
+        "  if (!(Get-Service -Name $name -ErrorAction SilentlyContinue)) {",
+        "    # Created only on a fresh install or after the service was removed; updates keep its settings.",
+        "    # '--' quoted: Windows PowerShell 5.1 takes an unquoted -- as its own end-of-parameters marker and drops it.",
+        "    & $shawl add --name $name --cwd $data --log-dir $logs --restart-delay 5000 '--' $exe | Out-Null",
+        "    Set-Service -Name $name -StartupType Automatic -DisplayName $services[$name].Display -Description 'RustDesk Server OSS, run by Shawl. Installed by the gesu Scoop bucket (RustDesk-Server-Service).'",
+        "    # Run as Local Service; through CIM, since an empty password= for sc.exe gets lost in Windows PowerShell.",
+        "    $change = Get-CimInstance -ClassName Win32_Service -Filter \"Name='$name'\" | Invoke-CimMethod -MethodName Change -Arguments @{ StartName = 'NT AUTHORITY\\LocalService'; StartPassword = '' }",
+        "    if ($change.ReturnValue -ne 0) { warn \"Could not switch $name to the Local Service account (error $($change.ReturnValue)); it runs as SYSTEM.\" }",
+        "    info \"Registered the $name service.\"",
+        "  }",
+        "  # Inbound rule per program; outbound traffic is allowed by default.",
+        "  netsh advfirewall firewall delete rule name=\"$name\" | Out-Null",
+        "  netsh advfirewall firewall add rule name=\"$name\" dir=in action=allow program=\"$exe\" enable=yes | Out-Null",
+        "  Start-Service -Name $name -ErrorAction SilentlyContinue",
+        "  if ((Get-Service -Name $name).Status -ne 'Running') { warn \"The $name service did not start; see its log in %ProgramData%\\scoop\\persist\\$app\\logs.\" }",
+        "}",
+        "info 'RustDesk-hbbs and RustDesk-hbbr are running; the Scoop Apps shortcut shows the public key.'"
+    ],
+    "uninstaller": {
+        "script": [
+            "if ($cmd -ne 'uninstall') { return }",
+            "# Remove the services and firewall rules only when they run this package's files.",
+            "$appRoot = Split-Path $dir",
+            "foreach ($name in 'RustDesk-hbbs', 'RustDesk-hbbr') {",
+            "  $imagePath = (Get-ItemProperty \"HKLM:\\SYSTEM\\CurrentControlSet\\Services\\$name\" -Name ImagePath -ErrorAction SilentlyContinue).ImagePath",
+            "  if ($imagePath -like \"*$appRoot\\*\") {",
+            "    sc.exe stop $name | Out-Null",
+            "    sc.exe delete $name | Out-Null",
+            "    netsh advfirewall firewall delete rule name=\"$name\" | Out-Null",
+            "    info \"Removed the $name service and its firewall rule.\"",
+            "  }",
+            "}"
+        ]
+    },
+    "bin": "rustdesk-utils.exe",
+    "shortcuts": [
+        [
+            "RustDesk-Server-Service.cmd",
+            "RustDesk Server (services)"
+        ]
+    ],
+    "persist": "data",
+    "checkver": {
+        "github": "https://github.com/rustdesk/rustdesk-server"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/rustdesk/rustdesk-server/releases/download/$version/rustdesk-server-windows-x86_64-unsigned.zip"
+            }
+        }
+    }
+}
