@@ -1,0 +1,80 @@
+{
+    "version": "2.1.2.2",
+    "description": "Qualcomm USB serial driver (qcusbser) from Microsoft Update Catalog: the 'Qualcomm HS-USB QDLoader 9008' port for EDL flashing, and the diagnostic, NMEA and modem-serial ports of Qualcomm devices.",
+    "homepage": "https://www.catalog.update.microsoft.com/Search.aspx?q=Qualcomm%20Incorporated%20Ports%202.1.2.2",
+    "license": {
+        "identifier": "Proprietary",
+        "url": "https://www.catalog.update.microsoft.com/Search.aspx?q=Qualcomm%20Incorporated%20Ports%202.1.2.2"
+    },
+    "notes": [
+        "Adds Qualcomm's serial driver package (qcser.inf, 2.1.2.2 of 2016, signed by Microsoft through WHQL) to the",
+        "Windows driver store with pnputil and installs it on connected devices that its INF lists, among them",
+        "USB\\VID_05C6&PID_9008 (EDL mode): the device then shows as 'Qualcomm HS-USB QDLoader 9008 (COMn)' under Ports.",
+        "Install and uninstall globally from an elevated shell: scoop install -g gesu/Qualcomm-QDLoader-Driver",
+        "",
+        "Only qcser.inf is added: the same download also holds Qualcomm's network, modem, filter and QDSS drivers",
+        "and an old copy of Google's WinUSB driver (use gesu/Google-USB-Driver for that), which stay unused.",
+        "x86 and x64 only: there is no ARM64 build of this driver in the catalog.",
+        "",
+        "Tools that want WinUSB on the EDL device instead (EDLClient, QDL's 'usb' backend) need Zadig, which",
+        "replaces this driver on that one device. QDL's 'qud' backend and QFIL use this driver's COM port.",
+        "",
+        "'scoop uninstall -g' removes only the driver packages this install added, also from the devices that use them."
+    ],
+    "architecture": {
+        "64bit": {
+            "url": "https://catalog.s.download.windowsupdate.com/c/msdownload/update/driver/drvs/2017/03/fe241eb3-d71f-4f86-9143-c6935c203e12_fba473728483260906ba044af3c063e309e6259d.cab#/dl.7z",
+            "hash": "e3c243aa922eadc3a690ce693c596d773802e7e76e8b767b7a58454114b8a6df"
+        },
+        "32bit": {
+            "url": "https://catalog.s.download.windowsupdate.com/c/msdownload/update/driver/drvs/2017/03/fe241eb3-d71f-4f86-9143-c6935c203e12_fba473728483260906ba044af3c063e309e6259d.cab#/dl.7z",
+            "hash": "e3c243aa922eadc3a690ce693c596d773802e7e76e8b767b7a58454114b8a6df"
+        }
+    },
+    "pre_install": [
+        "if (!(is_admin)) { error \"$app installs a driver: run this from an elevated shell.\"; break }",
+        "if (!$global) { error \"$app installs a driver for every user: install it globally, 'scoop install -g gesu/$app'.\"; break }",
+        "# Keep only the serial driver: its INF, catalog and binaries for this machine's architecture.",
+        "$arch = if ($architecture -eq '32bit') { 'i386' } else { 'amd64' }",
+        "if (!(Test-Path \"$dir\\qcser.inf\") -or !(Test-Path \"$dir\\serial\\$arch\\qcusbser.sys\")) { error \"qcser.inf or serial\\$arch\\qcusbser.sys is missing from the download of $app $version.\"; break }",
+        "Get-ChildItem $dir -Force | Where-Object { $_.Name -notin 'qcser.inf', 'qcser.cat', 'serial' } | Remove-Item -Recurse -Force"
+    ],
+    "installer": {
+        "script": [
+            "# Windows keeps a published copy of each third-party INF as %windir%\\INF\\oem<N>.inf. Many vendors' Qualcomm drivers",
+            "# also use the catalog name qcser.cat, so this package's copy is found by that name and its DriverVer together.",
+            "$findInf = { Get-ChildItem \"$env:windir\\INF\\oem*.inf\" -ErrorAction SilentlyContinue | Where-Object { (Select-String -LiteralPath $_.FullName -Pattern '^\\s*Catalogfile\\s*=\\s*qcser\\.cat' -Quiet) -and (Select-String -LiteralPath $_.FullName -Pattern '^\\s*DriverVer\\s*=\\s*03/25/2016,2\\.1\\.2\\.2' -Quiet) } | ForEach-Object Name }",
+            "$before = @(& $findInf)",
+            "& pnputil.exe /add-driver \"$dir\\qcser.inf\" /install | Out-Host",
+            "$rc = $LASTEXITCODE",
+            "# 3010: a reboot is needed; 259: added, but no connected device matched it.",
+            "if ($rc -notin 0, 259, 3010) { error \"pnputil failed with exit code $rc, the driver was not added.\"; break }",
+            "if ($rc -eq 3010) { warn 'Reboot to finish installing the driver.' }",
+            "# Remember only the packages this install added, so that uninstall never removes a copy that was there before.",
+            "$added = @(& $findInf | Where-Object { $_ -notin $before })",
+            "if (!(Test-Path $persist_dir)) { New-Item $persist_dir -ItemType Directory | Out-Null }",
+            "$list = \"$persist_dir\\published-inf.txt\"",
+            "$known = @(if (Test-Path $list) { Get-Content $list })",
+            "if ($added) { Add-Content $list -Value $added }",
+            "$foreign = @($before | Where-Object { $_ -notin $known })",
+            "if (!$added -and $foreign) { info \"The driver was already in the driver store ($($foreign -join ', ')); 'scoop uninstall' will not remove it.\" }"
+        ]
+    },
+    "uninstaller": {
+        "script": [
+            "if (!(is_admin)) { error \"$app removes a driver: run this from an elevated shell.\"; break }",
+            "# On update the new version adds its own package; only a real uninstall removes drivers.",
+            "if ($cmd -ne 'uninstall') { return }",
+            "$list = \"$persist_dir\\published-inf.txt\"",
+            "if (!(Test-Path $list)) { info 'Scoop added no driver package, so there is nothing to remove.'; return }",
+            "foreach ($inf in Get-Content $list) {",
+            "  $path = \"$env:windir\\INF\\$inf\"",
+            "  # oem<N>.inf names are reused after a delete: remove the file only if it is still this package.",
+            "  if (!(Test-Path $path) -or !(Select-String -LiteralPath $path -Pattern '^\\s*DriverVer\\s*=\\s*03/25/2016,2\\.1\\.2\\.2' -Quiet)) { continue }",
+            "  & pnputil.exe /delete-driver $inf /uninstall | Out-Host",
+            "  if ($LASTEXITCODE -notin 0, 3010) { warn \"pnputil could not remove $inf (exit code $LASTEXITCODE); remove it with DriverStore-Explorer.\" }",
+            "}",
+            "Remove-Item $list -Force"
+        ]
+    }
+}

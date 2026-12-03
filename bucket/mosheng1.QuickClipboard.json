@@ -1,0 +1,53 @@
+{
+    "version": "0.5.0",
+    "description": "一个功能强大的剪贴板管理工具 (便携版) | A powerful clipboard management tool (Portable)",
+    "homepage": "https://quickclipboard.cn/",
+    "license": {
+        "identifier": "Apache-2.0"
+    },
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/mosheng1/QuickClipboard/releases/download/v0.5.0/QuickClipboard_0.5.0_portable.exe#/QuickClipboard_portable.exe",
+            "hash": "d6ec1fc70f583a5dc3560f18db060f0c38530845ebd7fc4b173276a038c13026"
+        }
+    },
+    "notes": "数据持久化: 应用配置/数据库等数据存储在 persist\\data 目录，更新时不会丢失。",
+    "pre_install": [
+        "if (!(Test-Path \"$persist_dir\\data\")) {",
+        "    New-Item -ItemType Directory -Force -Path \"$persist_dir\\data\" | Out-Null",
+        "}"
+    ],
+    "uninstaller": {
+        "script": [
+            "# 结束进程（终止后等待文件句柄释放，避免文件锁定导致卸载失败）",
+            "Stop-Process -Name QuickClipboard_portable -Force -ErrorAction SilentlyContinue",
+            "Start-Sleep -Milliseconds 1500",
+            "# 清理开始菜单快捷方式残留（校验目标路径指向本应用目录，避免误删同名非 Scoop 快捷方式）",
+            "$appDir = Split-Path $dir -Parent",
+            "$shell = New-Object -ComObject WScript.Shell",
+            "@(\"$env:APPDATA\", \"$env:ProgramData\") | ForEach-Object {",
+            "    $lnk = \"$_\\Microsoft\\Windows\\Start Menu\\Programs\\QuickClipboard.lnk\"",
+            "    if ((Test-Path $lnk) -and ($shell.CreateShortcut($lnk).TargetPath -like \"$appDir\\*\")) {",
+            "        Remove-Item $lnk -Force -ErrorAction SilentlyContinue",
+            "    }",
+            "}"
+        ]
+    },
+    "shortcuts": [
+        [
+            "QuickClipboard_portable.exe",
+            "..\\QuickClipboard"
+        ]
+    ],
+    "persist": "data",
+    "checkver": {
+        "github": "https://github.com/mosheng1/QuickClipboard"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/mosheng1/QuickClipboard/releases/download/v$version/QuickClipboard_$version_portable.exe#/QuickClipboard_portable.exe"
+            }
+        }
+    }
+}

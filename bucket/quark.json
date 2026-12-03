@@ -1,53 +1,141 @@
 {
     "version": "7.5.5.1078",
-    "description": "夸克浏览器，学习、工作、生活的高效拍档。",
+    "description": "夸克浏览器，学习、工作、生活的高效拍档",
     "homepage": "https://www.quark.cn/",
     "license": {
         "identifier": "Proprietary",
         "url": "https://broccoli.uc.cn/apps/quark_icloud_pay/routes/service_help"
     },
-    "url": "https://umcdn.quark.cn/download/37212/quarkpc/pcquark@homepage_oficial/QuarkPC_V7.5.5.1078_pc_pf30002_(zh-cn)_release_(Build3316840-1000-x64).exe",
-    "hash": "abf1894248f48b59589a57753fc1d78f3674aeed401d8eade81151c4b8a9c0df",
-    "innosetup": true,
+    "architecture": {
+        "64bit": {
+            "url": "https://umcdn.quark.cn/download/37212/quarkpc/pcquark@homepage_oficial/QuarkPC_V7.5.5.1078_pc_pf30002_(zh-cn)_release_(Build3316840-1000-x64).exe",
+            "hash": "abf1894248f48b59589a57753fc1d78f3674aeed401d8eade81151c4b8a9c0df"
+        }
+    },
+    "installer": {
+        "script": [
+            "Expand-InnoArchive \"$dir\\$fname\" \"$dir\" -Removal",
+            "Move-Item -Path \"$dir\\{code_GetAppExeDestName}\" -Destination \"$dir\\quark.exe\" -Force",
+            "Move-Item -Path \"$dir\\{code_GetAppProxyExeDestName}\" -Destination \"$dir\\quark_proxy.exe\" -Force",
+            "",
+            "# 创建 persist 目录并迁移数据",
+            "@(",
+            "    @{Persist = \"$persist_dir\\LocalAppData\"; Data = \"$env:LOCALAPPDATA\\Quark\"},",
+            "    @{Persist = \"$persist_dir\\AppData\"; Data = \"$env:APPDATA\\Quark\"}",
+            ") | ForEach-Object {",
+            "    $persistDir = $_.Persist",
+            "    $dataDir = $_.Data",
+            "    if (!(Test-Path $persistDir)) {",
+            "        New-Item -ItemType Directory $persistDir -Force | Out-Null",
+            "    }",
+            "    if (Test-Path $dataDir) {",
+            "        if ((Get-Item $dataDir -Force -ErrorAction SilentlyContinue).Attributes -band [System.IO.FileAttributes]::ReparsePoint) {",
+            "            [System.IO.Directory]::Delete($dataDir)",
+            "        } else {",
+            "            Get-ChildItem $dataDir | ForEach-Object {",
+            "                $target = Join-Path $persistDir $_.Name",
+            "                if (Test-Path $target) {",
+            "                    Copy-Item \"$($_.FullName)\\*\" $target -Recurse -Force -ErrorAction SilentlyContinue",
+            "                    Remove-Item $_.FullName -Recurse -Force",
+            "                } else {",
+            "                    Move-Item $_.FullName $target",
+            "                }",
+            "            }",
+            "            Remove-Item $dataDir -Recurse -Force",
+            "        }",
+            "    }",
+            "}"
+        ]
+    },
+    "post_install": [
+        "# 重建 Junction（Scoop 更新流程需要）",
+        "@(",
+        "    @{Persist = \"$persist_dir\\LocalAppData\"; Data = \"$env:LOCALAPPDATA\\Quark\"},",
+        "    @{Persist = \"$persist_dir\\AppData\"; Data = \"$env:APPDATA\\Quark\"}",
+        ") | ForEach-Object {",
+        "    $persistDir = $_.Persist",
+        "    $dataDir = $_.Data",
+        "    if (!(Test-Path $persistDir)) {",
+        "        New-Item -ItemType Directory $persistDir -Force | Out-Null",
+        "    }",
+        "    if (Test-Path $dataDir) {",
+        "        if ((Get-Item $dataDir -Force -ErrorAction SilentlyContinue).Attributes -band [System.IO.FileAttributes]::ReparsePoint) {",
+        "            [System.IO.Directory]::Delete($dataDir)",
+        "        } else {",
+        "            Remove-Item $dataDir -Recurse -Force",
+        "        }",
+        "    }",
+        "    New-Item -ItemType Junction -Path $dataDir -Target $persistDir | Out-Null",
+        "}"
+    ],
+    "pre_uninstall": [
+        "# 删除目录联接（保留数据）",
+        "@(\"$env:LOCALAPPDATA\\Quark\", \"$env:APPDATA\\Quark\") | ForEach-Object {",
+        "    if ((Test-Path $_) -and ((Get-Item $_ -ErrorAction SilentlyContinue).Attributes -band [System.IO.FileAttributes]::ReparsePoint)) {",
+        "        [System.IO.Directory]::Delete($_)",
+        "    }",
+        "}"
+    ],
+    "uninstaller": {
+        "script": [
+            "Stop-Process -Name quark -Force -ErrorAction SilentlyContinue",
+            "Start-Sleep -Milliseconds 1500",
+            "$appDir = Split-Path $dir -Parent",
+            "$shell = New-Object -ComObject WScript.Shell",
+            "@(\"$env:APPDATA\", \"$env:ProgramData\") | ForEach-Object {",
+            "    $lnk = \"$_\\Microsoft\\Windows\\Start Menu\\Programs\\夸克.lnk\"",
+            "    if ((Test-Path $lnk) -and ($shell.CreateShortcut($lnk).TargetPath -like \"$appDir\\*\")) {",
+            "        Remove-Item $lnk -Force -ErrorAction SilentlyContinue",
+            "    }",
+            "}"
+        ]
+    },
+    "post_uninstall": [
+        "# 清理残留数据",
+        "@(",
+        "    \"$env:LOCALAPPDATA\\QuarkUpdater\",",
+        "    \"$env:LOCALAPPDATA\\QuarkCloudDrive\",",
+        "    \"$env:APPDATA\\The Quark Authors\",",
+        "    \"$env:APPDATA\\Quark\",",
+        "    \"$env:LOCALAPPDATA\\Quark\"",
+        ") | ForEach-Object {",
+        "    if (Test-Path $_) {",
+        "        if ((Get-Item $_ -Force -ErrorAction SilentlyContinue).Attributes -band [System.IO.FileAttributes]::ReparsePoint) {",
+        "            [System.IO.Directory]::Delete($_)",
+        "        } else {",
+        "            Remove-Item $_ -Recurse -Force -ErrorAction SilentlyContinue",
+        "        }",
+        "    }",
+        "}",
+        "",
+        "# 清理计划任务",
+        "Remove-Item \"$env:WINDIR\\system32\\Tasks\\QuarkUpdaterUser\" -Force -ErrorAction SilentlyContinue"
+    ],
     "shortcuts": [
         [
             "quark.exe",
-            "夸克"
+            "..\\夸克"
         ]
-    ],
-    "installer": {
-        "script": [
-            "Move-Item -Path \"$dir\\{code_GetAppExeDestName}\" -Destination \"$dir\\quark.exe\" -Force",
-            "Move-Item -Path \"$dir\\{code_GetAppProxyExeDestName}\" -Destination \"$dir\\quark_proxy.exe\" -Force",
-            ". \"$bucketsdir\\$bucket\\bin\\utils.ps1\"",
-            "Write-Host \"`nPersisting $env:LOCALAPPDATA\\Quark ... \" -NoNewline",
-            "New-PersistDirectory \"$env:LOCALAPPDATA\\Quark\" \"$persist_dir\\LocalAppData\" -Migrate"
-        ]
-    },
-    "pre_uninstall": [
-        "$bucket = $install.bucket",
-        ". \"$bucketsdir\\$bucket\\bin\\utils.ps1\"",
-        "Require-Admin",
-        "Stop-App"
-    ],
-    "post_uninstall": [
-        "$bucket = $install.bucket",
-        ". \"$bucketsdir\\$bucket\\bin\\utils.ps1\"",
-        ". \"$bucketsdir\\$bucket\\scripts\\quark\\uninstall.ps1\""
     ],
     "checkver": {
         "script": [
-            "$api = 'https://coral2.uc.cn/aggregation/quarkPcDownloadPackage?req_services=%5B%7B%22module%22%3A%22diamond%22%2C%22key%22%3A%22quark-pc-download-package%22%7D%5D&sceneCode=quark-pc-download-package&uc_param_str=dnfrpfbivessbtbmnilauputogpintnwmtsvcppcprsnnnchmicckp'",
-            "$entry = 'https://download.quark.cn/download/quarkpc?platform=pc&ch=pcquark@homepage_oficial'",
-            "$resolved = (Invoke-WebRequest -Uri $entry -Method Head -MaximumRedirection 5 -UseBasicParsing).BaseResponse.RequestMessage.RequestUri.AbsoluteUri",
-            "return $resolved"
+            "$manifest = winget show --id Alibaba.Quark --source winget --accept-source-agreements 2>$null",
+            "$version = ($manifest | Select-String '^Version:').Line.Trim() -replace '^Version:\\s*'",
+            "$url = ($manifest | Select-String 'Installer Url:').Line.Trim() -replace '^Installer\\s*Url:\\s*'",
+            "$url = $url -replace '^https?://[^/]+/',''",
+            "return \"$version=====$url\""
         ],
-        "regex": "(?<url>https?://.*?/QuarkPC_V([\\d.]+)_pc_pf30002_\\(zh-cn\\)_.*?\\.exe)"
+        "regex": "(.*)=====(?<url>.*)"
     },
     "autoupdate": {
-        "url": "$matchUrl",
-        "hash": {
-            "mode": "download"
+        "architecture": {
+            "64bit": {
+                "url": "https://umcdn.quark.cn/$matchUrl",
+                "hash": {
+                    "url": "https://raw.githubusercontent.com/microsoft/winget-pkgs/master/manifests/a/Alibaba/Quark/$version/Alibaba.Quark.installer.yaml",
+                    "regex": "Architecture:\\s*x64[\\s\\S]*?InstallerSha256:\\s*([a-fA-F0-9]{64})"
+                }
+            }
         }
     }
 }

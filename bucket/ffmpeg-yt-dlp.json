@@ -1,59 +1,125 @@
 {
-    "version": "7.1.1-6-20250430",
-    "description": "FFMpeg builds of latest release branch with patches necessary for smooth integration with yt-dlp",
+    "version": "20261202-129459-g34ea6f715f",
+    "description": "FFmpeg built by the yt-dlp team (yt-dlp/FFmpeg-Builds): ffmpeg, ffprobe and ffplay from FFmpeg's master branch, GPL build with shared libraries. yt-dlp uses ffmpeg and ffprobe to merge video and audio, convert and embed metadata.",
     "homepage": "https://github.com/yt-dlp/FFmpeg-Builds",
-    "license": "MIT",
-    "suggest": {
-        "yt-dlp": "yt-dlp"
+    "license": {
+        "identifier": "GPL-3.0-or-later",
+        "url": "https://ffmpeg.org/legal.html"
     },
+    "notes": [
+        "Commands: ffmpeg, ffprobe, ffplay. The 'FFmpeg (yt-dlp builds)' shortcut in Scoop Apps shows the version and common commands",
+        "and waits for a key. yt-dlp finds ffmpeg and ffprobe on the PATH by itself.",
+        "",
+        "Upstream publishes only daily builds of FFmpeg's master branch, no release builds; this package follows them.",
+        "",
+        "Only one package with ffmpeg can be installed (main/ffmpeg, versions/ffmpeg-yt-dlp-nightly and the like):",
+        "they share the ffmpeg, ffprobe and ffplay shims."
+    ],
     "architecture": {
         "64bit": {
-            "url": "https://github.com/yt-dlp/FFmpeg-Builds/releases/download/autobuild-2025-04-30-14-17/ffmpeg-n7.1.1-6-g48c0f071d4-win64-gpl-7.1.zip",
-            "hash": "5cfdd6dc84f9005fc7751627c8d4db1a681ccebbd48fa1248b6f725f0f61ce52",
-            "extract_dir": "ffmpeg-n7.1.1-6-g48c0f071d4-win64-gpl-7.1"
+            "url": "https://github.com/yt-dlp/FFmpeg-Builds/releases/download/autobuild-2026-12-02-12-33/ffmpeg-N-129459-g34ea6f715f-win64-gpl-shared.zip",
+            "hash": "3e683285c275ca33fd6457e31e03c8c4e673f879e599783025a2885878de8c58",
+            "extract_dir": "ffmpeg-N-129459-g34ea6f715f-win64-gpl-shared"
         },
         "32bit": {
-            "url": "https://github.com/yt-dlp/FFmpeg-Builds/releases/download/autobuild-2025-04-30-14-17/ffmpeg-n7.1.1-6-g48c0f071d4-win32-gpl-7.1.zip",
-            "hash": "3c1c0830514544631e85f76f4fa5b0f53a5c9a5eca379a61f695ab018128ccf2",
-            "extract_dir": "ffmpeg-n7.1.1-6-g48c0f071d4-win32-gpl-7.1"
+            "url": "https://github.com/yt-dlp/FFmpeg-Builds/releases/download/autobuild-2026-12-02-12-33/ffmpeg-N-129459-g34ea6f715f-win32-gpl-shared.zip",
+            "hash": "edf0c0c7f7440bd3fdaf4b0cc9c24f152971eca8aa4c51ff33257bea8c8e697b",
+            "extract_dir": "ffmpeg-N-129459-g34ea6f715f-win32-gpl-shared"
+        },
+        "arm64": {
+            "url": "https://github.com/yt-dlp/FFmpeg-Builds/releases/download/autobuild-2026-12-02-12-33/ffmpeg-N-129459-g34ea6f715f-winarm64-gpl-shared.zip",
+            "hash": "0d3fcec483d422311e0dcc1161ebd19b3870987efbef6cf9524c8413689b01f2",
+            "extract_dir": "ffmpeg-N-129459-g34ea6f715f-winarm64-gpl-shared"
         }
+    },
+    "pre_install": [
+        "# Other copies of ffmpeg, ffprobe and ffplay (scripts/common/Find-CommandConflict.ps1): another Scoop app with the same shims",
+        "# stops a fresh install, since installing or removing either one breaks the other; a copy installed without",
+        "# Scoop only gets a warning: both work, and whichever comes first on the PATH answers.",
+        "if ($cmd -eq 'install') {",
+        "  $bucketDir = if ($bucket) { Find-BucketDirectory -Name $bucket -Root } else { $null }",
+        "  $finder = if ($bucketDir) { Join-Path $bucketDir 'scripts\\common\\Find-CommandConflict.ps1' } else { $null }",
+        "  if ($finder -and (Test-Path -LiteralPath $finder)) {",
+        "    $found = @(& $finder -App $app -Command 'ffmpeg', 'ffprobe', 'ffplay' -ShimDir \"$scoopdir\\shims\", \"$globaldir\\shims\")",
+        "    $owners = @($found | Where-Object Kind -eq 'Scoop' | ForEach-Object Owner | Select-Object -Unique)",
+        "    if ($owners) {",
+        "      $list = $owners -join ', '",
+        "      error \"$app conflicts with $list, which is installed and owns the same commands (ffmpeg, ffprobe, ffplay). Run 'scoop uninstall $list' first. Scoop has already downloaded and unpacked ${app}: run 'scoop uninstall $app' or simply install again, which cleans that up.\"",
+        "      break",
+        "    }",
+        "    foreach ($copy in @($found | Where-Object Kind -eq 'Outside')) {",
+        "      $where = $copy.Path -replace [regex]::Escape($env:USERPROFILE), '%USERPROFILE%'",
+        "      warn \"Another $($copy.Command) is on the PATH, installed without Scoop: $where. Both work; whichever comes first on the PATH answers '$($copy.Command)'. Remove that copy if you want this one to answer.\"",
+        "    }",
+        "  }",
+        "}"
+    ],
+    "installer": {
+        "script": [
+            "# ffmpeg.exe without arguments prints a short usage line and exits, so the shortcut opens this micro-launcher instead.",
+            "$lines = @(",
+            "  '@ECHO OFF',",
+            "  ':: FFmpeg-yt-dlp: shows the version and common commands, then waits for a key.',",
+            "  ':: Written by the gesu Scoop bucket at install time.',",
+            "  'ECHO FFmpeg converts, cuts, merges and plays video and audio; these builds come from the yt-dlp team.',",
+            "  'ECHO Run it from any console as ffmpeg, ffprobe and ffplay.',",
+            "  'ECHO.',",
+            "  '\"%~dp0bin\\ffmpeg.exe\" -hide_banner -version | FINDSTR /B /C:\"ffmpeg version\"',",
+            "  'ECHO.',",
+            "  'ECHO Examples:',",
+            "  'ECHO   ffmpeg -i input.mkv -c copy output.mp4',",
+            "  'ECHO       Changes the container without re-encoding',",
+            "  'ECHO   ffmpeg -i input.mp4 -vn -c:a libmp3lame -q:a 2 output.mp3',",
+            "  'ECHO       Extracts the sound as MP3',",
+            "  'ECHO   ffmpeg -ss 00:01:00 -to 00:02:00 -i input.mp4 -c copy part.mp4',",
+            "  'ECHO       Cuts out one minute without re-encoding',",
+            "  'ECHO   ffprobe -hide_banner input.mp4',",
+            "  'ECHO       Shows the streams and codecs of a file',",
+            "  'ECHO   ffplay input.mp4',",
+            "  'ECHO       Plays a file',",
+            "  'ECHO.',",
+            "  'ECHO Run ffmpeg -h for the options, ffmpeg -h full for all of them.',",
+            "  'ECHO.',",
+            "  'PAUSE',",
+            "  ''",
+            ")",
+            "[IO.File]::WriteAllText(\"$dir\\FFmpeg-yt-dlp.cmd\", ($lines -join \"`r`n\") + \"`r`n\")"
+        ]
     },
     "bin": [
         "bin\\ffmpeg.exe",
-        "bin\\ffplay.exe",
-        "bin\\ffprobe.exe"
+        "bin\\ffprobe.exe",
+        "bin\\ffplay.exe"
+    ],
+    "shortcuts": [
+        [
+            "FFmpeg-yt-dlp.cmd",
+            "FFmpeg (yt-dlp builds)"
+        ]
     ],
     "checkver": {
-        "script": [
-            "# 32-bit file is either listed above or below the 64-bit one. Therefore we need a checkver script to match it.",
-            "$url = 'https://api.github.com/repositories/377430603/releases'",
-            "$regex_64bit = 'autobuild-(?<buildtime>(?<builddate>\\d{4}-\\d{2}-\\d{2})-\\d{2}-\\d{2})/(?<filename>ffmpeg-n(?<ffmpegver>[\\d.-]+)-\\w+-win64-gpl-[\\d.]+)\\.zip'",
-            "$regex_32bit = $regex_64bit.replace('win64', 'win32')",
-            "$cont = $(Invoke-WebRequest($url)).Content | ConvertFrom-Json",
-            "$file_urls = @()",
-            "$cont[1].assets | ForEach-Object { $file_urls += $_.browser_download_url }",
-            "$file_urls | ForEach-Object {",
-            "    if ($_ -match $regex_64bit) {",
-            "        $ffmpegver = $matches.ffmpegver",
-            "        $buildtime = $matches.buildtime",
-            "        $builddate = $matches.builddate.Replace('-', '')",
-            "        $filename64bit = $matches.filename",
-            "    } elseif ($_ -match $regex_32bit) { $filename32bit = $matches.filename }",
-            "}",
-            "Write-Output $ffmpegver-$builddate $buildtime $filename64bit $filename32bit"
-        ],
-        "regex": "([\\w.-]+) (?<buildtime>[\\w.-]+) (?<filename64bit>[\\w.-]+) (?<filename32bit>[\\w.-]+)"
+        "github": "https://api.github.com/repos/yt-dlp/FFmpeg-Builds/releases",
+        "jsonpath": "$..assets[?(@.browser_download_url =~ /ffmpeg-N-\\d+-g[0-9a-f]+-win64-gpl-shared\\.zip/i)].browser_download_url",
+        "regex": "autobuild-(?<buildtime>(?<year>\\d{4})-(?<month>\\d{2})-(?<day>\\d{2})[\\d-]+)/ffmpeg-N-(?<commitnum>\\d+)-g(?<commithash>[0-9a-f]+)-win64-gpl-shared\\.zip",
+        "replace": "${year}${month}${day}-${commitnum}-g${commithash}"
     },
     "autoupdate": {
         "architecture": {
             "64bit": {
-                "url": "https://github.com/yt-dlp/FFmpeg-Builds/releases/download/autobuild-$matchBuildtime/$matchFilename64bit.zip",
-                "extract_dir": "$matchFilename64bit"
+                "url": "https://github.com/yt-dlp/FFmpeg-Builds/releases/download/autobuild-$matchBuildtime/ffmpeg-N-$matchCommitnum-g$matchCommithash-win64-gpl-shared.zip",
+                "extract_dir": "ffmpeg-N-$matchCommitnum-g$matchCommithash-win64-gpl-shared"
             },
             "32bit": {
-                "url": "https://github.com/yt-dlp/FFmpeg-Builds/releases/download/autobuild-$matchBuildtime/$matchFilename32bit.zip",
-                "extract_dir": "$matchFilename32bit"
+                "url": "https://github.com/yt-dlp/FFmpeg-Builds/releases/download/autobuild-$matchBuildtime/ffmpeg-N-$matchCommitnum-g$matchCommithash-win32-gpl-shared.zip",
+                "extract_dir": "ffmpeg-N-$matchCommitnum-g$matchCommithash-win32-gpl-shared"
+            },
+            "arm64": {
+                "url": "https://github.com/yt-dlp/FFmpeg-Builds/releases/download/autobuild-$matchBuildtime/ffmpeg-N-$matchCommitnum-g$matchCommithash-winarm64-gpl-shared.zip",
+                "extract_dir": "ffmpeg-N-$matchCommitnum-g$matchCommithash-winarm64-gpl-shared"
             }
+        },
+        "hash": {
+            "url": "$baseurl/checksums.sha256"
         }
     }
 }

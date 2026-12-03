@@ -1,0 +1,48 @@
+{
+    "version": "0.2.0",
+    "description": "Compare FPS caps using gameplay CSV captures and live DXGI frame timing.",
+    "homepage": "https://github.com/MHYGAMER1/stable-fps-finder",
+    "license": "MIT",
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/MHYGAMER1/stable-fps-finder/releases/download/v0.2.0/Stable-FPS-Finder-v0.2.0.zip",
+            "hash": "0e6e5adcbc96411b647554769a3cb9833f00b0e59496b492375d868baca72e21"
+        }
+    },
+    "bin": "Start Stable FPS Finder.cmd",
+    "shortcuts": [
+        [
+            "Start Stable FPS Finder.cmd",
+            "Stable FPS Finder"
+        ]
+    ],
+    "post_install": [
+        "$csc = Join-Path $env:WINDIR 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'",
+        "if (-not (Test-Path -LiteralPath $csc -PathType Leaf)) { abort 'The .NET Framework 64-bit C# compiler is required to build the capture preview.' }",
+        "$native = Join-Path $dir 'native'",
+        "& $csc /nologo /target:winexe /optimize+ /platform:x64 (('/out:' + (Join-Path $native 'Stable FPS Capture Helper.exe'))) (Join-Path $native 'DxgiProbe.cs')",
+        "if ($LASTEXITCODE -ne 0) { abort 'Could not compile the Stable FPS capture helper.' }",
+        "& $csc /nologo /target:exe /main:Preview /optimize+ /platform:x64 /reference:System.Web.Extensions.dll (('/out:' + (Join-Path $dir 'Start Capture Preview.exe'))) (Join-Path $native 'Preview.cs') (Join-Path $native 'CaptureBroker.cs') (Join-Path $native 'DxgiProbe.cs')",
+        "if ($LASTEXITCODE -ne 0) { abort 'Could not compile the Stable FPS capture preview.' }",
+        "@('@echo off', 'start \"\" \"%~dp0Start Capture Preview.exe\"') | Set-Content -LiteralPath (Join-Path $dir 'Start Stable FPS Finder.cmd') -Encoding ascii"
+    ],
+    "notes": [
+        "Live DXGI capture requires Windows 11 22H2 or later (x64).",
+        "The Scoop post-install step builds the capture helper and preview from the bundled C# source using the Windows .NET Framework compiler.",
+        "CSV import and demo mode are also available by opening index.html from the app folder."
+    ],
+    "checkver": {
+        "github": "https://github.com/MHYGAMER1/stable-fps-finder"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/MHYGAMER1/stable-fps-finder/releases/download/v$version/Stable-FPS-Finder-v$version.zip",
+                "hash": {
+                    "url": "https://api.github.com/repos/MHYGAMER1/stable-fps-finder/releases/tags/v$version",
+                    "jsonpath": "$.assets[?(@.name == 'Stable-FPS-Finder-v$version.zip')].digest"
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,96 @@
+{
+    "$schema": "https://raw.githubusercontent.com/ScoopInstaller/Scoop/master/schema.json",
+    "version": "0.5.141",
+    "description": "Native Windows Dynamic Island, desktop widgets and Android companion control deck.",
+    "homepage": "https://github.com/JustNightt/OpenPixel",
+    "url": "https://github.com/JustNightt/OpenPixel/releases/download/v0.5.141/OpenPixel-v0.5.141-win-x64.zip",
+    "hash": "19b5f22f6753937d1dab8632fbadf0dd7e4dfddb6457a6db0906e4e972965789",
+    "pre_install": [
+        "$matches = @(Get-ChildItem -LiteralPath $dir -Filter 'OpenPixel.exe' -File -Recurse)",
+        "if ($matches.Count -ne 1) { throw ('Expected exactly one OpenPixel.exe in the official ZIP; found ' + $matches.Count) }",
+        "$payload = $matches[0].Directory.FullName",
+        "if ([IO.Path]::GetFullPath($payload) -ine [IO.Path]::GetFullPath($dir)) {",
+        "  foreach ($entry in @(Get-ChildItem -LiteralPath $payload -Force)) { Move-Item -LiteralPath $entry.FullName -Destination $dir }",
+        "  Remove-Item -LiteralPath $payload -Recurse -Force",
+        "}",
+        "if (-not (Test-Path -LiteralPath (Join-Path $dir 'OpenPixel.exe') -PathType Leaf)) { throw 'OpenPixel.exe was not placed in the Scoop version root.' }"
+    ],
+    "bin": [
+        [
+            "OpenPixel.exe",
+            "openpixel"
+        ]
+    ],
+    "shortcuts": [
+        [
+            "OpenPixel.exe",
+            "OpenPixel"
+        ]
+    ],
+    "persist": [
+        "local",
+        "roaming"
+    ],
+    "post_install": [
+        "$links = @(",
+        "  @{ Path = (Join-Path $env:LOCALAPPDATA 'OpenPixel'); Target = (Join-Path $persist_dir 'local') },",
+        "  @{ Path = (Join-Path $env:APPDATA 'OpenPixel'); Target = (Join-Path $persist_dir 'roaming') }",
+        ")",
+        "foreach ($link in $links) {",
+        "  New-Item -ItemType Directory -Path (Split-Path -Parent $link.Path) -Force | Out-Null",
+        "  New-Item -ItemType Directory -Path $link.Target -Force | Out-Null",
+        "  if (Test-Path -LiteralPath $link.Path) {",
+        "    $existing = Get-Item -LiteralPath $link.Path -Force",
+        "    if (($existing.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) {",
+        "      if ($existing.LinkType -ne 'Junction' -or [IO.Path]::GetFullPath([string]$existing.Target) -ine [IO.Path]::GetFullPath($link.Target)) {",
+        "        throw ('Refusing to replace an unexpected reparse point: ' + $link.Path)",
+        "      }",
+        "      continue",
+        "    }",
+        "    $sourceItems = @(Get-ChildItem -LiteralPath $link.Path -Force)",
+        "    $targetItems = @(Get-ChildItem -LiteralPath $link.Target -Force)",
+        "    if ($sourceItems.Count -gt 0 -and $targetItems.Count -gt 0) {",
+        "      throw ('Both the existing data folder and Scoop persist folder contain files; neither was overwritten: ' + $link.Path)",
+        "    }",
+        "    foreach ($entry in $sourceItems) { Move-Item -LiteralPath $entry.FullName -Destination $link.Target }",
+        "    Remove-Item -LiteralPath $link.Path -Force",
+        "  }",
+        "  New-Item -ItemType Junction -Path $link.Path -Target $link.Target | Out-Null",
+        "}"
+    ],
+    "post_uninstall": [
+        "$links = @(",
+        "  @{ Path = (Join-Path $env:LOCALAPPDATA 'OpenPixel'); Target = (Join-Path $persist_dir 'local') },",
+        "  @{ Path = (Join-Path $env:APPDATA 'OpenPixel'); Target = (Join-Path $persist_dir 'roaming') }",
+        ")",
+        "foreach ($link in $links) {",
+        "  if (-not (Test-Path -LiteralPath $link.Path)) { continue }",
+        "  $existing = Get-Item -LiteralPath $link.Path -Force",
+        "  if (($existing.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0 -and $existing.LinkType -eq 'Junction' -and [IO.Path]::GetFullPath([string]$existing.Target) -ieq [IO.Path]::GetFullPath($link.Target)) {",
+        "    & $env:ComSpec /d /c ('rmdir \"' + $link.Path + '\"')",
+        "    if ($LASTEXITCODE -ne 0) { throw ('Failed to remove the Scoop-owned junction: ' + $link.Path) }",
+        "  }",
+        "}"
+    ],
+    "checkver": {
+        "github": "https://github.com/JustNightt/OpenPixel"
+    },
+    "autoupdate": {
+        "url": "https://github.com/JustNightt/OpenPixel/releases/download/v$version/OpenPixel-v$version-win-x64.zip",
+        "hash": {
+            "url": "https://api.github.com/repos/JustNightt/OpenPixel/releases/tags/v$version",
+            "regex": "\"name\"\\s*:\\s*\"OpenPixel-v$version-win-x64\\.zip\"[\\s\\S]*?\"digest\"\\s*:\\s*\"sha256:([a-f0-9]{64})\""
+        }
+    },
+    "notes": [
+        "Installs the publisher's self-contained Windows ZIP; the bundled .NET runtime is included.",
+        "OpenPixel starts an internal updater 6 seconds after launch and checks GitHub Releases every 10 minutes. It can replace files inside the Scoop version directory without updating Scoop's version record; Scoop and the in-app updater can therefore become out of sync.",
+        "The app registers Windows Installed Apps and shell integration on first launch. Scoop uninstall removes the Scoop shortcuts and data junctions but does not run OpenPixel's own uninstaller to reverse those app-created registrations.",
+        "OpenPixel data under %LOCALAPPDATA%\\OpenPixel and %APPDATA%\\OpenPixel is redirected to Scoop persist. Existing files are migrated only when the matching persist folder is empty.",
+        "The upstream license is a custom source-available personal-use license, not an SPDX license. Review its terms before redistributing or using a public package-manager feed."
+    ],
+    "license": {
+        "identifier": "Unknown",
+        "url": "https://github.com/JustNightt/OpenPixel/blob/main/LICENSE"
+    }
+}

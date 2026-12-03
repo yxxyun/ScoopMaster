@@ -1,61 +1,50 @@
 {
-    "version": "4.49.0.6162",
+    "version": "4.50.0.6652",
     "description": "网易UU远程，提供低延迟远程连接与云游戏体验。",
     "homepage": "https://uuyc.163.com/",
     "license": {
         "identifier": "Proprietary",
         "url": "https://uuyc.163.com/"
     },
-    "notes": [
-        "Requires an elevated PowerShell session. For the first migration from the legacy manifest, back up any important UU Remote data and uninstall the old package before reinstalling.",
-        "Close remote sessions before updating or uninstalling."
-    ],
-    "url": "https://api.nrd.nie.163.com/api/v1/release/dl/1?channel=gwqd#/uuyc.exe",
-    "hash": "6466c6b00a7bff54bed8ff25486e5e120f80f741c9f8070d566a14c713325d3f",
-    "bin": "app\\GameViewer\\GameViewer.exe",
-    "shortcuts": [
-        [
-            "app\\GameViewer\\GameViewer.exe",
-            "UU远程"
+    "url": "https://a56.gdl.netease.com/UURemote_Setup_4.50.0.6652_1203094843_gwqd.exe?key1=a7cc04b18eeb063fb75a80b48d5bef1f&key2=6b122e6c&n=uuyc_4.50.0.exe",
+    "hash": "6a4cefc0d9b9e33acdb1017e31c705703616a42bc01f3684f8757a819fc23d5d",
+    "installer": {
+        "script": [
+            ". \"$bucketsdir\\$bucket\\bin\\utils.ps1\"",
+            "$isAdmin = ([Security.Principal.WindowsPrincipal] [Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)",
+            "if (-not $isAdmin) { Write-Warning \"`nuuyc installation requires administrator privileges.`nPlease rerun Scoop in an elevated PowerShell.`n\"; exit 1 }",
+            "Stop-App -ProcessNames @('GameViewer', 'GameViewerService')",
+            "Stop-Service -Name 'GameViewerService' -Force -ErrorAction SilentlyContinue",
+            "Write-Host (\"`nPersisting $env:LOCALAPPDATA\\GameViewer ... \") -NoNewline",
+            "New-PersistDirectory \"$env:LOCALAPPDATA\\GameViewer\" \"$persist_dir\\AppData\" -Migrate",
+            "Write-Host (\"`nPersisting $env:ProgramData\\Netease\\GameViewer ... \") -NoNewline",
+            "New-PersistDirectory \"$env:ProgramData\\Netease\\GameViewer\" \"$persist_dir\\ProgramData\" -Migrate",
+            "$installer = Get-ChildItem \"$dir\\*.exe\" | Select-Object -First 1",
+            "Start-Process -FilePath $installer.FullName -ArgumentList \"/S /D=$dir\" -Wait",
+            "Remove-Item 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\GameViewer' -Force -Recurse -ErrorAction SilentlyContinue | Out-Null",
+            "Remove-ItemProperty 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run' -Name 'GameViewer' -ErrorAction SilentlyContinue",
+            "Get-ChildItem \"$env:USERPROFILE\\Desktop\", \"$env:PUBLIC\\Desktop\", \"$env:APPDATA\\Microsoft\\Windows\\Start Menu\\Programs\", \"$env:ProgramData\\Microsoft\\Windows\\Start Menu\\Programs\" -Filter '*UU*.lnk' -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue",
+            "Start-Service -Name 'GameViewerService' -ErrorAction SilentlyContinue"
         ]
-    ],
-    "link": [
-        "$env:LocalAppData\\GameViewer",
-        "$env:ProgramData\\Netease\\GameViewer"
-    ],
-    "admin": true,
-    "pre_install": [
-        "if (!$bucket) { $bucket = 'margin' }",
-        ". $bucketsdir\\$bucket\\util\\_.ps1",
-        "if (Get-Service -Name 'GameViewerService' -ErrorAction SilentlyContinue) { throw 'Uninstall the existing UU Remote installation first.' }",
-        "A-Start-Install",
-        "A-Install-App",
-        "if (!(A-Test-File \"$dir\\app\\GameViewer\\GameViewer.exe\")) { throw 'GameViewer.exe was not installed' }",
-        "Remove-Item -LiteralPath 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\GameViewer' -Force -Recurse -ErrorAction SilentlyContinue",
-        "Remove-ItemProperty -LiteralPath 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run' -Name 'GameViewer' -ErrorAction SilentlyContinue"
-    ],
-    "post_install": [
-        "if (!$bucket) { $bucket = 'margin' }",
-        ". $bucketsdir\\$bucket\\util\\_.ps1",
-        "A-Complete-Install"
-    ],
+    },
     "pre_uninstall": [
-        "if (!$bucket) { $bucket = 'margin' }",
-        ". $bucketsdir\\$bucket\\util\\_.ps1",
-        "A-Start-Uninstall",
-        "A-Stop-Service 'GameViewerService' | Out-Null",
-        "A-Stop-Process",
-        "$uninstaller = Get-ChildItem -LiteralPath @(\"$dir\\app\", \"$dir\\app\\GameViewer\") -Filter 'unins*.exe' -File -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty FullName",
-        "if (!$uninstaller) { throw 'UU Remote uninstaller not found' }",
-        "A-Remove-Link",
-        "foreach ($p in $manifest.link) { if (A-Test-SoftLink (A-Resolve-SpecialPath $p)) { throw \"Data link is still attached: $p\" } }",
-        "A-Uninstall-App -Uninstaller $uninstaller",
-        "A-Stop-Service 'GameViewerService' | A-Remove-Service"
+        "$bucket = $install.bucket",
+        ". \"$bucketsdir\\$bucket\\bin\\utils.ps1\"",
+        "Require-Admin",
+        "Stop-App -ProcessNames @('GameViewer', 'GameViewerService')",
+        "Stop-Service -Name 'GameViewerService' -Force -ErrorAction SilentlyContinue"
     ],
     "post_uninstall": [
-        "if (!$bucket) { $bucket = 'margin' }",
-        ". $bucketsdir\\$bucket\\util\\_.ps1",
-        "A-Complete-Uninstall"
+        "$bucket = $install.bucket",
+        ". \"$bucketsdir\\$bucket\\bin\\utils.ps1\"",
+        ". \"$bucketsdir\\$bucket\\scripts\\uuyc\\uninstall.ps1\""
+    ],
+    "bin": "GameViewer\\GameViewer.exe",
+    "shortcuts": [
+        [
+            "GameViewer\\GameViewer.exe",
+            "UU远程"
+        ]
     ],
     "checkver": {
         "script": [
@@ -67,12 +56,13 @@
             "$response.Close()",
             "return $location"
         ],
-        "regex": "https://a56\\.gdl\\.netease\\.com/UURemote_Setup_(?<version>[\\d.]+)_(?<build>[^?]+)\\.exe(?<query>\\?.*)"
+        "regex": "(?<url>https://a56\\.gdl\\.netease\\.com/UURemote_Setup_(?<version>[\\d.]+)_[^?]+\\.exe\\?.*)"
     },
     "autoupdate": {
-        "url": "https://api.nrd.nie.163.com/api/v1/release/dl/1?channel=gwqd#/uuyc.exe",
+        "url": "$matchUrl",
         "hash": {
             "mode": "download"
         }
-    }
+    },
+    "notes": "User data is persisted in \"$persist_dir\"."
 }

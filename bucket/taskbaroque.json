@@ -1,0 +1,53 @@
+{
+    "##": "Installer Type: Inno Setup app-payload extraction",
+    "version": "0.1.0.5",
+    "description": "Lightweight, customizable Windows 11 taskbar with a notch, widgets, themes, and animated pets.",
+    "homepage": "https://github.com/ahmetcdincer/taskbaroque",
+    "license": "MIT",
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/ahmetcdincer/taskbaroque/releases/download/v0.1.0.5/Taskbaroque-Setup-0.1.0.5.exe",
+            "hash": "6898d22172efbf7c5684f6db9551664169c4c9b186cd5681d0562f924f76e962"
+        }
+    },
+    "innosetup": true,
+    "bin": "taskbaroque.exe",
+    "shortcuts": [
+        [
+            "taskbaroque.exe",
+            "Taskbaroque"
+        ]
+    ],
+    "pre_uninstall": [
+        "$exe = Join-Path $dir 'taskbaroque.exe'",
+        "if (Test-Path -LiteralPath $exe -PathType Leaf) {",
+        "    $restore = Start-Process -FilePath $exe -ArgumentList '--restore' -Wait -PassThru -WindowStyle Hidden",
+        "    if ($restore.ExitCode -ne 0) { throw \"Taskbaroque --restore exited with code $($restore.ExitCode).\" }",
+        "    $running = @(Get-Process -Name 'taskbaroque' -ErrorAction SilentlyContinue)",
+        "    if ($running.Count -gt 0) {",
+        "        $running | Stop-Process -Force -ErrorAction Stop",
+        "        Start-Sleep -Milliseconds 500",
+        "    }",
+        "    if (Get-Process -Name 'taskbaroque' -ErrorAction SilentlyContinue) { throw 'Taskbaroque is still running; Scoop stopped before removing its files.' }",
+        "}"
+    ],
+    "checkver": {
+        "github": "https://github.com/ahmetcdincer/taskbaroque"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/ahmetcdincer/taskbaroque/releases/download/v$version/Taskbaroque-Setup-$version.exe",
+                "hash": {
+                    "url": "https://api.github.com/repos/ahmetcdincer/taskbaroque/releases/tags/v$version",
+                    "jsonpath": "$.assets[?(@.name == '$basename')].digest"
+                }
+            }
+        }
+    },
+    "notes": [
+        "Scoop extracts only the Inno Setup {app} payload; the upstream setup is not executed. The inspected [Files] section places taskbaroque.exe at the application root. The setup-created shortcuts and optional Start with Windows task are skipped; Scoop creates its own Start Menu shortcut and command shim.",
+        "Requires Windows 11 x64. Settings are stored under %APPDATA%\\Taskbaroque, outside Scoop's version directory, so no persist mapping is needed.",
+        "Taskbaroque adds Claude Code hooks when the app is launched and can register a per-user startup entry from its settings. After a Scoop update, launch Taskbaroque once to repair paths. Before permanent removal, run taskbaroque.exe --unregister to remove its Claude Code hooks and optional startup entry, then run scoop uninstall taskbaroque. The pre_uninstall hook restores the Windows taskbar and stops a running Taskbaroque process before Scoop removes the old version."
+    ]
+}

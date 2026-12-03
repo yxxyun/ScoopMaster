@@ -1,0 +1,106 @@
+{
+    "version": "0.6.9",
+    "description": "FluxDown - Rust 驱动的多协议下载管理器（便携版）| A modern multi-protocol download manager (Portable)",
+    "homepage": "https://github.com/zerx-lab/FluxDown",
+    "license": {
+        "identifier": "AGPL-3.0-only",
+        "url": "https://github.com/zerx-lab/FluxDown/blob/main/LICENSE"
+    },
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/zerx-lab/FluxDown/releases/download/v0.6.9/FluxDown-0.6.9-windows-x64-portable.zip",
+            "hash": "e7aa449b606d1f9700f9a10baf7ef7e0e7fd3d322bf893ce132cc808bdc41880"
+        },
+        "arm64": {
+            "url": "https://github.com/zerx-lab/FluxDown/releases/download/v0.6.9/FluxDown-0.6.9-windows-arm64-portable.zip",
+            "hash": "34d820b8b51c66d600dfa68f0d9e34c2562d9d454f514541b39c2884b3d1119e"
+        }
+    },
+    "pre_install": [
+        "# 创建 portable_data 持久化目录，应用 0.2.3+ 将运行数据统一存储于此子目录",
+        "if (!(Test-Path \"$dir\\portable_data\")) { New-Item -ItemType Directory \"$dir\\portable_data\" -Force | Out-Null }"
+    ],
+    "uninstaller": {
+        "script": [
+            "# 结束进程（终止后等待文件句柄释放，避免文件锁定导致卸载失败）",
+            "Stop-Process -Name flux_down -Force -ErrorAction SilentlyContinue",
+            "Start-Sleep -Milliseconds 1500",
+            "# 清理开始菜单快捷方式残留（校验目标路径指向本应用目录，避免误删同名非 Scoop 快捷方式）",
+            "$appDir = Split-Path $dir -Parent",
+            "$shell = New-Object -ComObject WScript.Shell",
+            "@(\"$env:APPDATA\", \"$env:ProgramData\") | ForEach-Object {",
+            "    $lnk = \"$_\\Microsoft\\Windows\\Start Menu\\Programs\\FluxDown.lnk\"",
+            "    if ((Test-Path $lnk) -and ($shell.CreateShortcut($lnk).TargetPath -like \"$appDir\\*\")) {",
+            "        Remove-Item $lnk -Force -ErrorAction SilentlyContinue",
+            "    }",
+            "}"
+        ]
+    },
+    "pre_uninstall": [
+        "# 卸载前清理运行时写入的注册表（值指向本应用目录才删，避免误删其他安装方式/客户端）",
+        "$appDir = Split-Path $dir -Parent",
+        "# .torrent 指向键依赖 ProgID 归属判断，须在 ProgID 清理前处理",
+        "$ext = (Get-ItemProperty 'HKCU:\\Software\\Classes\\.torrent' -ErrorAction SilentlyContinue).'(default)'",
+        "$extCmd = (Get-ItemProperty \"HKCU:\\Software\\Classes\\$ext\\shell\\open\\command\" -ErrorAction SilentlyContinue).'(default)'",
+        "if (($ext -eq 'FluxDown.TorrentFile') -and ($extCmd -like \"*$appDir\\*\")) {",
+        "    Remove-Item 'HKCU:\\Software\\Classes\\.torrent' -Force -ErrorAction SilentlyContinue",
+        "}",
+        "# 浏览器扩展 NMH 键 + fluxdown/ed2k/magnet 协议键 + .torrent ProgID（command 或键默认值指向本应用才删）",
+        "@(",
+        "    'Software\\Google\\Chrome\\NativeMessagingHosts\\com.fluxdown.nmh',",
+        "    'Software\\Microsoft\\Edge\\NativeMessagingHosts\\com.fluxdown.nmh',",
+        "    'Software\\Mozilla\\NativeMessagingHosts\\com.fluxdown.nmh',",
+        "    'Software\\Classes\\fluxdown',",
+        "    'Software\\Classes\\ed2k',",
+        "    'Software\\Classes\\magnet',",
+        "    'Software\\Classes\\FluxDown.TorrentFile'",
+        ") | ForEach-Object {",
+        "    $key = \"HKCU:\\$_\"",
+        "    $val = (Get-ItemProperty \"$key\\shell\\open\\command\" -ErrorAction SilentlyContinue).'(default)'",
+        "    if (!$val) { $val = (Get-ItemProperty $key -ErrorAction SilentlyContinue).'(default)' }",
+        "    if ($val -like \"*$appDir\\*\") {",
+        "        Remove-Item $key -Recurse -Force -ErrorAction SilentlyContinue",
+        "    }",
+        "}"
+    ],
+    "shortcuts": [
+        [
+            "flux_down.exe",
+            "..\\FluxDown"
+        ]
+    ],
+    "persist": "portable_data",
+    "checkver": {
+        "github": "https://github.com/zerx-lab/FluxDown"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/zerx-lab/FluxDown/releases/download/v$version/FluxDown-$version-windows-x64-portable.zip"
+            },
+            "arm64": {
+                "url": "https://github.com/zerx-lab/FluxDown/releases/download/v$version/FluxDown-$version-windows-arm64-portable.zip"
+            }
+        },
+        "hash": {
+            "url": "$baseurl/SHA256SUMS.txt"
+        }
+    },
+    "notes": [
+        "FluxDown 便携版数据持久化说明:",
+        "  - 已内置 portable 标记，运行数据自动存储在 portable_data/ 子目录",
+        "  - 任务记录/配置等核心数据通过 portable_data/flux_down.db（SQLite）持久化",
+        "  - BT 会话状态（断点续传）通过 portable_data/bt_session/ 目录持久化",
+        "  - 界面设置（窗口位置、主题、语言）通过 portable_data/settings.json 持久化",
+        "  - 应用日志通过 portable_data/logs/ 目录持久化",
+        "  - 更新版本时以上数据均自动保留，下载记录不丢失",
+        "",
+        "浏览器扩展（需配合本应用使用）:",
+        "  Chrome: https://chromewebstore.google.com/detail/fluxdown/meleenglfggcmcajknpeeeiobnpfmahc",
+        "  Firefox: https://addons.mozilla.org/firefox/addon/fluxdown",
+        "  Edge: https://microsoftedge.microsoft.com/addons/detail/fluxdown/nglkkjbogjghekbhhcnccnpfedjbdhhd",
+        "",
+        "命令行客户端 fluxdown.exe（独立下载，不在本便携包中）:",
+        "  https://github.com/zerx-lab/FluxDown/releases/tag/cli-v$version"
+    ]
+}

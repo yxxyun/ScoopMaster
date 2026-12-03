@@ -1,0 +1,58 @@
+{
+    "version": "2026.11.21",
+    "description": "Windows 中文输入法（Rime 引擎），支持 26 键、九键、双拼、五笔、手写与离线语音。",
+    "homepage": "https://github.com/Cyletix/CyIME",
+    "license": "GPL-3.0",
+    "notes": [
+        "系统级输入法安装器：默认装到 C:\\Program Files，需要管理员权限；安装器只接受 Program Files 或盘符根目录下的新文件夹（如 D:\\CyIME），装到临时目录会被直接拒绝。",
+        "没有数字签名，运行时 Windows 可能提示「已保护你的电脑」，需点「更多信息 → 仍要运行」。",
+        "需要 .NET 9 桌面运行时；缺失时设置与语音功能无法启动。",
+        "个人数据在 %LOCALAPPDATA%\\CyIME-Windows，不在 Scoop 目录；卸载时安装器会询问是否删除这些数据。",
+        "装好后按 Win+空格 切换到「拼音输入法」。"
+    ],
+    "url": "https://github.com/Cyletix/CyIME/releases/download/windows-2026.11.21/CyIME-Windows-Setup-2026.11.21-D34D4A86.exe#/cyime-setup.exe",
+    "hash": "08dcd2a053c77b12e061c64827c04547a3e99b16f63df00e5642db9f64ae9300",
+    "installer": {
+        "script": [
+            "$installer = \"$dir\\cyime-setup.exe\"",
+            "$arguments = '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP-'",
+            "$identity = [Security.Principal.WindowsIdentity]::GetCurrent()",
+            "$principal = [Security.Principal.WindowsPrincipal]::new($identity)",
+            "$isAdmin = $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)",
+            "if (-not $isAdmin) {",
+            "    error 'CyIME 是系统级输入法，安装需要管理员权限。请右键以管理员身份打开 PowerShell / Windows Terminal 后重新执行：scoop install cyime'",
+            "    exit 1",
+            "}",
+            "$process = Start-Process -FilePath $installer -ArgumentList $arguments -Wait -PassThru",
+            "if ($null -ne $process.ExitCode -and $process.ExitCode -ne 0) {",
+            "    error \"CyIME 安装失败，退出码：$($process.ExitCode)\"",
+            "    exit $process.ExitCode",
+            "}"
+        ]
+    },
+    "uninstaller": {
+        "script": [
+            "$app = Get-ItemProperty 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*', 'HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*', 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*' -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -like 'CyIME*' } | Select-Object -First 1",
+            "if ($app) {",
+            "    $uninstaller = if ($app.QuietUninstallString) { $app.QuietUninstallString } else { $app.UninstallString }",
+            "    if ($uninstaller -match '^\\s*\"([^\"]+)\"\\s*(.*)$') { $exe = $Matches[1]; $rest = $Matches[2] }",
+            "    elseif ($uninstaller -match '^\\s*(\\S+)\\s*(.*)$') { $exe = $Matches[1]; $rest = $Matches[2] }",
+            "    else { error \"无法解析卸载命令：$uninstaller\"; exit 1 }",
+            "    if (-not (Test-Path $exe)) { error \"卸载程序不存在：$exe\"; exit 1 }",
+            "    Start-Process -FilePath $exe -ArgumentList $rest -Wait",
+            "} elseif (Test-Path 'C:\\Program Files\\CyIME-Windows-Experimental-Current') {",
+            "    Write-Host '注册表里没有 CyIME 卸载信息，但 Program Files 下有残留目录，需要手动删除：C:\\Program Files\\CyIME-Windows-Experimental-Current' -ForegroundColor Yellow",
+            "} else {",
+            "    Write-Host '系统里已经没有 CyIME 的安装（多为它自更新或手动卸载后注册项被清掉），跳过系统卸载。'",
+            "}"
+        ]
+    },
+    "checkver": {
+        "url": "https://api.github.com/repos/Cyletix/CyIME/releases",
+        "jsonpath": "$..assets[*].name",
+        "regex": "\"CyIME-Windows-Setup-([\\d.]+)-([0-9A-F]{8})\\.exe\""
+    },
+    "autoupdate": {
+        "url": "https://github.com/Cyletix/CyIME/releases/download/windows-$version/CyIME-Windows-Setup-$version-$match2.exe#/cyime-setup.exe"
+    }
+}

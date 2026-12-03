@@ -1,0 +1,88 @@
+{
+    "version": "0.6.10-rc.3",
+    "description": "FluxDown 预览版 - Rust 驱动的多协议下载管理器（便携版，含最新功能但可能不稳定）| A modern multi-protocol download manager (Preview, Portable)",
+    "homepage": "https://github.com/zerx-lab/FluxDown",
+    "license": {
+        "identifier": "AGPL-3.0-only",
+        "url": "https://github.com/zerx-lab/FluxDown/blob/main/LICENSE"
+    },
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/zerx-lab/FluxDown/releases/download/v0.6.10-rc.3/FluxDown-0.6.10-rc.3-windows-x64-portable.zip",
+            "hash": "81dbc3c2063dff944105415ee758f2cb375cf070297570b3e15c95ea9675a91e"
+        },
+        "arm64": {
+            "url": "https://github.com/zerx-lab/FluxDown/releases/download/v0.6.10-rc.3/FluxDown-0.6.10-rc.3-windows-arm64-portable.zip",
+            "hash": "c0c13342aeccad05ea5a157c5ec8083fac13b526b866cc856342e6fcc80e1f30"
+        }
+    },
+    "pre_install": [
+        "# 创建 portable_data 持久化目录，应用 0.2.3+ 将运行数据统一存储于此子目录",
+        "if (!(Test-Path \"$dir\\portable_data\")) { New-Item -ItemType Directory \"$dir\\portable_data\" -Force | Out-Null }"
+    ],
+    "uninstaller": {
+        "script": [
+            "# 结束进程（终止后等待文件句柄释放，避免文件锁定导致卸载失败）",
+            "Stop-Process -Name flux_down -Force -ErrorAction SilentlyContinue",
+            "Start-Sleep -Milliseconds 1500",
+            "# 清理开始菜单快捷方式残留（校验目标路径指向本应用目录，避免误删同名非 Scoop 快捷方式）",
+            "$appDir = Split-Path $dir -Parent",
+            "$shell = New-Object -ComObject WScript.Shell",
+            "@(\"$env:APPDATA\", \"$env:ProgramData\") | ForEach-Object {",
+            "    $lnk = \"$_\\Microsoft\\Windows\\Start Menu\\Programs\\FluxDown.lnk\"",
+            "    if ((Test-Path $lnk) -and ($shell.CreateShortcut($lnk).TargetPath -like \"$appDir\\*\")) {",
+            "        Remove-Item $lnk -Force -ErrorAction SilentlyContinue",
+            "    }",
+            "}"
+        ]
+    },
+    "shortcuts": [
+        [
+            "flux_down.exe",
+            "..\\FluxDown"
+        ]
+    ],
+    "persist": "portable_data",
+    "checkver": {
+        "script": [
+            "$releases = Invoke-RestMethod 'https://api.github.com/repos/zerx-lab/FluxDown/releases?per_page=30'",
+            "# 只取携带桌面便携版资产的预发行版（部分 rc 仅发布移动端/CLI 资产，取到会导致自动更新 404）",
+            "$release = $releases | Where-Object { $_.prerelease -and ($_.assets.name -like '*-windows-x64-portable.zip') } | Select-Object -First 1",
+            "if ($release) { Write-Output ($release.tag_name -replace '^v') }"
+        ],
+        "regex": "([\\d.]+-rc\\.\\d+)"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/zerx-lab/FluxDown/releases/download/v$version/FluxDown-$version-windows-x64-portable.zip"
+            },
+            "arm64": {
+                "url": "https://github.com/zerx-lab/FluxDown/releases/download/v$version/FluxDown-$version-windows-arm64-portable.zip"
+            }
+        },
+        "hash": {
+            "url": "$baseurl/SHA256SUMS.txt"
+        }
+    },
+    "notes": [
+        "FluxDown 预览版（pre-release），用于抢先体验最新功能，可能存在不稳定或未完成的功能，建议与正式版分开使用。",
+        "",
+        "便携版数据持久化说明:",
+        "  - 已内置 portable 标记，运行数据自动存储在 portable_data/ 子目录",
+        "  - 任务记录/配置等核心数据通过 portable_data/flux_down.db（SQLite）持久化",
+        "  - BT 会话状态（断点续传）通过 portable_data/bt_session/ 目录持久化",
+        "  - 界面设置（窗口位置、主题、语言）通过 portable_data/settings.json 持久化",
+        "  - 应用日志通过 portable_data/logs/ 目录持久化",
+        "  - 更新版本时以上数据均自动保留，下载记录不丢失",
+        "  - 预览版与正式版数据目录相互独立，互不影响",
+        "",
+        "浏览器扩展（需配合本应用使用）:",
+        "  Chrome: https://chromewebstore.google.com/detail/fluxdown/meleenglfggcmcajknpeeeiobnpfmahc",
+        "  Firefox: https://addons.mozilla.org/firefox/addon/fluxdown",
+        "  Edge: https://microsoftedge.microsoft.com/addons/detail/fluxdown/nglkkjbogjghekbhhcnccnpfedjbdhhd",
+        "",
+        "命令行客户端 fluxdown.exe（独立下载，不在本便携包中）:",
+        "  https://github.com/zerx-lab/FluxDown/releases/tag/cli-v$version"
+    ]
+}

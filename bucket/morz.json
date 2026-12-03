@@ -1,0 +1,63 @@
+{
+    "version": "0.1.9",
+    "description": "WYSIWYG Markdown editor with wiki links, table formulas, and PDF/Word export",
+    "homepage": "https://morz.app/",
+    "license": "MIT",
+    "notes": [
+        "Portable build. Settings and themes are stored in %APPDATA%\\com.morz.editor, which is redirected to the Scoop persist directory.",
+        "Automatic update checking is on by default; disable it under Settings > General > Updates.",
+        "The first launch registers a 'Open with Morz' context menu pointing at the current executable path.",
+        "Downloads and version detection use the official morz.app CDN, not the GitHub repository."
+    ],
+    "architecture": {
+        "64bit": {
+            "url": "https://dl.morz.app/v0.1.9/Morz_0.1.9_portable.7z",
+            "hash": "c58ee4ab8b21f7477bee53fe6f255027be81979f115bc144b7a748b3bb461149"
+        }
+    },
+    "bin": "morz.exe",
+    "shortcuts": [
+        [
+            "morz.exe",
+            "Morz"
+        ]
+    ],
+    "persist": "data",
+    "post_install": [
+        "$morzData = Join-Path $env:APPDATA 'com.morz.editor'",
+        "$store = Join-Path $persist_dir 'data'",
+        "if (Test-Path -LiteralPath $morzData) {",
+        "    $item = Get-Item -LiteralPath $morzData -Force",
+        "    if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) {",
+        "        [System.IO.Directory]::Delete($morzData)",
+        "    } elseif (Test-Path -LiteralPath $store) {",
+        "        Get-ChildItem -LiteralPath $morzData -Force | Move-Item -Destination $store -Force",
+        "        [System.IO.Directory]::Delete($morzData)",
+        "    } else {",
+        "        Move-Item -LiteralPath $morzData -Destination $store -Force",
+        "    }",
+        "}",
+        "if (-not (Test-Path -LiteralPath $store)) { New-Item -ItemType Directory -Path $store -Force | Out-Null }",
+        "New-Item -Path $morzData -ItemType Junction -Value $store -Force | Out-Null"
+    ],
+    "pre_uninstall": [
+        "$morzData = Join-Path $env:APPDATA 'com.morz.editor'",
+        "if (Test-Path -LiteralPath $morzData) {",
+        "    $item = Get-Item -LiteralPath $morzData -Force",
+        "    if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) {",
+        "        [System.IO.Directory]::Delete($morzData)",
+        "    }",
+        "}"
+    ],
+    "checkver": {
+        "url": "https://dl.morz.app/updates/free.json",
+        "regex": "\"version\":\\s*\"([\\d.]+)\""
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://dl.morz.app/v$version/Morz_$version_portable.7z"
+            }
+        }
+    }
+}

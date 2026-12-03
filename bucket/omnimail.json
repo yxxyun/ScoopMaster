@@ -1,0 +1,106 @@
+{
+    "version": "0.0.2-beta.4",
+    "description": "Local-first desktop email workbench aggregating 18+ personal, enterprise and AI agent mailboxes (tracks latest release, including beta)",
+    "homepage": "https://omnimail.aicnos.com/",
+    "license": "MIT",
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/mibgb65-cloud/OmniMail-APP/releases/download/v0.0.2-beta.4/OmniMail-windows-Setup-v0.0.2.beta.4.exe",
+            "hash": "534a1a4afbf4b6e3f2a6fa0cea6951e63a7c72177663a1298e0e9efee6c935ba"
+        }
+    },
+    "pre_install": [
+        "Expand-7zipArchive -Path \"$dir\\$fname\" -DestinationPath $dir -Removal",
+        "Remove-Item -LiteralPath \"$dir\\`$PLUGINSDIR\" -Recurse -Force -ErrorAction SilentlyContinue",
+        "Remove-Item -LiteralPath \"$dir\\Uninstall.exe.nsis\" -Force -ErrorAction SilentlyContinue"
+    ],
+    "post_install": [
+        "$dataHome = Join-Path $persist_dir 'Data'",
+        "$defaultHome = Join-Path $env:LOCALAPPDATA 'OmniMail\\Data'",
+        "$bootFile = Join-Path $env:APPDATA 'OmniMail\\bootstrap.json'",
+        "$boot = $null",
+        "if (Test-Path -LiteralPath $bootFile -PathType Leaf) {",
+        "    try { $boot = Get-Content -LiteralPath $bootFile -Raw | ConvertFrom-Json } catch { $boot = $null }",
+        "}",
+        "$current = ''",
+        "if ($boot -and $boot.dataDir) { $current = [System.IO.Path]::GetFullPath([string]$boot.dataDir) }",
+        "$target = [System.IO.Path]::GetFullPath($dataHome)",
+        "$default = [System.IO.Path]::GetFullPath($defaultHome)",
+        "$adopt = ($current -eq '') -or ($current -eq $default) -or ($current -eq $target)",
+        "if ($adopt -and -not (Test-Path -LiteralPath (Join-Path $target 'profiles.json') -PathType Leaf)) {",
+        "    Remove-Item -LiteralPath $target -Recurse -Force -ErrorAction SilentlyContinue",
+        "    $hasOld = (Test-Path -LiteralPath $default -PathType Container) -and ((Get-ChildItem -LiteralPath $default -Force -ErrorAction SilentlyContinue | Measure-Object).Count -gt 0)",
+        "    if ($hasOld) {",
+        "        $null = New-Item -ItemType Directory -Path $target -Force",
+        "        & robocopy $default $target /E /COPY:DAT /R:1 /W:1 /NFL /NDL /NJH /NJS | Out-Null",
+        "        if ($LASTEXITCODE -ge 8) {",
+        "            Remove-Item -LiteralPath $target -Recurse -Force -ErrorAction SilentlyContinue",
+        "            $adopt = $false",
+        "            warn 'OmniMail: copying existing mail data into the scoop persist dir failed (is the app running?); kept the default data dir.'",
+        "        }",
+        "    }",
+        "}",
+        "if ($adopt) {",
+        "    ensure $target | Out-Null",
+        "    $init = $false",
+        "    $activeProfile = 'personal'",
+        "    $behavior = 'last-profile'",
+        "    if ($boot) {",
+        "        if ($boot.initialized) { $init = [bool]$boot.initialized }",
+        "        if ($boot.activeProfileId) { $activeProfile = [string]$boot.activeProfileId }",
+        "        if ($boot.launchBehavior) { $behavior = [string]$boot.launchBehavior }",
+        "    }",
+        "    ensure (Split-Path -LiteralPath $bootFile) | Out-Null",
+        "    $utf8 = New-Object System.Text.UTF8Encoding $false",
+        "    $bootJson = [ordered]@{ dataDir = $target; initialized = $init; activeProfileId = $activeProfile; launchBehavior = $behavior } | ConvertTo-Json",
+        "    [System.IO.File]::WriteAllText($bootFile, $bootJson, $utf8)",
+        "} elseif ($current) {",
+        "    $target = $current",
+        "}",
+        "if (Test-Path -LiteralPath $target -PathType Container) {",
+        "    $prefsFile = Join-Path $target 'preferences.json'",
+        "    $utf8 = New-Object System.Text.UTF8Encoding $false",
+        "    if (Test-Path -LiteralPath $prefsFile -PathType Leaf) {",
+        "        $prefs = $null",
+        "        try { $prefs = Get-Content -LiteralPath $prefsFile -Raw | ConvertFrom-Json } catch { $prefs = $null }",
+        "        if ($prefs -and $prefs.autoCheckUpdates) {",
+        "            $prefs | Add-Member -NotePropertyName autoCheckUpdates -NotePropertyValue $false -Force",
+        "            [System.IO.File]::WriteAllText($prefsFile, ($prefs | ConvertTo-Json -Depth 10), $utf8)",
+        "        }",
+        "    } else {",
+        "        [System.IO.File]::WriteAllText($prefsFile, '{\"autoCheckUpdates\":false}', $utf8)",
+        "    }",
+        "}"
+    ],
+    "shortcuts": [
+        [
+            "OmniMail.exe",
+            "OmniMail"
+        ]
+    ],
+    "persist": "Data",
+    "notes": [
+        "Mail data, profiles and the DPAPI-encrypted vault live in scoop's persist dir",
+        "(persist\\omnimail\\Data, linked into the app and registered via",
+        "%APPDATA%\\OmniMail\\bootstrap.json), so upgrades and uninstalls keep them.",
+        "",
+        "The built-in silent updater is switched off on install: it re-runs the NSIS",
+        "installer into the scoop-managed version dir and would fight hash checks.",
+        "Upgrade with 'scoop update omnimail' (excavator tracks upstream releases).",
+        "Re-enable it only if you stop managing this app with scoop."
+    ],
+    "checkver": {
+        "url": "https://github.com/mibgb65-cloud/OmniMail-APP/releases.atom",
+        "regex": "Repository/\\d+/v([\\w.-]+)<"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/mibgb65-cloud/OmniMail-APP/releases/download/v$version/OmniMail-windows-Setup-v$dotVersion.exe"
+            }
+        },
+        "hash": {
+            "url": "https://github.com/mibgb65-cloud/OmniMail-APP/releases/download/v$version/SHA256SUMS.txt"
+        }
+    }
+}

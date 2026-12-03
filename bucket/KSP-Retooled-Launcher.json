@@ -1,0 +1,87 @@
+{
+    "version": "0.2.8",
+    "description": "KSP Retooled Launcher: installs, updates and removes KSP Retooled, the community continuation of Kerbal Space Program 1, by patching a stock KSP 1.12.5 install, and starts the patched game. Self-contained .NET build.",
+    "homepage": "https://github.com/KSP1Retooled/launcher",
+    "license": {
+        "identifier": "MIT",
+        "url": "https://github.com/KSP1Retooled/launcher/blob/HEAD/LICENSE"
+    },
+    "notes": [
+        "Needs a stock KSP 1.12.5 install: the launcher patches Retooled into that game folder.",
+        "",
+        "Removing the launcher does not unpatch the game. To return KSP to stock, click Uninstall in the launcher",
+        "first, then 'scoop uninstall KSP-Retooled-Launcher'.",
+        "",
+        "This copy does not update itself (Velopack's Update.exe is left out); it only says when a new launcher",
+        "is out. Update with 'scoop update KSP-Retooled-Launcher'. Retooled itself (the game patch) is still",
+        "updated from inside the launcher.",
+        "",
+        "Settings, the release metadata and the patch cache live in %LOCALAPPDATA%\\KSPRetooled\\Launcher,",
+        "outside the Scoop folder: they survive updates, and 'scoop uninstall -p' does not delete them.",
+        "The game's stock files are kept in the .retooled folder inside the game folder while it is patched."
+    ],
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/KSP1Retooled/launcher/releases/download/v0.2.8/KSPRetooled.Launcher-windows-x64-Portable.zip",
+            "hash": "80f5cffa2b4094fa19698ce5e36dc04d573aea96e60b76c5558b001935b1847b"
+        }
+    },
+    "extract_dir": "current",
+    "pre_install": [
+        "# Only the app from the portable zip's current folder is unpacked: without Velopack's Update.exe next to it,",
+        "# the launcher cannot update itself behind Scoop's back and only reports new releases.",
+        "if ($cmd -ne 'install') { return }",
+        "",
+        "# A fresh install stops if the launcher is running (scripts/common/Test-AppBusy.ps1).",
+        "# Updates are checked in pre_uninstall, which Scoop runs before it removes the old version.",
+        "$busyCheck = Join-Path (Find-BucketDirectory -Name $bucket -Root) 'scripts\\common\\Test-AppBusy.ps1'",
+        "if (!(Test-Path -LiteralPath $busyCheck)) { error \"Cannot check whether $app is in use: '$($busyCheck -replace [regex]::Escape($env:USERPROFILE), '%USERPROFILE%')' is missing.\"; break }",
+        "$busy = @(& $busyCheck -ProcessName 'RetooledLauncher')",
+        "if ($busy) { error \"$app is in use. Close it and try again:`n  $($busy -join \"`n  \")\"; break }",
+        "",
+        "# Upstream's setup wizard (Inno Setup) and the Velopack Setup.exe of earlier releases both install per user.",
+        "$uninstallRoot = 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall'",
+        "$keys = '{68B3C8C6-2AEB-4B71-A36E-3222BD44649E}_is1', 'KSPRetooled.Launcher' | ForEach-Object { \"$uninstallRoot\\$_\" }",
+        "$existing = $keys | ForEach-Object { Get-ItemProperty -LiteralPath $_ -ErrorAction SilentlyContinue } | Select-Object -First 1",
+        "if ($existing -and ($env:GESU_ALLOW_EXISTING -ne '1')) {",
+        "  $where = \"$($existing.InstallLocation)\" -replace [regex]::Escape($env:USERPROFILE), '%USERPROFILE%'",
+        "  error \"KSP Retooled Launcher $($existing.DisplayVersion) is already installed without Scoop (in '$where'). Uninstall it in Settings > Apps > Installed apps (not with Uninstall inside the launcher, which unpatches KSP). Its uninstaller also deletes the settings and patch cache in %LOCALAPPDATA%\\KSPRetooled\\Launcher, which this package uses too: copy that folder aside first to keep them. Or run `$env:GESU_ALLOW_EXISTING = '1' and install again to keep both copies. Scoop has already put $app into its app folder: run 'scoop uninstall $app' or simply install again, which cleans that up.\"",
+        "  break",
+        "}"
+    ],
+    "pre_uninstall": [
+        "# 'scoop update' and 'scoop uninstall' stop here, before anything is removed, while the launcher runs",
+        "# (scripts/common/Test-AppBusy.ps1).",
+        "$busyCheck = Join-Path (Find-BucketDirectory -Name $bucket -Root) 'scripts\\common\\Test-AppBusy.ps1'",
+        "# Without the helper (e.g. the bucket was removed) only warn: uninstalling must stay possible.",
+        "if (!(Test-Path -LiteralPath $busyCheck)) { warn \"Cannot check whether $app is in use: '$($busyCheck -replace [regex]::Escape($env:USERPROFILE), '%USERPROFILE%')' is missing.\" }",
+        "else {",
+        "  $busy = @(& $busyCheck -ProcessName 'RetooledLauncher')",
+        "  if ($busy) { error \"$app is in use. Close it and try again:`n  $($busy -join \"`n  \")\"; break }",
+        "}",
+        "",
+        "# The launcher unpatches the game only on its own Uninstall button: warn if the chosen KSP is still patched.",
+        "if ($cmd -ne 'uninstall') { return }",
+        "$settings = Join-Path $env:LOCALAPPDATA 'KSPRetooled\\Launcher\\settings.json'",
+        "$game = try { (Get-Content -LiteralPath $settings -Raw -ErrorAction Stop | ConvertFrom-Json).installPath } catch { $null }",
+        "if (!$game -or !(Test-Path -LiteralPath (Join-Path $game '.retooled'))) { return }",
+        "$shown = $game -replace [regex]::Escape($env:USERPROFILE), '%USERPROFILE%'",
+        "warn \"KSP in '$shown' is still patched with Retooled. To return it to stock, install the launcher again and click Uninstall in it (Steam's file check alone leaves Retooled's extra files).\""
+    ],
+    "shortcuts": [
+        [
+            "RetooledLauncher.exe",
+            "KSP Retooled Launcher"
+        ]
+    ],
+    "checkver": {
+        "github": "https://github.com/KSP1Retooled/launcher"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/KSP1Retooled/launcher/releases/download/v$version/KSPRetooled.Launcher-windows-x64-Portable.zip"
+            }
+        }
+    }
+}
