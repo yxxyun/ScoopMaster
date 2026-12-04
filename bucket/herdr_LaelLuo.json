@@ -1,94 +1,94 @@
 {
-    "version": "0.9.5",
-    "description": "A persistent terminal workspace manager for AI coding agents.",
-    "homepage": "https://github.com/herdrdev/herdr",
-    "license": "Apache-2.0",
-    "architecture": {
-        "64bit": {
-            "url": "https://github.com/herdrdev/herdr/releases/download/v0.9.5/herdr-windows-x86_64.zip",
-            "hash": "d2c6c9c971c43a0bfdde8c692a9a1a7a45c3e4807cd01ae45662b4734fac1cbf"
-        }
-    },
-    "bin": "herdr.exe",
-    "pre_install": [
-        "$ErrorActionPreference = 'Stop'",
-        "if ($PSVersionTable.PSVersion.Major -lt 7) { throw 'Install or update Herdr from PowerShell 7 (pwsh), which supports non-admin symbolic links with Windows Developer Mode. No Herdr data has been changed.' }",
-        "# 先检查所有入口，避免公共映射助手迁移并删除既有数据。",
-        "function Get-HerdrPathEntry([string]$Path) {",
-        "    [void][System.IO.Path]::GetFullPath($Path)",
-        "    try { return Get-Item -LiteralPath $Path -Force -ErrorAction Stop }",
-        "    catch {",
-        "        if ($_.CategoryInfo.Category -ne 'ObjectNotFound') { throw }",
-        "        $parent = Split-Path -Parent $Path",
-        "        $name = Split-Path -Leaf $Path",
-        "        if ([string]::IsNullOrWhiteSpace($parent) -or $parent -eq $Path) { throw }",
-        "        $parentEntry = Get-HerdrPathEntry $parent",
-        "        if ($null -eq $parentEntry) { return $null }",
-        "        if (-not $parentEntry.PSIsContainer) { throw \"Herdr path parent is not a directory: $parent\" }",
-        "        $entries = @(Get-ChildItem -LiteralPath $parent -Force -ErrorAction Stop | Where-Object Name -EQ $name)",
-        "        if ($entries.Count -gt 0) { throw \"Cannot inspect existing Herdr path: $Path\" }",
-        "        return $null",
-        "    }",
-        "}",
-        "$herdrPaths = @(",
-        "    @{ Source = (Join-Path $env:APPDATA 'herdr'); Target = (Join-Path $persist_dir 'roaming') },",
-        "    @{ Source = (Join-Path $env:LOCALAPPDATA 'herdr'); Target = (Join-Path $persist_dir 'local') }",
-        ")",
-        "foreach ($pair in $herdrPaths) {",
-        "    $item = Get-HerdrPathEntry $pair.Source",
-        "    $target = Get-HerdrPathEntry $pair.Target",
-        "    if ($null -ne $target -and (-not $target.PSIsContainer -or $target.LinkType)) {",
-        "        throw \"Herdr persist target must be a real directory: $($pair.Target)\"",
-        "    }",
-        "    if ($null -eq $item) { continue }",
-        "    if ($item.LinkType -ne 'SymbolicLink' -or @($item.Target).Count -ne 1) {",
-        "        throw \"Herdr data already exists at $($pair.Source). Back it up and resolve this path before installing; Scoop will not migrate or delete it.\"",
-        "    }",
-        "    $actualPath = [string]$item.Target",
-        "    if (-not [System.IO.Path]::IsPathRooted($actualPath)) {",
-        "        $actualPath = Join-Path (Split-Path -Parent $pair.Source) $actualPath",
-        "    }",
-        "    $actual = [System.IO.Path]::GetFullPath($actualPath).TrimEnd('\\', '/')",
-        "    $expected = [System.IO.Path]::GetFullPath($pair.Target).TrimEnd('\\', '/')",
-        "    if ($null -eq $target -or -not $actual.Equals($expected, [System.StringComparison]::OrdinalIgnoreCase)) {",
-        "        throw \"Herdr path is a foreign or broken link: $($pair.Source). Resolve it before installing; Scoop will preserve it.\"",
-        "    }",
-        "}"
-    ],
-    "portableProfile": {
-        "mappings": [
-            {
-                "label": "roaming",
-                "source": "AppData/herdr",
-                "target": "$persist_dir/roaming",
-                "strategy": "symlink",
-                "ensureTarget": true
-            },
-            {
-                "label": "local",
-                "source": "LocalAppData/herdr",
-                "target": "$persist_dir/local",
-                "strategy": "symlink",
-                "ensureTarget": true
-            }
-        ]
-    },
-    "notes": [
-        "请用 PowerShell 7（pwsh）安装/更新；非管理员创建符号链接需要开启 Windows 开发者模式。",
-        "在终端运行 herdr；更新请用 scoop update herdr。",
-        "此安装方式不要使用 herdr update：独立安装器会创建另一份副本并修改 PATH。",
-        "默认配置和状态从 AppData/herdr、LocalAppData/herdr 持久化。普通卸载会保留 Scoop persist 数据。",
-        "已有数据目录会迁移到 Scoop persist，并在原位置旁保留备份。外来或失效链接会停止安装并保持原状。确认应用正常后再删除备份。",
-        "XDG_CONFIG_HOME、XDG_STATE_HOME 和 HERDR_CONFIG_PATH 覆写会被尊重；自定义数据路径仍由用户自行管理。"
-    ],
-    "checkver": {
-        "github": "https://github.com/herdrdev/herdr"
-    },
-    "autoupdate": {
-        "architecture": {
-            "64bit": {
-                "url": "https://github.com/herdrdev/herdr/releases/download/v$version/herdr-windows-x86_64.zip"
-            }
-        }
+  "version": "0.9.5",
+  "description": "A persistent terminal workspace manager for AI coding agents.",
+  "homepage": "https://github.com/herdrdev/herdr",
+  "license": "Apache-2.0",
+  "architecture": {
+    "64bit": {
+      "url": "https://github.com/herdrdev/herdr/releases/download/v0.9.5/herdr-windows-x86_64.zip",
+      "hash": "d2c6c9c971c43a0bfdde8c692a9a1a7a45c3e4807cd01ae45662b4734fac1cbf"
     }
+  },
+  "bin": "herdr.exe",
+  "pre_install": [
+    "$ErrorActionPreference = 'Stop'",
+    "if ($PSVersionTable.PSVersion.Major -lt 7) { throw 'Install or update Herdr from PowerShell 7 (pwsh), which supports non-admin symbolic links with Windows Developer Mode. No Herdr data has been changed.' }",
+    "# 先检查所有入口，避免公共映射助手迁移并删除既有数据。",
+    "function Get-HerdrPathEntry([string]$Path) {",
+    "    [void][System.IO.Path]::GetFullPath($Path)",
+    "    try { return Get-Item -LiteralPath $Path -Force -ErrorAction Stop }",
+    "    catch {",
+    "        if ($_.CategoryInfo.Category -ne 'ObjectNotFound') { throw }",
+    "        $parent = Split-Path -Parent $Path",
+    "        $name = Split-Path -Leaf $Path",
+    "        if ([string]::IsNullOrWhiteSpace($parent) -or $parent -eq $Path) { throw }",
+    "        $parentEntry = Get-HerdrPathEntry $parent",
+    "        if ($null -eq $parentEntry) { return $null }",
+    "        if (-not $parentEntry.PSIsContainer) { throw \"Herdr path parent is not a directory: $parent\" }",
+    "        $entries = @(Get-ChildItem -LiteralPath $parent -Force -ErrorAction Stop | Where-Object Name -EQ $name)",
+    "        if ($entries.Count -gt 0) { throw \"Cannot inspect existing Herdr path: $Path\" }",
+    "        return $null",
+    "    }",
+    "}",
+    "$herdrPaths = @(",
+    "    @{ Source = (Join-Path $env:APPDATA 'herdr'); Target = (Join-Path $persist_dir 'roaming') },",
+    "    @{ Source = (Join-Path $env:LOCALAPPDATA 'herdr'); Target = (Join-Path $persist_dir 'local') }",
+    ")",
+    "foreach ($pair in $herdrPaths) {",
+    "    $item = Get-HerdrPathEntry $pair.Source",
+    "    $target = Get-HerdrPathEntry $pair.Target",
+    "    if ($null -ne $target -and (-not $target.PSIsContainer -or $target.LinkType)) {",
+    "        throw \"Herdr persist target must be a real directory: $($pair.Target)\"",
+    "    }",
+    "    if ($null -eq $item) { continue }",
+    "    if ($item.LinkType -ne 'SymbolicLink' -or @($item.Target).Count -ne 1) {",
+    "        throw \"Herdr data already exists at $($pair.Source). Back it up and resolve this path before installing; Scoop will not migrate or delete it.\"",
+    "    }",
+    "    $actualPath = [string]$item.Target",
+    "    if (-not [System.IO.Path]::IsPathRooted($actualPath)) {",
+    "        $actualPath = Join-Path (Split-Path -Parent $pair.Source) $actualPath",
+    "    }",
+    "    $actual = [System.IO.Path]::GetFullPath($actualPath).TrimEnd('\\', '/')",
+    "    $expected = [System.IO.Path]::GetFullPath($pair.Target).TrimEnd('\\', '/')",
+    "    if ($null -eq $target -or -not $actual.Equals($expected, [System.StringComparison]::OrdinalIgnoreCase)) {",
+    "        throw \"Herdr path is a foreign or broken link: $($pair.Source). Resolve it before installing; Scoop will preserve it.\"",
+    "    }",
+    "}"
+  ],
+  "portableProfile": {
+    "mappings": [
+      {
+        "label": "roaming",
+        "source": "AppData/herdr",
+        "target": "$persist_dir/roaming",
+        "strategy": "symlink",
+        "ensureTarget": true
+      },
+      {
+        "label": "local",
+        "source": "LocalAppData/herdr",
+        "target": "$persist_dir/local",
+        "strategy": "symlink",
+        "ensureTarget": true
+      }
+    ]
+  },
+  "notes": [
+    "请用 PowerShell 7（pwsh）安装/更新；非管理员创建符号链接需要开启 Windows 开发者模式。",
+    "在终端运行 herdr；更新请用 scoop update herdr。",
+    "此安装方式不要使用 herdr update：独立安装器会创建另一份副本并修改 PATH。",
+    "默认配置和状态从 AppData/herdr、LocalAppData/herdr 持久化。普通卸载会保留 Scoop persist 数据。",
+    "已有数据目录会迁移到 Scoop persist，并在原位置旁保留备份。外来或失效链接会停止安装并保持原状。确认应用正常后再删除备份。",
+    "XDG_CONFIG_HOME、XDG_STATE_HOME 和 HERDR_CONFIG_PATH 覆写会被尊重；自定义数据路径仍由用户自行管理。"
+  ],
+  "checkver": {
+    "github": "https://github.com/herdrdev/herdr"
+  },
+  "autoupdate": {
+    "architecture": {
+      "64bit": {
+        "url": "https://github.com/herdrdev/herdr/releases/download/v$version/herdr-windows-x86_64.zip"
+      }
+    }
+  }
 }

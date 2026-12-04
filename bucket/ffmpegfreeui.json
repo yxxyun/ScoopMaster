@@ -1,67 +1,35 @@
 {
     "version": "6.6.6",
-    "description": "FFmpegFreeUI (3FUI) - FFmpeg 在 Windows 上的轻度专业交互外壳，收录大量参数，界面美观，交互友好 | A lightweight professional GUI shell for FFmpeg on Windows",
-    "homepage": "https://3fui.top",
-    "license": {
-        "identifier": "MIT",
-        "url": "https://github.com/Lake1059/FFmpegFreeUI/blob/main/LICENSE"
-    },
+    "description": "FFmpegFreeUI",
+    "homepage": "https://github.com/Lake1059/FFmpegFreeUI/blob/main/README.md",
+    "license": "MIT",
     "architecture": {
         "64bit": {
             "url": "https://github.com/Lake1059/FFmpegFreeUI/releases/download/6.6.6/FFmpegFreeUI.x64.exe#/FFmpegFreeUI.exe",
             "hash": "1fe472623732c584da1ab8987ed1bb59cba1a308961c16b064acfa1efd1d0dd4"
-        },
-        "arm64": {
-            "url": "https://github.com/Lake1059/FFmpegFreeUI/releases/download/6.6.6/FFmpegFreeUI.arm64.exe#/FFmpegFreeUI.exe",
-            "hash": "91810032de80f9dbd551c5bd8514cd7ccb98ac071a9b1cffcdd3a782606314b9"
         }
-    },
-    "pre_install": [
-        "# 为 Settings.json 创建 JSON 对象占位，防止 Scoop 将 persist 链接创建为文件夹",
-        "if (!(Test-Path \"$dir\\Settings.json\")) { Set-Content \"$dir\\Settings.json\" '{}' -Encoding ASCII }",
-        "# 修复已存在的空 Settings.json（首次安装时创建的空文件导致 JSON 解析失败）",
-        "if ((Get-Item \"$dir\\Settings.json\" -ErrorAction SilentlyContinue).Length -eq 0) { Set-Content \"$dir\\Settings.json\" '{}' -Encoding ASCII }",
-        "# 确保 Preset 和 Plugin 是目录",
-        "if (!(Test-Path \"$dir\\Preset\")) { New-Item -ItemType Directory \"$dir\\Preset\" -Force | Out-Null }",
-        "if (!(Test-Path \"$dir\\Plugin\")) { New-Item -ItemType Directory \"$dir\\Plugin\" -Force | Out-Null }"
-    ],
-    "uninstaller": {
-        "script": [
-            "# 结束进程（终止后等待文件句柄释放，避免文件锁定导致卸载失败）",
-            "Stop-Process -Name FFmpegFreeUI -Force -ErrorAction SilentlyContinue",
-            "Start-Sleep -Milliseconds 1500",
-            "# 清理开始菜单快捷方式残留（校验目标路径指向本应用目录，避免误删同名非 Scoop 快捷方式）",
-            "$appDir = Split-Path $dir -Parent",
-            "$shell = New-Object -ComObject WScript.Shell",
-            "@(\"$env:APPDATA\", \"$env:ProgramData\") | ForEach-Object {",
-            "    $lnk = \"$_\\Microsoft\\Windows\\Start Menu\\Programs\\FFmpegFreeUI.lnk\"",
-            "    if ((Test-Path $lnk) -and ($shell.CreateShortcut($lnk).TargetPath -like \"$appDir\\*\")) {",
-            "        Remove-Item $lnk -Force -ErrorAction SilentlyContinue",
-            "    }",
-            "}"
-        ]
     },
     "shortcuts": [
         [
             "FFmpegFreeUI.exe",
-            "..\\FFmpegFreeUI"
+            "FFmpegFreeUI"
         ]
     ],
-    "persist": [
-        "Settings.json",
-        "Preset",
-        "Plugin"
+    "pre_install": [
+        "$settingsFile = Join-Path $persist_dir 'Settings.json'",
+        "if (!(Test-Path $persist_dir)) { New-Item -ItemType Directory -Path $persist_dir | Out-Null }",
+        "if (!(Test-Path $settingsFile)) { \"{}\" | Out-File -FilePath $settingsFile -Encoding utf8 }"
     ],
+    "bin": "FFmpegFreeUI.exe",
+    "persist": "Settings.json",
     "checkver": {
-        "github": "https://github.com/Lake1059/FFmpegFreeUI"
+        "github": "https://github.com/Lake1059/FFmpegFreeUI",
+        "regex": "(?:/releases/tag/|^)([\\d.]+)"
     },
     "autoupdate": {
         "architecture": {
             "64bit": {
                 "url": "https://github.com/Lake1059/FFmpegFreeUI/releases/download/$version/FFmpegFreeUI.x64.exe#/FFmpegFreeUI.exe"
-            },
-            "arm64": {
-                "url": "https://github.com/Lake1059/FFmpegFreeUI/releases/download/$version/FFmpegFreeUI.arm64.exe#/FFmpegFreeUI.exe"
             }
         }
     }

@@ -12,10 +12,28 @@
             "Umi-OCR"
         ]
     ],
-    "installer": {
-        "script": "if (!(Test-Path \"$persist_dir\\UmiOCR-data\\.settings\")) { New-Item \"$dir\\UmiOCR-data\\.settings\" | Out-Null }"
-    },
-    "persist": "UmiOCR-data\\.settings",
+    "pre_install": [
+        "# Hardlinks cannot work properly here, as this app would create a new file instead of writing directly.",
+        "ensure \"$persist_dir\\data\" | Out-Null",
+        "# Migrate settings left behind by the old persist link",
+        "if (Test-Path \"$persist_dir\\UmiOCR-data\\.settings\") {",
+        "    Copy-Item \"$persist_dir\\UmiOCR-data\\.settings\" \"$dir\\UmiOCR-data\\.settings\" -Force",
+        "}",
+        "'.settings', '.pre_settings' | ForEach-Object {",
+        "    if (Test-Path \"$persist_dir\\data\\$_\") {",
+        "        Copy-Item \"$persist_dir\\data\\$_\" \"$dir\\UmiOCR-data\\$_\" -Force",
+        "    }",
+        "}"
+    ],
+    "pre_uninstall": [
+        "# Hardlinks cannot work properly here, as this app would create a new file instead of writing directly.",
+        "ensure \"$persist_dir\\data\" | Out-Null",
+        "'.settings', '.pre_settings' | ForEach-Object {",
+        "    if (Test-Path \"$dir\\UmiOCR-data\\$_\") {",
+        "        Copy-Item \"$dir\\UmiOCR-data\\$_\" \"$persist_dir\\data\\$_\" -Force",
+        "    }",
+        "}"
+    ],
     "checkver": {
         "github": "https://github.com/hiroi-sora/Umi-OCR",
         "regex": "releases/tag/v([\\d.]+)"
@@ -24,5 +42,5 @@
         "url": "https://github.com/hiroi-sora/Umi-OCR/releases/download/v$version/Umi-OCR_Rapid_v$version.7z.exe#dl.7z",
         "extract_dir": "Umi-OCR_Rapid_v$version"
     },
-    "notes": "Persist setting file doesn't work. I don't know why."
+    "notes": "Settings are copied to the persist directory instead of being hardlinked, because the app rewrites the settings file."
 }
