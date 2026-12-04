@@ -1,0 +1,154 @@
+{
+    "version": "26304.1207.5384.858",
+    "description": "Microsoft Teams (new Teams) for every user of the machine: Microsoft's MSIX package, provisioned with Microsoft's teamsbootstrapper.exe. Global install only.",
+    "homepage": "https://www.microsoft.com/microsoft-teams/download-app",
+    "license": {
+        "identifier": "Proprietary",
+        "url": "https://www.microsoft.com/servicesagreement"
+    },
+    "notes": [
+        "Global install only, from an elevated shell: scoop install -g gesu/Microsoft-Teams-Provisioned",
+        "Updates and uninstall need admin too.",
+        "",
+        "Scoop runs Microsoft's teamsbootstrapper.exe with the downloaded MSIX: Teams is provisioned for every",
+        "user of this machine, present and future, and 'scoop uninstall' removes it for all of them",
+        "(teamsbootstrapper.exe -x). It lives in Windows' app store folder, not in the Scoop folder.",
+        "For the current user only, without admin rights: scoop install gesu/Microsoft-Teams",
+        "",
+        "Teams updates itself, so it is often newer than this package; Scoop never downgrades it.",
+        "A Teams that is already provisioned (by teamsbootstrapper.exe or an administrator) is taken over:",
+        "Scoop tracks it from then on, and 'scoop uninstall' removes it.",
+        "",
+        "Each user's sign-in, cache and settings are in their %LOCALAPPDATA%\\Packages\\MSTeams_8wekyb3d8bbwe;",
+        "Windows deletes it on uninstall (chats and files stay in the Microsoft account).",
+        "",
+        "Needs the Microsoft Edge WebView2 Runtime (Evergreen) 128 or later: built into Windows 11, often",
+        "already there on Windows 10 (Edge and Office bring it). Install stops if it is missing; get it from",
+        "https://go.microsoft.com/fwlink/p/?LinkId=2124703. Not extras/webview2: that Fixed Version runtime",
+        "overrides WebView2 for every app of your account, and Teams' sandboxed parts may not be able to read it."
+    ],
+    "architecture": {
+        "64bit": {
+            "url": [
+                "https://teamsinstaller.public.onecdn.static.microsoft/production-windows-x64/26304.1207.5384.858/MSTeams-x64.msix",
+                "https://statics.teams.cdn.office.net/production-teamsprovision/lkg/teamsbootstrapper.exe"
+            ],
+            "hash": [
+                "25118cfe0a79554cc4b0e22c9c4e4e599c9dc0623a41f4202fab191c3ad7d978",
+                "c9d1c68b1f9048e6d04bc4313a4036f91c255df0988c4d876f687b5c1140440d"
+            ]
+        },
+        "32bit": {
+            "url": [
+                "https://teamsinstaller.public.onecdn.static.microsoft/production-windows-x86/26304.1207.5384.858/MSTeams-x86.msix",
+                "https://statics.teams.cdn.office.net/production-teamsprovision/lkg/teamsbootstrapper.exe"
+            ],
+            "hash": [
+                "47aec4d71a5866e8c354846db6db5b546125f30abb4002e3c0417241cd401a92",
+                "c9d1c68b1f9048e6d04bc4313a4036f91c255df0988c4d876f687b5c1140440d"
+            ]
+        },
+        "arm64": {
+            "url": [
+                "https://teamsinstaller.public.onecdn.static.microsoft/production-windows-arm64/26304.1207.5384.858/MSTeams-arm64.msix",
+                "https://statics.teams.cdn.office.net/production-teamsprovision/lkg/teamsbootstrapper.exe"
+            ],
+            "hash": [
+                "a634263aa24290198f2b65a1ea01dbd1f4c24f4a0f9859acc0a38a0dbb4da574",
+                "c9d1c68b1f9048e6d04bc4313a4036f91c255df0988c4d876f687b5c1140440d"
+            ]
+        }
+    },
+    "pre_install": [
+        "if (!(is_admin) -or !$global) { error \"$app provisions Teams for every user of the machine: install it globally from an elevated shell: scoop install -g gesu/$app. For the current user only: scoop install gesu/Microsoft-Teams\"; break }",
+        "if ($cmd -eq 'install' -and (installed 'Microsoft-Teams' $false)) { error \"$app conflicts with Microsoft-Teams, which is installed for this user. Run 'scoop uninstall Microsoft-Teams' first (from a normal shell of that user). Scoop has already downloaded and unpacked ${app}: run 'scoop uninstall -g $app' or simply install again, which cleans that up.\"; break }",
+        "# Teams renders through the Edge WebView2 Runtime (Evergreen), which Windows 11 has built in; Windows 10 may lack it.",
+        "# The MSIX asks for 128.0.2739.67 or later. The runtime registers its version ('pv') under EdgeUpdate\\Clients.",
+        "$webView2 = 'HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\EdgeUpdate\\Clients\\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}', 'HKLM:\\SOFTWARE\\Microsoft\\EdgeUpdate\\Clients\\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}', 'HKCU:\\Software\\Microsoft\\EdgeUpdate\\Clients\\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}' |",
+        "  ForEach-Object { (Get-ItemProperty -Path $_ -Name pv -ErrorAction SilentlyContinue).pv } |",
+        "  Where-Object { $_ -match '^\\d+(\\.\\d+){3}$' -and $_ -ne '0.0.0.0' } |",
+        "  Sort-Object { [version]$_ } | Select-Object -Last 1",
+        "if (!$webView2 -or [version]$webView2 -lt [version]'128.0.2739.67') {",
+        "  $found = if ($webView2) { \"only $webView2 is installed\" } else { 'it is not installed' }",
+        "  error \"Microsoft Teams needs the Microsoft Edge WebView2 Runtime 128.0.2739.67 or later, and $found. Install it with Microsoft's Evergreen installer (https://go.microsoft.com/fwlink/p/?LinkId=2124703), then install $app again. Do not use extras/webview2 for this: it is a Fixed Version runtime that overrides WebView2 for every app of your account, and Teams' sandboxed parts may not be able to read it. Scoop has already downloaded and unpacked ${app}: the next install cleans that up.\"",
+        "  break",
+        "}",
+        "# Teams is an MSIX app with no exe Scoop could link to: the Scoop Apps shortcut opens this micro-launcher,",
+        "# which starts Teams through its app ID, with the icon taken from the MSIX itself.",
+        "$lines = @(",
+        "  '@ECHO OFF',",
+        "  ':: Microsoft Teams: starts the Teams app (MSIX package MSTeams_8wekyb3d8bbwe).',",
+        "  ':: Written by the gesu Scoop bucket at install time.',",
+        "  'START \"\" \"shell:AppsFolder\\MSTeams_8wekyb3d8bbwe!MSTeams\"',",
+        "  ''",
+        ")",
+        "[IO.File]::WriteAllText(\"$dir\\Microsoft-Teams-Provisioned.cmd\", ($lines -join \"`r`n\"))",
+        "$icon = Join-Path (Find-BucketDirectory -Name $bucket -Root) 'scripts\\common\\New-IconFromArchive.ps1'",
+        "$msix = (Get-ChildItem \"$dir\\MSTeams-*.msix\" | Select-Object -First 1).FullName",
+        "& $icon -Archive $msix -Destination \"$dir\\Microsoft-Teams-Provisioned.ico\" -Entry 'Images/TeamsForWorkNewAppList.targetsize-16_altform-unplated.png', 'Images/TeamsForWorkNewAppList.targetsize-24_altform-unplated.png', 'Images/TeamsForWorkNewAppList.targetsize-32_altform-unplated.png', 'Images/TeamsForWorkNewAppList.targetsize-48_altform-unplated.png', 'Images/TeamsForWorkNewAppList.targetsize-64_altform-unplated.png', 'Images/TeamsForWorkNewAppList.targetsize-96_altform-unplated.png' | Out-Null"
+    ],
+    "installer": {
+        "script": [
+            "$tool = Join-Path (Find-BucketDirectory -Name $bucket -Root) 'scripts\\microsoft-teams\\Invoke-Teams.ps1'",
+            "$msix = (Get-ChildItem \"$dir\\MSTeams-*.msix\" | Select-Object -First 1).FullName",
+            "try {",
+            "    info (& $tool -Action Install -Scope Machine -MsixPath $msix -Version $version -Bootstrapper \"$dir\\teamsbootstrapper.exe\")",
+            "} catch {",
+            "    error $_.Exception.Message",
+            "    break",
+            "}",
+            "# Windows keeps its own copy of the package; Scoop's cache keeps the download.",
+            "# teamsbootstrapper.exe stays: 'scoop uninstall' needs it.",
+            "Remove-Item -LiteralPath $msix -Force"
+        ]
+    },
+    "pre_uninstall": "if (!(is_admin)) { error 'Microsoft Teams is provisioned for every user: run this from an elevated shell.'; break }",
+    "uninstaller": {
+        "script": [
+            "# On update the new version's installer upgrades the package in place; only a real uninstall removes it.",
+            "if ($cmd -ne 'uninstall') { return }",
+            "$tool = Join-Path (Find-BucketDirectory -Name $bucket -Root) 'scripts\\microsoft-teams\\Invoke-Teams.ps1'",
+            "try {",
+            "    info (& $tool -Action Uninstall -Scope Machine -Bootstrapper \"$dir\\teamsbootstrapper.exe\")",
+            "} catch {",
+            "    error $_.Exception.Message",
+            "    break",
+            "}"
+        ]
+    },
+    "shortcuts": [
+        [
+            "Microsoft-Teams-Provisioned.cmd",
+            "Microsoft Teams",
+            "",
+            "Microsoft-Teams-Provisioned.ico"
+        ]
+    ],
+    "checkver": {
+        "url": "https://config.teams.microsoft.com/config/v1/MicrosoftTeams/1415_1.0.0.0?environment=prod&audienceGroup=general&teamsRing=general&agent=TeamsBuilds",
+        "jsonpath": "$.BuildSettings.WebView2Canary.x64.buildLink",
+        "regex": "https://(?<host>[^/]+)/production-windows-x64/([\\d.]+)/MSTeams-x64\\.msix"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": [
+                    "https://$matchHost/production-windows-x64/$version/MSTeams-x64.msix",
+                    "https://statics.teams.cdn.office.net/production-teamsprovision/lkg/teamsbootstrapper.exe"
+                ]
+            },
+            "32bit": {
+                "url": [
+                    "https://$matchHost/production-windows-x86/$version/MSTeams-x86.msix",
+                    "https://statics.teams.cdn.office.net/production-teamsprovision/lkg/teamsbootstrapper.exe"
+                ]
+            },
+            "arm64": {
+                "url": [
+                    "https://$matchHost/production-windows-arm64/$version/MSTeams-arm64.msix",
+                    "https://statics.teams.cdn.office.net/production-teamsprovision/lkg/teamsbootstrapper.exe"
+                ]
+            }
+        }
+    }
+}

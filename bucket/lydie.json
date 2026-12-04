@@ -1,0 +1,51 @@
+{
+    "version": "2.0.0-alpha.7",
+    "description": "Markdown writing and knowledge-management app for local folders and hosted workspaces.",
+    "homepage": "https://lydie.co",
+    "license": "AGPL-3.0-only",
+    "url": "https://github.com/lydiehq/lydie/releases/download/v2.0.0-alpha.7/Lydie-Setup-2.0.0-alpha.7-x64-unsigned.exe#/dl.7z",
+    "hash": "8c608afa807f31d30045396ef6c845e25584c8728f2e1d574e5b31ed93bcfcce",
+    "pre_install": [
+        "$payload = Join-Path $dir '$PLUGINSDIR\\app-64.7z'",
+        "if (-not (Test-Path -LiteralPath $payload -PathType Leaf)) { throw 'Lydie NSIS payload app-64.7z was not found.' }",
+        "Expand-7zipArchive $payload $dir -Removal",
+        "$mainExe = Join-Path $dir 'Lydie.exe'",
+        "$appAsar = Join-Path $dir 'resources\\app.asar'",
+        "if (-not (Test-Path -LiteralPath $mainExe -PathType Leaf)) { throw 'Lydie.exe was not found after extracting the NSIS payload.' }",
+        "if (-not (Test-Path -LiteralPath $appAsar -PathType Leaf)) { throw 'Lydie resources\\app.asar was not found after extracting the NSIS payload.' }",
+        "New-Item -ItemType Directory -Path (Join-Path $dir 'data') -Force | Out-Null",
+        "$launcher = Join-Path $dir 'Lydie-portable.cmd'",
+        "Set-Content -LiteralPath $launcher -Value @('@echo off', 'set \"LYDIE_USER_DATA=%~dp0data\"', 'start \"\" \"%~dp0Lydie.exe\" %*') -Encoding ASCII"
+    ],
+    "post_install": [
+        "Remove-Item -LiteralPath (Join-Path $dir '$PLUGINSDIR'), (Join-Path $dir '$R0') -Recurse -Force -ErrorAction SilentlyContinue"
+    ],
+    "bin": [
+        [
+            "Lydie-portable.cmd",
+            "lydie"
+        ]
+    ],
+    "shortcuts": [
+        [
+            "Lydie-portable.cmd",
+            "Lydie"
+        ]
+    ],
+    "persist": "data",
+    "checkver": {
+        "url": "https://api.github.com/repos/lydiehq/lydie/releases?per_page=1",
+        "jsonpath": "$[0].tag_name",
+        "regex": "^v(?<version>[\\d.]+-alpha\\.\\d+)$"
+    },
+    "autoupdate": {
+        "url": "https://github.com/lydiehq/lydie/releases/download/v$version/Lydie-Setup-$version-x64-unsigned.exe#/dl.7z",
+        "hash": {
+            "mode": "json",
+            "url": "https://api.github.com/repos/lydiehq/lydie/releases/tags/v$version",
+            "jsonpath": "$.assets[?(@.name == 'Lydie-Setup-$version-x64-unsigned.exe')].digest",
+            "regex": "^sha256:([a-fA-F0-9]{64})$"
+        }
+    },
+    "notes": "Extracts the official unsigned NSIS setup payload into the Scoop app directory without running the installer. The launcher redirects Lydie's user data to Scoop persist. This is an alpha build; Windows may show a SmartScreen warning."
+}

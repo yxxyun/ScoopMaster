@@ -1,0 +1,73 @@
+{
+    "version": "2.0.7.0",
+    "description": "OpenAL 1.1 Windows Installer by Creative Labs (oalinst.exe 2.0.7.0, its last release): the system OpenAL32.dll router and Creative's wrap_oal.dll, which games built for OpenAL need. Installs only where Windows has no OpenAL router yet.",
+    "homepage": "https://www.openal.org/downloads/",
+    "license": {
+        "identifier": "Freeware",
+        "url": "https://www.openal.org/downloads/"
+    },
+    "notes": [
+        "Global install only, from an elevated shell: scoop install -g gesu/OpenAL",
+        "",
+        "If OpenAL32.dll is already in the Windows system folder, Scoop installs nothing and only records the package;",
+        "otherwise it runs Creative's installer silently (oalinst.exe /s).",
+        "For OpenAL Soft (HRTF, surround, more devices) on top of it: scoop install -g gesu/OpenAL-Soft",
+        "",
+        "'scoop uninstall' leaves OpenAL in place: games use it. It can be removed in",
+        "Settings > Apps > Installed apps ('OpenAL')."
+    ],
+    "suggest": {
+        "OpenAL Soft": "gesu/OpenAL-Soft"
+    },
+    "url": "https://www.openal.org/downloads/oalinst.zip",
+    "hash": "d165bcb7628fd950d14847585468cc11943b2a1da92a59a839d397c68f9d4b06",
+    "pre_install": [
+        "if (!(is_admin)) { error \"$app installs a Windows component: run this from an elevated shell.\"; break }",
+        "if (!$global) { error \"OpenAL is installed for the whole machine; install it globally: scoop install -g $app\"; break }"
+    ],
+    "installer": {
+        "script": [
+            "# oalinst.exe puts OpenAL32.dll and wrap_oal.dll into System32 (and SysWOW64 on 64-bit Windows).",
+            "# Games mostly are 32-bit, so the folder of 32-bit system DLLs is the one to check.",
+            "$router = Join-Path ([Environment]::GetFolderPath('SystemX86')) 'OpenAL32.dll'",
+            "if (Test-Path -LiteralPath $router) {",
+            "  info \"An OpenAL router is already installed ($((Get-Item -LiteralPath $router).VersionInfo.FileVersion)): nothing to do.\"",
+            "} else {",
+            "  info 'Installing OpenAL silently...'",
+            "  $rc = (Start-Process -FilePath \"$dir\\oalinst.exe\" -ArgumentList '/s' -Wait -PassThru).ExitCode",
+            "  if ($rc -ne 0 -or !(Test-Path -LiteralPath $router)) { error \"The OpenAL setup failed (exit code $rc). Run oalinst.exe from Scoop's cache by hand to see its message.\"; break }",
+            "}",
+            "# The installer is not needed any more; Scoop's cache keeps a copy.",
+            "Remove-Item -LiteralPath \"$dir\\oalinst.exe\" -Force",
+            "",
+            "# The 'OpenAL' shortcut opens this micro-launcher, which shows the installed OpenAL files.",
+            "$lines = @(",
+            "  '@ECHO OFF',",
+            "  ':: OpenAL: shows which OpenAL files Windows has, then waits for a key.',",
+            "  ':: Written by the gesu Scoop bucket at install time.',",
+            "  'ECHO OpenAL (gesu/OpenAL) is part of Windows: games load OpenAL32.dll, there is nothing to start.',",
+            "  'ECHO OpenAL files in the system folders:',",
+            "  'ECHO.',",
+            "  'FOR %%D IN (\"%SystemRoot%\\System32\" \"%SystemRoot%\\SysWOW64\") DO IF EXIST \"%%~D\" DIR /B \"%%~D\\OpenAL32.dll\" \"%%~D\\wrap_oal.dll\" \"%%~D\\soft_oal.dll\" 2>NUL',",
+            "  'ECHO.',",
+            "  'ECHO gesu/OpenAL-Soft adds openal-info, which lists the OpenAL devices.',",
+            "  'ECHO.',",
+            "  'PAUSE',",
+            "  ''",
+            ")",
+            "[IO.File]::WriteAllText(\"$dir\\OpenAL.cmd\", ($lines -join \"`r`n\") + \"`r`n\")"
+        ]
+    },
+    "shortcuts": [
+        [
+            "OpenAL.cmd",
+            "OpenAL"
+        ]
+    ],
+    "uninstaller": {
+        "script": [
+            "if ($cmd -ne 'uninstall') { return }",
+            "info 'OpenAL stays installed: games use it. Remove it in Settings > Apps > Installed apps (\"OpenAL\") if you want.'"
+        ]
+    }
+}

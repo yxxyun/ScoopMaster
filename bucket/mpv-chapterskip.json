@@ -1,0 +1,97 @@
+{
+    "version": "20220908.1730",
+    "description": "chapterskip: mpv script that skips chapters by their title, such as openings, endings and the SponsorBlock segments yt-dlp marks as chapters. Installed into the portable_config of the Scoop mpv; tracks upstream's master branch.",
+    "homepage": "https://github.com/po5/chapterskip",
+    "license": "Unknown",
+    "notes": [
+        "Installs chapterskip.lua into mpv's scripts folder: %USERPROFILE%\\scoop\\persist\\mpv\\portable_config\\scripts.",
+        "Settings: %USERPROFILE%\\scoop\\persist\\mpv\\portable_config\\script-opts\\chapterskip.conf, written on the first install",
+        "to skip the SponsorBlock chapters of videos downloaded with yt-dlp --sponsorblock-mark; uninstall leaves it.",
+        "Open the 'mpv chapterskip' shortcut in Scoop Apps to see the settings.",
+        "",
+        "The repository has no license, releases or tags; the version is the date of its newest commit (September 2022)."
+    ],
+    "depends": "gesu/mpv",
+    "url": "https://raw.githubusercontent.com/po5/chapterskip/b26825316e3329882206ae78dc903ebc4613f039/chapterskip.lua",
+    "hash": "c62c29bbc5e433ec057751e993f87c69c2cda2ec7468d456e1e7c0bf1476936b",
+    "pre_install": [
+        "# chapterskip is an mpv script: it goes into the portable_config\\scripts folder of the mpv installed by Scoop",
+        "# (gesu/mpv or extras/mpv; both persist portable_config). Stop before anything is copied when there is none.",
+        "$mpvConfig = \"$(appsdir $global)\\mpv\\current\\portable_config\"",
+        "if (-not (Test-Path -LiteralPath $mpvConfig)) {",
+        "  $where = $mpvConfig -replace [regex]::Escape($env:USERPROFILE), '%USERPROFILE%'",
+        "  error \"$app needs mpv installed by Scoop with its portable_config folder, and $where was not found. Run 'scoop install gesu/mpv' first (globally too, if you install $app with -g). Scoop has already downloaded ${app}: run 'scoop uninstall $app' or simply install again, which cleans that up.\"",
+        "  break",
+        "}"
+    ],
+    "post_install": [
+        "# Put the script into mpv's scripts folder and, on the first install only, a chapterskip.conf that skips",
+        "# the SponsorBlock chapters yt-dlp writes with --sponsorblock-mark (\"[SponsorBlock]: Sponsor\" and the like).",
+        "$mpvConfig = \"$(appsdir $global)\\mpv\\current\\portable_config\"",
+        "$scripts = New-Item -ItemType Directory -Force -Path \"$mpvConfig\\scripts\"",
+        "$opts = New-Item -ItemType Directory -Force -Path \"$mpvConfig\\script-opts\"",
+        "Copy-Item -LiteralPath \"$dir\\chapterskip.lua\" -Destination $scripts.FullName -Force",
+        "if (-not (Test-Path -LiteralPath \"$($opts.FullName)\\chapterskip.conf\")) {",
+        "  $conf = @(",
+        "    '# chapterskip: skips mpv chapters whose title matches a category listed in skip.',",
+        "    '# Written by the gesu Scoop bucket on the first install; updates and uninstall leave it alone.',",
+        "    '# Patterns are Lua patterns: escape ^ $ ( ) % . [ ] * + - ? with %, separate patterns with /.',",
+        "    '# Built-in categories: prologue, opening, ending, preview.',",
+        "    '# sponsorblock: the chapters yt-dlp --sponsorblock-mark writes (\"[SponsorBlock]: Sponsor\" and the like).',",
+        "    '# More: https://github.com/po5/chapterskip',",
+        "    'categories=sponsorblock>^%[SponsorBlock%]',",
+        "    'skip=sponsorblock',",
+        "    ''",
+        "  )",
+        "  [IO.File]::WriteAllText(\"$($opts.FullName)\\chapterskip.conf\", ($conf -join \"`r`n\"))",
+        "}",
+        "# The 'mpv chapterskip' shortcut opens this micro-launcher, which says what the script does and where its settings are.",
+        "$lines = @(",
+        "  '@ECHO OFF',",
+        "  ':: mpv-chapterskip: shows what the script does and its settings, then waits for a key.',",
+        "  ':: Written by the gesu Scoop bucket at install time.',",
+        "  'SET \"MPVCONF=%~dp0..\\..\\mpv\\current\\portable_config\"',",
+        "  'ECHO chapterskip is an mpv script: while mpv plays, it skips chapters whose title matches a category.',",
+        "  'ECHO By default it skips the SponsorBlock chapters that yt-dlp --sponsorblock-mark writes.',",
+        "  'ECHO.',",
+        "  'ECHO Script:   %MPVCONF%\\scripts\\chapterskip.lua',",
+        "  'ECHO Settings: %MPVCONF%\\script-opts\\chapterskip.conf',",
+        "  'ECHO.',",
+        "  'IF EXIST \"%MPVCONF%\\script-opts\\chapterskip.conf\" TYPE \"%MPVCONF%\\script-opts\\chapterskip.conf\"',",
+        "  'ECHO.',",
+        "  'ECHO More: https://github.com/po5/chapterskip',",
+        "  'ECHO.',",
+        "  'PAUSE',",
+        "  ''",
+        ")",
+        "[IO.File]::WriteAllText(\"$dir\\mpv-chapterskip.cmd\", ($lines -join \"`r`n\") + \"`r`n\")"
+    ],
+    "uninstaller": {
+        "script": [
+            "# Remove the script from mpv's scripts folder; chapterskip.conf stays, like other persisted settings.",
+            "# 'scoop update' runs this too, and post_install then copies the new script back.",
+            "$script = \"$(appsdir $global)\\mpv\\current\\portable_config\\scripts\\chapterskip.lua\"",
+            "if (Test-Path -LiteralPath $script) { Remove-Item -LiteralPath $script -Force }"
+        ]
+    },
+    "shortcuts": [
+        [
+            "mpv-chapterskip.cmd",
+            "mpv chapterskip"
+        ]
+    ],
+    "checkver": {
+        "script": [
+            "# No releases or tags: the version is the UTC time of the newest commit on master, which the URL is pinned to.",
+            "$headers = @{}",
+            "$token = Get-GitHubToken",
+            "if ($token) { $headers['Authorization'] = \"token $token\" }",
+            "(Invoke-WebRequest -UseBasicParsing -Headers $headers 'https://api.github.com/repos/po5/chapterskip/commits/master').Content"
+        ],
+        "regex": "\"sha\":\\s*\"(?<sha>[0-9a-f]{40})\"[\\s\\S]*?\"committer\":\\s*\\{[^}]*?\"date\":\\s*\"(?<y>\\d{4})-(?<m>\\d\\d)-(?<d>\\d\\d)T(?<hh>\\d\\d):(?<mm>\\d\\d)",
+        "replace": "${y}${m}${d}.${hh}${mm}"
+    },
+    "autoupdate": {
+        "url": "https://raw.githubusercontent.com/po5/chapterskip/$matchSha/chapterskip.lua"
+    }
+}

@@ -1,0 +1,81 @@
+{
+    "##": "raea ships portable zips only: the archive's raea/ root holds bin/raea.exe (with the private FFmpeg, uv, DXC and VC++ runtime it loads from beside itself) and share/raea (SDK, agent skills, guides, models, VERSION). extract_dir strips that root so the install keeps the <prefix>/bin + <prefix>/share/raea layout raea resolves from its own executable, which a Scoop shim still reports. No env_add_path: bin also holds those private tools, and putting it on PATH would shadow the user's own ffmpeg/uv. No persist: settings, keys, projects, models and caches live in %USERPROFILE%\\.raea and %LOCALAPPDATA%\\raea, and persisting share/raea would pin a stale SDK and VERSION across updates. No shortcuts: the zip carries no GUI binary. arm64 assets exist since v0.1.10.",
+    "version": "0.1.16",
+    "description": "Agent-first render engine that turns React and TypeScript compositions into video, motion graphics, 3D scenes and games on the local GPU.",
+    "homepage": "https://raea.io",
+    "license": {
+        "identifier": "FSL-1.1-ALv2",
+        "url": "https://github.com/shinyobjectz/raea/blob/main/LICENSE"
+    },
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/shinyobjectz/raea/releases/download/v0.1.16/raea-0.1.16-windows-x86_64.zip",
+            "hash": "45eeb28c533ef6fe6dc40679ee1b921563f913a1046f9df95b31c978ae131c8f"
+        },
+        "arm64": {
+            "url": "https://github.com/shinyobjectz/raea/releases/download/v0.1.16/raea-0.1.16-windows-arm64.zip",
+            "hash": "5195108ca9da9a99436c5f59ab002b85146903d30be4065ccf9e72893866a507"
+        }
+    },
+    "extract_dir": "raea",
+    "bin": "bin\\raea.exe",
+    "notes": [
+        "This is raea's engine: the `raea` command that renders React/TypeScript compositions to video, 3D scenes and games on your GPU. The raea desktop app is a separate download from https://raea.io and updates itself. Only `raea` is shimmed; `bin\\` also holds the FFmpeg, uv, DXC and VC++ runtime raea loads itself, so it is not put on PATH.",
+        "Needs Windows 10/11 and a DirectX 12 or Vulkan GPU driver (Intel 6th-gen or newer, AMD/NVIDIA from about 2012). With no usable GPU only 2D CPU rendering works; force a backend with `WGPU_BACKEND=dx12` or `vulkan`.",
+        "Quick start: `mkdir demo; cd demo; raea init` writes edit.tsx, cuts.ts, components/ and AGENTS.md, `raea render edit.tsx -o out.mp4` renders it, and `raea --help` lists every verb.",
+        "Your settings, API keys and projects live in `%USERPROFILE%\\.raea` (keys in `.raea\\env`, one `KEY=value` per line: `FAL_KEY`, `REPLICATE_API_TOKEN`, `OPENROUTER_API_KEY`), while models, caches and logs go to `%LOCALAPPDATA%\\raea`. None of it sits inside the install, so `scoop update` and `scoop uninstall` leave it untouched.",
+        "Agents: `raea skills install --agent claude|codex|kimi|gemini` puts the skill matching `raea --version` where that agent reads skills (Codex: `%USERPROFILE%\\.agents\\skills`), and adds raea's hooks and the Blender MCP server unless `--no-hooks`/`--no-mcp`; `raea doctor --fix` refreshes a skill left from another version.",
+        "Do not also run https://raea.io/install.ps1: it installs a second engine under `%USERPROFILE%\\.raea` and puts it ahead of this one on PATH, so a plain `raea` would run that copy instead."
+    ],
+    "post_install": [
+        "$raea = Join-Path $dir 'bin\\raea.exe'",
+        "$probe = ''",
+        "if (Test-Path -LiteralPath $raea) { $probe = (& $raea --version 2>&1 | Out-String).Trim(); $code = $LASTEXITCODE } else { $code = 1 }",
+        "if ($code -ne 0 -or -not $probe) {",
+        "    Write-Host 'raea did not answer --version: Windows Defender or Smart App Control may be holding the freshly extracted binaries, or the zip did not extract whole. Retry with: scoop install raea --force' -ForegroundColor Yellow",
+        "} elseif ($probe -like '*-checkout') {",
+        "    Write-Host 'raea started but could not find share/raea beside bin/, so it fell back to a build version; please report this in the bucket issues, then retry with: scoop install raea --force' -ForegroundColor Yellow",
+        "} elseif ($probe -ne $version) {",
+        "    Write-Host ('raea reports ' + $probe + ', but this manifest installs ' + $version) -ForegroundColor Yellow",
+        "} else {",
+        "    Write-Host ('raea ' + $probe + ' installed') -ForegroundColor Green",
+        "}",
+        "$upstream = Join-Path $env:USERPROFILE '.raea\\bin\\raea.exe'",
+        "if (Test-Path -LiteralPath $upstream) {",
+        "    Write-Host 'Another raea engine sits at %USERPROFILE%\\.raea, left by https://raea.io/install.ps1. Its bin folder comes earlier on PATH, so a plain raea may run that copy instead of this one; remove .raea if you want only the Scoop install.' -ForegroundColor Yellow",
+        "}",
+        "$agents = @()",
+        "if (Test-Path -LiteralPath (Join-Path $env:USERPROFILE '.claude')) { $agents += 'claude' }",
+        "if ((Test-Path -LiteralPath (Join-Path $env:USERPROFILE '.agents')) -or (Test-Path -LiteralPath (Join-Path $env:USERPROFILE '.codex'))) { $agents += 'codex' }",
+        "$kimi = if ($env:KIMI_CODE_HOME) { $env:KIMI_CODE_HOME } else { Join-Path $env:USERPROFILE '.kimi-code' }",
+        "if (Test-Path -LiteralPath (Join-Path $kimi 'skills')) { $agents += 'kimi' }",
+        "if (Test-Path -LiteralPath (Join-Path $env:USERPROFILE '.gemini')) { $agents += 'gemini' }",
+        "if ($agents.Count -gt 0) {",
+        "    Write-Host ('Agent skills found here: ' + (($agents | ForEach-Object { 'raea skills install --agent ' + $_ }) -join '; ')) -ForegroundColor Cyan",
+        "} else {",
+        "    Write-Host 'Agent skills: raea skills install --agent claude   (or codex, kimi, gemini)' -ForegroundColor Cyan",
+        "}",
+        "Write-Host 'raea skills install writes into that agent (skill, hooks, Blender MCP), so it is left to you; raea doctor --fix refreshes a skill from an older version.' -ForegroundColor DarkGray"
+    ],
+    "checkver": {
+        "github": "https://api.github.com/repos/shinyobjectz/raea/releases/latest"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/shinyobjectz/raea/releases/download/v$version/raea-$version-windows-x86_64.zip",
+                "hash": {
+                    "url": "$url.sha256",
+                    "regex": "^([a-fA-F0-9]{64})"
+                }
+            },
+            "arm64": {
+                "url": "https://github.com/shinyobjectz/raea/releases/download/v$version/raea-$version-windows-arm64.zip",
+                "hash": {
+                    "url": "$url.sha256",
+                    "regex": "^([a-fA-F0-9]{64})"
+                }
+            }
+        }
+    }
+}

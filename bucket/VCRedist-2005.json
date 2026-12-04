@@ -1,0 +1,107 @@
+{
+    "version": "8.0.50727.6195",
+    "description": "Microsoft Visual C++ 2005 Redistributable, its last release: the C and C++ runtime (MSVC 8.0) for programs built with Visual Studio 2005 SP1 (msvcr80.dll). Installs only what Windows does not have yet.",
+    "homepage": "https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist",
+    "license": {
+        "identifier": "Proprietary",
+        "url": "https://visualstudio.microsoft.com/license-terms/"
+    },
+    "notes": [
+        "Global install only, from an elevated shell: scoop install -g gesu/VCRedist-2005",
+        "",
+        "Microsoft no longer supports this runtime; this is its last release, for programs that still need it.",
+        "If the same or a newer version is already installed, Scoop installs nothing and only records the package;",
+        "otherwise it runs Microsoft's installers silently (x64 and x86 on 64-bit and ARM64 Windows).",
+        "",
+        "'scoop uninstall' leaves the runtime in place: other programs use it. It can be removed in",
+        "Settings > Apps > Installed apps ('Microsoft Visual C++ 2005 Redistributable')."
+    ],
+    "architecture": {
+        "64bit": {
+            "url": [
+                "https://download.microsoft.com/download/8/B/4/8B42259F-5D70-43F4-AC2E-4B208FD8D66A/vcredist_x64.EXE",
+                "https://download.microsoft.com/download/8/B/4/8B42259F-5D70-43F4-AC2E-4B208FD8D66A/vcredist_x86.EXE"
+            ],
+            "hash": [
+                "4487570bd86e2e1aac29db2a1d0a91eb63361fcaac570808eb327cd4e0e2240d",
+                "8648c5fc29c44b9112fe52f9a33f80e7fc42d10f3b5b42b2121542a13e44adfd"
+            ]
+        },
+        "32bit": {
+            "url": "https://download.microsoft.com/download/8/B/4/8B42259F-5D70-43F4-AC2E-4B208FD8D66A/vcredist_x86.EXE",
+            "hash": "8648c5fc29c44b9112fe52f9a33f80e7fc42d10f3b5b42b2121542a13e44adfd"
+        },
+        "arm64": {
+            "url": [
+                "https://download.microsoft.com/download/8/B/4/8B42259F-5D70-43F4-AC2E-4B208FD8D66A/vcredist_x64.EXE",
+                "https://download.microsoft.com/download/8/B/4/8B42259F-5D70-43F4-AC2E-4B208FD8D66A/vcredist_x86.EXE"
+            ],
+            "hash": [
+                "4487570bd86e2e1aac29db2a1d0a91eb63361fcaac570808eb327cd4e0e2240d",
+                "8648c5fc29c44b9112fe52f9a33f80e7fc42d10f3b5b42b2121542a13e44adfd"
+            ]
+        }
+    },
+    "pre_install": [
+        "if (!(is_admin)) { error \"$app installs a Windows component: run this from an elevated shell.\"; break }",
+        "if (!$global) { error \"The Visual C++ runtime is installed for the whole machine; install it globally: scoop install -g $app\"; break }"
+    ],
+    "installer": {
+        "script": [
+            "# The VC 8.0 runtime lives in the side-by-side store, one folder per version:",
+            "# %WINDIR%\\WinSxS\\<x86|amd64>_microsoft.vc80.crt_1fc8b3b9a1e18e3b_<version>_...",
+            "function Get-VCRuntimeVersion([string] $arch) {",
+            "  $sxs = @{ 'x86' = 'x86'; 'x64' = 'amd64' }[$arch]",
+            "  Get-ChildItem -LiteralPath \"$env:windir\\WinSxS\" -Directory -Filter \"${sxs}_microsoft.vc80.crt_1fc8b3b9a1e18e3b_*\" -ErrorAction SilentlyContinue |",
+            "    ForEach-Object { [version]$_.Name.Split('_')[3] } | Sort-Object -Descending | Select-Object -First 1",
+            "}",
+            "$restart = $false",
+            "Get-ChildItem -LiteralPath $dir -Filter 'vcredist_*.exe' -File | ForEach-Object {",
+            "  $arch = $_.BaseName.Split('_')[-1].ToLowerInvariant()",
+            "  $installed = Get-VCRuntimeVersion $arch",
+            "  if ($installed -and $installed -ge [version]$version) {",
+            "    info \"Visual C++ 2005 runtime ($arch) $installed is already installed: nothing to do.\"",
+            "  } else {",
+            "    info \"Installing the Visual C++ 2005 runtime ($arch) $version silently...\"",
+            "    $rc = (Start-Process -FilePath $_.FullName -ArgumentList '/q' -Wait -PassThru).ExitCode",
+            "    # 0: done; 3010 and 1641: done, a restart is needed; 1638: a newer version is installed; 1618: another install is running.",
+            "    if ($rc -eq 1618) { error 'Another installation is running (Windows Installer is busy). Wait for it to finish and try again.'; break }",
+            "    if ($rc -notin 0, 1638, 1641, 3010) { error \"The Visual C++ 2005 runtime ($arch) setup failed with exit code $rc. Its log is in %TEMP%.\"; break }",
+            "    if ($rc -in 1641, 3010) { $restart = $true }",
+            "  }",
+            "  # The installer is not needed any more; Scoop's cache keeps a copy.",
+            "  Remove-Item -LiteralPath $_.FullName -Force",
+            "}",
+            "if ($restart) { warn 'Restart Windows to finish installing the Visual C++ runtime.' }",
+            "",
+            "# The 'VCRedist 2005' shortcut opens this micro-launcher, which shows the installed versions.",
+            "$lines = @(",
+            "  '@ECHO OFF',",
+            "  ':: VCRedist 2005: shows which Visual C++ 2005 runtimes are installed, then waits for a key.',",
+            "  ':: Written by the gesu Scoop bucket at install time.',",
+            "  'ECHO The Visual C++ 2005 runtime (gesu/VCRedist-2005) is part of Windows: programs built with',",
+            "  'ECHO Visual Studio 2005 use it, there is nothing to start. Installed runtimes:',",
+            "  'ECHO.',",
+            "  'DIR /B /AD \"%WINDIR%\\WinSxS\\*_microsoft.vc80.crt_1fc8b3b9a1e18e3b_*\" 2>NUL',",
+            "  'ECHO.',",
+            "  ('ECHO This package installs {0}.' -f $version),",
+            "  'ECHO.',",
+            "  'PAUSE',",
+            "  ''",
+            ")",
+            "[IO.File]::WriteAllText(\"$dir\\VCRedist-2005.cmd\", ($lines -join \"`r`n\") + \"`r`n\")"
+        ]
+    },
+    "shortcuts": [
+        [
+            "VCRedist-2005.cmd",
+            "VCRedist 2005"
+        ]
+    ],
+    "uninstaller": {
+        "script": [
+            "if ($cmd -ne 'uninstall') { return }",
+            "info 'The Visual C++ runtime stays installed: other programs use it.'"
+        ]
+    }
+}

@@ -1,42 +1,41 @@
 {
-  "version": "0.17.0",
-  "description": "GPU-accelerated terminal emulator with patches for sixel and iTerm2 protocols",
-  "homepage": "https://github.com/ayosec/alacritty",
-  "license": {
-    "identifier": "Apache-2.0",
-    "url": "https://github.com/ayosec/alacritty/blob/graphics/LICENSE-APACHE"
-  },
-  "suggest": {
-    "vcredist": "extras/vcredist2022"
-  },
-  "url": "https://github.com/ayosec/alacritty/releases/download/v0.17.0-graphics/Alacritty-v0.17.0-graphics-portable.exe#/alacritty.exe",
-  "hash": "4f07aec524d3310a95900272749ecf310c32b375c65e4b0a8e707fd75f6caca0",
-  "bin": [
-    [
-      "alacritty.exe",
-      "alacritty",
-      "--config-file=$dir/config.toml"
-    ]
-  ],
-  "shortcuts": [
-    [
-      "alacritty.exe",
-      "Alacritty",
-      "--config-file=$dir/config.toml"
-    ]
-  ],
-  "pre_install": [
-    "function create($path, $type, $content) {",
-    "   if (-not (Test-Path \"$path\")) {",
-    "       New-Item \"$path\" -ItemType $type -Value $content | Out-Null",
-    "       Write-Output \"Creating $path...\"",
-    "   }",
-    "}",
-    "create $dir/config.toml File"
-  ],
-  "persist": "config.toml",
-  "checkver": "github",
-  "autoupdate": {
-    "url": "https://github.com/ayosec/alacritty/releases/download/v$version-graphics/Alacritty-v$version-graphics-portable.exe#/alacritty.exe"
-  }
+    "version": "0.17.0",
+    "description": "GPU-accelerated terminal emulator with graphics patch",
+    "homepage": "https://github.com/ayosec/alacritty",
+    "license": "Apache-2.0",
+    "suggest": {
+        "vcredist": "extras/vcredist2022"
+    },
+    "url": "https://github.com/ayosec/alacritty/releases/download/v0.17.0-graphics/Alacritty-v0.17.0-graphics-portable.exe#/alacritty-graphics.exe",
+    "hash": "sha256:4f07aec524d3310a95900272749ecf310c32b375c65e4b0a8e707fd75f6caca0",
+    "post_install": [
+        "$ProgressPreference = 'SilentlyContinue'",
+        "$nupkg = Join-Path $env:TEMP \"conpty-$([guid]::NewGuid()).nupkg\"",
+        "try {",
+        "    Invoke-WebRequest -Uri 'https://www.nuget.org/api/v2/package/Microsoft.Windows.Console.ConPTY' -OutFile $nupkg -UseBasicParsing -ErrorAction Stop",
+        "    Add-Type -AssemblyName System.IO.Compression.FileSystem",
+        "    $zip = [System.IO.Compression.ZipFile]::OpenRead($nupkg)",
+        "    try {",
+        "        $hostArch = if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64' -or $env:PROCESSOR_ARCHITEW6432 -eq 'ARM64') { 'arm64' } else { 'x64' }",
+        "        [System.IO.Compression.ZipFileExtensions]::ExtractToFile($zip.GetEntry('runtimes/win-x64/native/conpty.dll'), (Join-Path $dir 'conpty.dll'), $true)",
+        "        [System.IO.Compression.ZipFileExtensions]::ExtractToFile($zip.GetEntry(\"build/native/runtimes/$hostArch/OpenConsole.exe\"), (Join-Path $dir 'OpenConsole.exe'), $true)",
+        "    } finally {",
+        "        $zip.Dispose()",
+        "    }",
+        "} finally {",
+        "    Remove-Item $nupkg -Force -ErrorAction SilentlyContinue",
+        "}"
+    ],
+    "bin": "alacritty-graphics.exe",
+    "shortcuts": [
+        [
+            "alacritty-graphics.exe",
+            "Alacritty Graphics",
+            "--working-directory \"%USERPROFILE%\""
+        ]
+    ],
+    "checkver": "github",
+    "autoupdate": {
+        "url": "https://github.com/ayosec/alacritty/releases/download/v$version-graphics/Alacritty-v$version-graphics-portable.exe#/alacritty-graphics.exe"
+    }
 }

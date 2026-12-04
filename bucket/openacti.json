@@ -1,0 +1,77 @@
+{
+    "version": "1.0.0",
+    "description": "Windows desktop app for voice typing, translation, AI assistance, and cross-device clipboard features.",
+    "homepage": "https://openacti.com/desktop/",
+    "license": "Unknown",
+    "url": "https://api.openacti.com/api/v5/desktop/updates/download?platform=WINDOWS&arch=x86_64&channel=stable&redirect=true#/dl.exe",
+    "hash": "2285a9c7864fbcdbaf36cb3045f158ac585d0cee1965cf4e4ec1b6bb730dc1d7",
+    "pre_install": [
+        "$setup = Join-Path $dir 'dl.exe'",
+        "if (-not (Test-Path -LiteralPath $setup -PathType Leaf)) { throw 'OpenActi Windows setup.exe download was not found.' }",
+        "Expand-7zipArchive $setup $dir -Switches '-tNSIS' -Removal",
+        "$payload = Join-Path $dir '$PLUGINSDIR\\app-64.7z'",
+        "if (-not (Test-Path -LiteralPath $payload -PathType Leaf)) { throw 'OpenActi NSIS payload app-64.7z was not found after explicit NSIS extraction.' }",
+        "Expand-7zipArchive $payload $dir -Removal",
+        "$requiredFiles = @('Acti.exe', 'resources\\acti-service.exe', 'resources\\acti-ocr.exe', 'resources\\app.asar')",
+        "foreach ($relative in $requiredFiles) {",
+        "    $file = Join-Path $dir $relative",
+        "    if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { throw \"OpenActi application payload is missing required file: $relative\" }",
+        "}"
+    ],
+    "post_install": [
+        "$appData = Join-Path $env:LOCALAPPDATA 'Acti\\online'",
+        "$persistData = Join-Path $persist_dir 'data'",
+        "New-Item -ItemType Directory -Path (Split-Path -Parent $appData) -Force | Out-Null",
+        "New-Item -ItemType Directory -Path $persistData -Force | Out-Null",
+        "if (Test-Path -LiteralPath $appData) {",
+        "    $appDataItem = Get-Item -LiteralPath $appData -Force",
+        "    if (($appDataItem.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) {",
+        "        $actualTarget = [string]$appDataItem.Target",
+        "        if ([string]::IsNullOrWhiteSpace($actualTarget) -or [IO.Path]::GetFullPath($actualTarget) -ine [IO.Path]::GetFullPath($persistData)) { throw 'Acti LocalAppData path is already a reparse point with an unexpected or unknown target; leaving it unchanged.' }",
+        "    } else {",
+        "        $sourceItems = @(Get-ChildItem -LiteralPath $appData -Force)",
+        "        $targetItems = @(Get-ChildItem -LiteralPath $persistData -Force)",
+        "        if ($targetItems.Count -eq 0) {",
+        "            foreach ($entry in $sourceItems) { Move-Item -LiteralPath $entry.FullName -Destination $persistData }",
+        "            Remove-Item -LiteralPath $appData -Force",
+        "        } elseif ($sourceItems.Count -eq 0) {",
+        "            Remove-Item -LiteralPath $appData -Force",
+        "        } else { throw 'Both Acti LocalAppData and Scoop persistent data contain files; neither was overwritten.' }",
+        "    }",
+        "}",
+        "if (-not (Test-Path -LiteralPath $appData)) { New-Item -ItemType Junction -Path $appData -Target $persistData | Out-Null }",
+        "$junction = Get-Item -LiteralPath $appData -Force",
+        "$junctionTarget = [string]$junction.Target",
+        "if (($junction.Attributes -band [IO.FileAttributes]::ReparsePoint) -eq 0 -or [string]::IsNullOrWhiteSpace($junctionTarget) -or [IO.Path]::GetFullPath($junctionTarget) -ine [IO.Path]::GetFullPath($persistData)) { throw 'Acti online LocalAppData junction does not resolve to Scoop persistent data.' }"
+    ],
+    "pre_uninstall": [
+        "$appData = Join-Path $env:LOCALAPPDATA 'Acti\\online'",
+        "$persistData = Join-Path $persist_dir 'data'",
+        "$appDataItem = Get-Item -LiteralPath $appData -Force -ErrorAction SilentlyContinue",
+        "if ($null -ne $appDataItem -and (($appDataItem.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0)) {",
+        "    $actualTarget = [string]$appDataItem.Target",
+        "    if ([string]::IsNullOrWhiteSpace($actualTarget) -or [IO.Path]::GetFullPath($actualTarget) -ine [IO.Path]::GetFullPath($persistData)) { throw 'Refusing to remove Acti online LocalAppData reparse point because its target is not the Scoop persistent folder.' }",
+        "    Remove-Item -LiteralPath $appData -Force",
+        "}"
+    ],
+    "shortcuts": [
+        [
+            "Acti.exe",
+            "Acti"
+        ]
+    ],
+    "persist": "data",
+    "checkver": {
+        "url": "https://api.openacti.com/api/v5/desktop/updates/download?platform=WINDOWS&arch=x86_64&channel=stable&redirect=false",
+        "jsonpath": "$.data.release.version"
+    },
+    "autoupdate": {
+        "url": "https://api.openacti.com/api/v5/desktop/updates/download?platform=WINDOWS&arch=x86_64&channel=stable&redirect=true#/dl.exe",
+        "hash": {
+            "mode": "json",
+            "url": "https://api.openacti.com/api/v5/desktop/updates/download?platform=WINDOWS&arch=x86_64&channel=stable&redirect=false",
+            "jsonpath": "$.data.release.sha256"
+        }
+    },
+    "notes": "Extracts the official NSIS payload into the Scoop app directory without running the setup program. Redirects only %LOCALAPPDATA%\\Acti\\online to Scoop persist. The upstream Setup.exe is not Authenticode-signed; its SHA-256 is checked against the official OpenActi update API."
+}
