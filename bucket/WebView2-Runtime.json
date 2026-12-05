@@ -1,0 +1,127 @@
+{
+    "version": "158.0.4370.61",
+    "description": "Microsoft Edge WebView2 Runtime, Fixed Version, kept current by Scoop instead of MicrosoftEdgeUpdate and given to every WebView2 app on the machine through Microsoft's BrowserExecutableFolder policy. Global install only.",
+    "homepage": "https://developer.microsoft.com/microsoft-edge/webview2/",
+    "license": {
+        "identifier": "Proprietary",
+        "url": "https://developer.microsoft.com/microsoft-edge/api/eula/webview2"
+    },
+    "notes": [
+        "Global install only, from an elevated shell: scoop install -g gesu/WebView2-Runtime",
+        "Updates and uninstall need admin too. Close WebView2 apps (Teams, Office, widgets) before 'scoop update':",
+        "Scoop refuses to update while a program runs from the package folder.",
+        "",
+        "Every WebView2 app on this machine now uses this runtime: the machine-wide policy",
+        "HKLM\\SOFTWARE\\Policies\\Microsoft\\Edge\\WebView2\\BrowserExecutableFolder, value '*', points to",
+        "%ProgramData%\\scoop\\apps\\WebView2-Runtime\\current. 'scoop uninstall' removes it again. The Evergreen runtime",
+        "stays installed (Windows 11 treats it as part of Windows) and is only overridden.",
+        "AppContainer apps get read rights on the folder (ALL APPLICATION PACKAGES), as Microsoft requires.",
+        "The 'WebView2 Runtime' shortcut in Scoop Apps shows which runtime apps get."
+    ],
+    "architecture": {
+        "32bit": {
+            "url": "https://msedge.sf.dl.delivery.mp.microsoft.com/filestreamingservice/files/2730a815-b7ef-4241-819d-e9c30c736569/Microsoft.WebView2.FixedVersionRuntime.158.0.4370.61.x86.cab#/dl.7z",
+            "hash": "32685106d3f53e933bf986d2f99e53b54af42528624fa8121b8e9f76efec3cc2",
+            "extract_dir": "Microsoft.WebView2.FixedVersionRuntime.158.0.4370.61.x86"
+        },
+        "64bit": {
+            "url": "https://msedge.sf.dl.delivery.mp.microsoft.com/filestreamingservice/files/fb04cb1e-4719-4b6d-adbd-c0733f160944/Microsoft.WebView2.FixedVersionRuntime.158.0.4370.61.x64.cab#/dl.7z",
+            "hash": "46f5d06fa2d0709513f0e92df5ece1d95acd22b2748bb17385bd35e8b0514567",
+            "extract_dir": "Microsoft.WebView2.FixedVersionRuntime.158.0.4370.61.x64"
+        },
+        "arm64": {
+            "url": "https://msedge.sf.dl.delivery.mp.microsoft.com/filestreamingservice/files/5e31a020-6f0a-4ceb-90aa-6683dcde6615/Microsoft.WebView2.FixedVersionRuntime.158.0.4370.61.arm64.cab#/dl.7z",
+            "hash": "1b89fbc88ac2da3ce2fb58644efd30fcff63366c7befc53a688f8438ccbb52ba",
+            "extract_dir": "Microsoft.WebView2.FixedVersionRuntime.158.0.4370.61.arm64"
+        }
+    },
+    "pre_install": [
+        "if (!(is_admin) -or !$global) { error \"$app sets a machine-wide policy for every WebView2 app: install it globally from an elevated shell: scoop install -g gesu/$app\"; break }",
+        "if ($cmd -eq 'install' -and (installed 'WebView2-Runtime-Debloated')) { error \"$app conflicts with WebView2-Runtime-Debloated, which is installed: both set the same policy. Run 'scoop uninstall -g WebView2-Runtime-Debloated' first. Scoop has already downloaded and unpacked ${app}: run 'scoop uninstall -g $app' or simply install again, which cleans that up.\"; break }",
+        "$tool = Join-Path (Find-BucketDirectory -Name $bucket -Root) 'scripts\\webview2-runtime\\Invoke-WebView2Runtime.ps1'",
+        "try {",
+        "    & $tool -Action Check | ForEach-Object { if ($_.Level -eq 'warn') { warn $_.Text } else { info $_.Text } }",
+        "} catch {",
+        "    error $_.Exception.Message",
+        "    break",
+        "}",
+        "# The shortcut's micro-launcher calls a copy of the script, so it works for every user of the machine.",
+        "Copy-Item -LiteralPath $tool -Destination $dir",
+        "$lines = @(",
+        "  '@ECHO OFF',",
+        "  ':: WebView2 Runtime: shows which WebView2 runtime apps on this machine get, then waits for a key.',",
+        "  ':: Written by the gesu Scoop bucket at install time.',",
+        "  'ECHO gesu/WebView2-Runtime: Microsoft Edge WebView2 Runtime (Fixed Version) for every WebView2 app.',",
+        "  'ECHO.',",
+        "  'POWERSHELL -NoProfile -ExecutionPolicy Bypass -Command \"& ''%~dp0Invoke-WebView2Runtime.ps1'' -Action Status | ForEach-Object Text\"',",
+        "  'ECHO.',",
+        "  'PAUSE',",
+        "  ''",
+        ")",
+        "[IO.File]::WriteAllText(\"$dir\\WebView2-Runtime.cmd\", ($lines -join \"`r`n\"))"
+    ],
+    "installer": {
+        "script": [
+            "$tool = Join-Path (Find-BucketDirectory -Name $bucket -Root) 'scripts\\webview2-runtime\\Invoke-WebView2Runtime.ps1'",
+            "try {",
+            "    & $tool -Action Register -AppRoot (Split-Path $dir) | ForEach-Object { if ($_.Level -eq 'warn') { warn $_.Text } else { info $_.Text } }",
+            "} catch {",
+            "    error $_.Exception.Message",
+            "    break",
+            "}"
+        ]
+    },
+    "pre_uninstall": "if (!(is_admin)) { error 'The WebView2 runtime policy is machine-wide: run this from an elevated shell.'; break }",
+    "uninstaller": {
+        "script": [
+            "# On update the policy keeps pointing to 'current', which Scoop moves to the new version.",
+            "if ($cmd -ne 'uninstall') { return }",
+            "$tool = Join-Path (Find-BucketDirectory -Name $bucket -Root) 'scripts\\webview2-runtime\\Invoke-WebView2Runtime.ps1'",
+            "try {",
+            "    & $tool -Action Unregister -AppRoot (Split-Path $dir) | ForEach-Object { if ($_.Level -eq 'warn') { warn $_.Text } else { info $_.Text } }",
+            "} catch {",
+            "    error $_.Exception.Message",
+            "    break",
+            "}"
+        ]
+    },
+    "shortcuts": [
+        [
+            "WebView2-Runtime.cmd",
+            "WebView2 Runtime",
+            "",
+            "msedgewebview2.exe"
+        ]
+    ],
+    "checkver": {
+        "url": "https://developer.microsoft.com/en-us/microsoft-edge/webview2/?form=MA13LH",
+        "script": [
+            "# The download page lists the Fixed Version cabs of several releases; take the newest that has all three.",
+            "$page = $page -replace '\\\\u002F', '/'",
+            "$pattern = 'https://msedge\\.sf\\.dl\\.delivery\\.mp\\.microsoft\\.com/filestreamingservice/files/(?<folder>[0-9a-z-]+)/Microsoft\\.WebView2\\.FixedVersionRuntime\\.(?<version>[0-9.]+)\\.(?<arch>x86|x64|arm64)\\.cab'",
+            "$cabs = [regex]::Matches($page, $pattern) | ForEach-Object { [pscustomobject]@{ Version = $_.Groups['version'].Value; Arch = $_.Groups['arch'].Value; Folder = $_.Groups['folder'].Value } }",
+            "$latest = $cabs | Group-Object Version | Where-Object Count -ge 3 | Sort-Object { [version]$_.Name } | Select-Object -Last 1",
+            "if (!$latest) { return }",
+            "$folders = @{}",
+            "$latest.Group | ForEach-Object { $folders[$_.Arch] = $_.Folder }",
+            "\"$($latest.Name) $($folders['x86']) $($folders['x64']) $($folders['arm64'])\""
+        ],
+        "regex": "^(?<version>[\\d.]+) (?<arch32>[0-9a-z-]+) (?<arch64>[0-9a-z-]+) (?<archarm64>[0-9a-z-]+)$"
+    },
+    "autoupdate": {
+        "architecture": {
+            "32bit": {
+                "url": "https://msedge.sf.dl.delivery.mp.microsoft.com/filestreamingservice/files/$matchArch32/Microsoft.WebView2.FixedVersionRuntime.$version.x86.cab#/dl.7z",
+                "extract_dir": "Microsoft.WebView2.FixedVersionRuntime.$version.x86"
+            },
+            "64bit": {
+                "url": "https://msedge.sf.dl.delivery.mp.microsoft.com/filestreamingservice/files/$matchArch64/Microsoft.WebView2.FixedVersionRuntime.$version.x64.cab#/dl.7z",
+                "extract_dir": "Microsoft.WebView2.FixedVersionRuntime.$version.x64"
+            },
+            "arm64": {
+                "url": "https://msedge.sf.dl.delivery.mp.microsoft.com/filestreamingservice/files/$matchArcharm64/Microsoft.WebView2.FixedVersionRuntime.$version.arm64.cab#/dl.7z",
+                "extract_dir": "Microsoft.WebView2.FixedVersionRuntime.$version.arm64"
+            }
+        }
+    }
+}

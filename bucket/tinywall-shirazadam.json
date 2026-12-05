@@ -27,12 +27,25 @@
         ]
     ],
     "checkver": {
-        "github": "https://github.com/ShirazAdam/TinyWall"
+        "script": [
+            "$headers = @{ 'User-Agent' = 'KiroBucket-ScoopCheckver'; 'Accept' = 'application/vnd.github+json' }",
+            "if (-not [string]::IsNullOrWhiteSpace($env:GITHUB_TOKEN)) { $headers['Authorization'] = \"Bearer $env:GITHUB_TOKEN\" }",
+            "$releases = Invoke-RestMethod -Uri 'https://api.github.com/repos/ShirazAdam/TinyWall/releases?per_page=100' -Headers $headers -TimeoutSec 30",
+            "$candidate = foreach ($release in $releases) { $asset = $release.assets | Where-Object { $_.name -match '^ModernTinyWall-[\\d.]+-win-x64\\.zip$' } | Select-Object -First 1; if ($asset) { $asset.name; break } }",
+            "if ([string]::IsNullOrWhiteSpace([string]$candidate)) { throw 'No portable ModernTinyWall x64 ZIP is available. Newer service/MSI releases are not Scoop-portable.' }",
+            "Write-Output $candidate"
+        ],
+        "regex": "^ModernTinyWall-(?<version>[\\d.]+)-win-x64\\.zip$"
     },
     "autoupdate": {
         "architecture": {
             "64bit": {
-                "url": "https://github.com/ShirazAdam/TinyWall/releases/download/$version/ModernTinyWall-$version-win-x64.zip"
+                "url": "https://github.com/ShirazAdam/TinyWall/releases/download/$version/ModernTinyWall-$version-win-x64.zip",
+                "hash": {
+                    "mode": "json",
+                    "url": "https://api.github.com/repos/ShirazAdam/TinyWall/releases/tags/$version",
+                    "jp": "$.assets[?(@.name == 'ModernTinyWall-$version-win-x64.zip')].digest"
+                }
             },
             "32bit": {
                 "url": "https://github.com/ShirazAdam/TinyWall/releases/download/$version/ModernTinyWall-$version-win-x86.zip"
@@ -42,5 +55,5 @@
             }
         }
     },
-    "notes": "This release ZIP contains the ModernTinyWall desktop client only. A compatible TinyWall Windows service must already be installed and running for the client to control the firewall; the ZIP does not install or register that service."
+    "notes": "This Scoop package intentionally stays on the latest standalone ModernTinyWall portable ZIP. Newer TinyWall 4.7.x releases package the service and modern client together; the ZIP does not install/register the protected Windows service. Install the vendor MSI separately if you need the service-backed firewall client."
 }

@@ -1,12 +1,12 @@
 {
-    "version": "v26.11.0",
+    "version": "v26.11.1",
     "description": "A feature-rich dictionary lookup program, supporting multiple dictionary formats (StarDict/Babylon/Lingvo/Dictd/AARD/MDict/SDict) and online dictionaries, featuring perfect article rendering with the complete markup, illustrations and other content retained, and allowing you to type in words without any accents or correct case.",
     "license": "GPL-3.0-or-later",
     "homepage": "https://github.com/xiaoyifang/goldendict",
     "architecture": {
         "64bit": {
-            "url": "https://github.com/xiaoyifang/goldendict-ng/releases/download/v26.11.0/GoldenDict-ng-26.11.0-Qt6.8.3-Windows.7z",
-            "hash": "d7e2dd203fa9828caf6850e5219f36b8fd7659909c1965adf68b65f393ea8e94",
+            "url": "https://github.com/xiaoyifang/goldendict-ng/releases/download/v26.11.1/GoldenDict-ng-26.11.1-Qt6.12.0-Windows.7z",
+            "hash": "3fee2d448945ec7bdf66e6a288440eb1e8ba987041caa6e048b624ef3ddfef50",
             "shortcuts": [
                 [
                     "GoldenDict.exe",
@@ -22,7 +22,7 @@
     "pre_install": [
         "$unzip_dir = (Get-ChildItem -Path $original_dir -Directory)[0].FullName",
         "Move-Item -Path \"${unzip_dir}\\*\" -Destination \"$original_dir\" -Force",
-        "Remove-Item –Path $unzip_dir -Recurse -Force"
+        "Remove-Item -Path $unzip_dir -Recurse -Force"
     ],
     "checkver": {
         "script": [
@@ -30,17 +30,21 @@
             "if (-not [string]::IsNullOrWhiteSpace($env:GITHUB_TOKEN)) { $headers['Authorization'] = \"Bearer $env:GITHUB_TOKEN\" }",
             "$release = Invoke-RestMethod -Uri 'https://api.github.com/repos/xiaoyifang/goldendict-ng/releases/latest' -Headers $headers -TimeoutSec 30",
             "if ([string]::IsNullOrWhiteSpace([string]$release.tag_name)) { throw 'GitHub did not return the latest GoldenDict release tag.' }",
-            "$assets = @($release.assets | Where-Object { $_.name -match 'Qt6\\.8\\.3-Windows\\.7z$' })",
-            "if ($assets.Count -eq 0) { throw 'The latest GoldenDict release does not contain the expected Qt 6.8.3 Windows archive.' }",
-            "$name = $assets[0].name",
-            "Write-Output \"$($release.tag_name) $name\""
+            "$asset = @($release.assets | Where-Object { $_.name -match 'Qt[0-9.]+-Windows\\.7z$' } | Select-Object -First 1)",
+            "if ($asset.Count -eq 0) { throw 'No Windows 7z release asset was found.' }",
+            "Write-Output \"$($release.tag_name) $($asset[0].name)\""
         ],
         "regex": "^(?<version>v\\d+(?:\\.\\d+)+)\\s(?<name>.+Windows\\.7z)$"
     },
     "autoupdate": {
         "architecture": {
             "64bit": {
-                "url": "https://github.com/xiaoyifang/goldendict-ng/releases/download/$version/$matchName"
+                "url": "https://github.com/xiaoyifang/goldendict-ng/releases/download/$version/$matchName",
+                "hash": {
+                    "mode": "json",
+                    "url": "https://api.github.com/repos/xiaoyifang/goldendict-ng/releases/tags/$version",
+                    "jp": "$.assets[?(@.name == '$matchName')].digest"
+                }
             }
         }
     }

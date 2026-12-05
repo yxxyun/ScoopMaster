@@ -1,0 +1,109 @@
+{
+    "version": "2.7.18",
+    "description": "Python 2.7 (2.7.18, the last release; end of life since 2020) for legacy programs and scripts. Commands: python2, pip2, idle2; does not take python.",
+    "homepage": "https://www.python.org/downloads/release/python-2718/",
+    "license": {
+        "identifier": "PSF-2.0",
+        "url": "https://docs.python.org/2.7/license.html"
+    },
+    "notes": [
+        "Commands: python2, pip2 (python2 -m pip), idle2. Scoop Apps: IDLE (Python 2), Python 2.",
+        "Only these names go on the PATH, so 'python' stays gesu/Python (Python 3); both can be installed.",
+        "Python 2 has had no fixes since 2020: use it only for code that needs it. Programs from pip2 install are in",
+        "%USERPROFILE%\\scoop\\apps\\Python-2\\current\\Scripts (not on the PATH); run them as python2 -m <module>.",
+        "",
+        "Python 2.7 uses the Visual C++ 2008 runtime; it ships its own copy, and gesu/VCRedist-2008 (global) gives it",
+        "the newest one Windows has.",
+        "",
+        "To let the py launcher, IDEs and installers find this Python (PEP 514), run in cmd:",
+        "  reg import \"%USERPROFILE%\\scoop\\apps\\Python-2\\current\\install-pep-514.reg\"",
+        "or in PowerShell:",
+        "  reg import \"$env:USERPROFILE\\scoop\\apps\\Python-2\\current\\install-pep-514.reg\"",
+        "(global install: %ProgramData%\\scoop\\apps\\Python-2\\current). uninstall-pep-514.reg undoes it."
+    ],
+    "suggest": {
+        "Visual C++ 2008 runtime": "gesu/VCRedist-2008"
+    },
+    "architecture": {
+        "64bit": {
+            "url": "https://www.python.org/ftp/python/2.7.18/python-2.7.18.amd64.msi",
+            "hash": "b74a3afa1e0bf2a6fc566a7b70d15c9bfabba3756fb077797d16fffa27800c05"
+        },
+        "32bit": {
+            "url": "https://www.python.org/ftp/python/2.7.18/python-2.7.18.msi",
+            "hash": "d901802e90026e9bad76b8a81f8dd7e43c7d7e8269d9281c9e9df7a9c40480a9"
+        }
+    },
+    "pre_install": [
+        "# PEP 514 registry files for this install (scripts/python): 'reg import' them to let the py launcher and other",
+        "# programs find this Python. They point at the 'current' folder, so they stay valid across updates.",
+        "$bucketDir = if ($bucket) { Find-BucketDirectory -Name $bucket -Root } else { $null }",
+        "$current = (Split-Path -Parent $dir) + '\\current'",
+        "$label = @{ '64bit' = '64-bit'; '32bit' = '32-bit'; 'arm64' = 'ARM64' }[$architecture]",
+        "$bits = if ($architecture -eq '32bit') { '32bit' } else { '64bit' }",
+        "foreach ($name in 'install-pep-514.reg', 'uninstall-pep-514.reg') {",
+        "  $template = if ($bucketDir) { Join-Path $bucketDir \"scripts\\python\\$name\" } else { $null }",
+        "  if (!$template -or !(Test-Path -LiteralPath $template)) { continue }",
+        "  $text = [IO.File]::ReadAllText($template)",
+        "  $text = $text.Replace('$py_root', $current.Replace('\\', '\\\\')).Replace('$py_fullversion', $version)",
+        "  $text = $text.Replace('$py_version', (($version -split '\\.')[0..1] -join '.')).Replace('$py_archLabel', $label).Replace('$py_bits', $bits)",
+        "  if ($global) { $text = $text.Replace('HKEY_CURRENT_USER', 'HKEY_LOCAL_MACHINE') }",
+        "  [IO.File]::WriteAllText(\"$dir\\$name\", $text, [Text.Encoding]::Unicode)",
+        "}",
+        "# Other copies of the same commands (scripts/common/Find-CommandConflict.ps1): another Scoop app with the same shims",
+        "# stops a fresh install, since installing or removing either one breaks the other; a copy installed without",
+        "# Scoop only gets a warning: both work, and whichever comes first on the PATH answers.",
+        "if ($cmd -eq 'install') {",
+        "  $bucketDir = if ($bucket) { Find-BucketDirectory -Name $bucket -Root } else { $null }",
+        "  $finder = if ($bucketDir) { Join-Path $bucketDir 'scripts\\common\\Find-CommandConflict.ps1' } else { $null }",
+        "  if ($finder -and (Test-Path -LiteralPath $finder)) {",
+        "    $found = @(& $finder -App $app -Command 'python2', 'pip2' -ShimDir \"$scoopdir\\shims\", \"$globaldir\\shims\")",
+        "    $owners = @($found | Where-Object Kind -eq 'Scoop' | ForEach-Object Owner | Select-Object -Unique)",
+        "    if ($owners) {",
+        "      $list = $owners -join ', '",
+        "      error \"$app conflicts with $list, which is installed and owns the same commands (python2, pip2). Run 'scoop uninstall $list' first. Scoop has already downloaded and unpacked ${app}: run 'scoop uninstall $app' or simply install again, which cleans that up.\"",
+        "      break",
+        "    }",
+        "    foreach ($copy in @($found | Where-Object Kind -eq 'Outside')) {",
+        "      $where = $copy.Path -replace [regex]::Escape($env:USERPROFILE), '%USERPROFILE%'",
+        "      warn \"Another $($copy.Command) is on the PATH, installed without Scoop: $where. Both work; whichever comes first on the PATH answers '$($copy.Command)'. Remove that copy if you want this one to answer.\"",
+        "    }",
+        "  }",
+        "}"
+    ],
+    "post_install": [
+        "& \"$dir\\python.exe\" -E -s -m ensurepip --default-pip 2>&1 | Out-Null",
+        "if ($LASTEXITCODE -ne 0) { warn \"ensurepip failed with exit code $LASTEXITCODE; run 'python2 -m ensurepip' yourself.\" }"
+    ],
+    "bin": [
+        [
+            "python.exe",
+            "python2"
+        ],
+        [
+            "python.exe",
+            "pip2",
+            "-m pip"
+        ],
+        [
+            "Lib\\idlelib\\idle.bat",
+            "idle2"
+        ]
+    ],
+    "shortcuts": [
+        [
+            "pythonw.exe",
+            "IDLE (Python 2)",
+            "Lib\\idlelib\\idle.pyw",
+            "Lib\\idlelib\\Icons\\idle.ico"
+        ],
+        [
+            "python.exe",
+            "Python 2"
+        ]
+    ],
+    "persist": [
+        "Scripts",
+        "Lib\\site-packages"
+    ]
+}

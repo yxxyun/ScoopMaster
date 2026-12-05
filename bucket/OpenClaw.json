@@ -1,0 +1,133 @@
+{
+    "version": "2026.12.2",
+    "description": "OpenClaw: self-hosted AI assistant that answers through your chat apps (Telegram, Discord, WhatsApp and others). CLI and Gateway from the official npm package; needs Node.js.",
+    "homepage": "https://openclaw.ai",
+    "license": {
+        "identifier": "MIT",
+        "url": "https://github.com/openclaw/openclaw/blob/HEAD/LICENSE"
+    },
+    "notes": [
+        "Command: openclaw. The 'OpenClaw' shortcut in Scoop Apps shows the version and first steps and waits for a key.",
+        "First run: openclaw onboard --install-daemon (sets up a model provider, channels and the Gateway as a",
+        "Scheduled Task). Config, credentials, memory and logs are in %USERPROFILE%\\.openclaw, outside Scoop.",
+        "",
+        "Update with 'scoop update OpenClaw', not 'openclaw update'. After an update the package refreshes the Gateway's",
+        "Scheduled Task ('openclaw gateway install --force') when there is one, so it starts the new version.",
+        "",
+        "Needs Node.js 24.16+ (24.x) or 26.1+ on the PATH: scoop install gesu/NodeJS-LTS (or gesu/NodeJS).",
+        "The desktop tray app is a separate package: gesu/OpenClaw-Hub."
+    ],
+    "suggest": {
+        "Node.js": [
+            "gesu/NodeJS-LTS",
+            "gesu/NodeJS"
+        ],
+        "Desktop app": "gesu/OpenClaw-Hub"
+    },
+    "url": "https://registry.npmjs.org/openclaw/-/openclaw-2026.12.2.tgz#/openclaw.bin",
+    "hash": "sha512:f979b23f103c1a3219bd2c24918a53761980b548d8d07a3579335c8f96803bd645dfb1d398b506c1acf7866598e298dac55c0dc248ed754307abfced6e3b9a8f",
+    "pre_install": [
+        "# OpenClaw runs on Node.js but does not depend on one package: gesu/NodeJS and gesu/NodeJS-LTS cannot be installed",
+        "# together, and any supported Node.js on the PATH will do. It needs 24.16 or later on the 24 line, or 26.1 or later.",
+        "$node = Get-Command node -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1",
+        "if (!$node) { error \"$app needs Node.js 24.16+ or 26.1+ on the PATH; none was found. Install one first: scoop install gesu/NodeJS-LTS\"; break }",
+        "$nv = [version]((& $node.Source --version) -replace '^v', '' -replace '-.*$', '')",
+        "if (!(($nv.Major -eq 24 -and $nv -ge [version]'24.16.0') -or $nv -ge [version]'26.1.0')) { error \"$app needs Node.js 24.16+ (24.x) or 26.1+; the node on the PATH is $nv. Update it: scoop update NodeJS-LTS (or NodeJS)\"; break }",
+        "if (!(Get-Command npm -ErrorAction SilentlyContinue)) { error \"$app is installed with npm, which was not found next to Node.js.\"; break }",
+        "# Other copies of the same commands (scripts/common/Find-CommandConflict.ps1): another Scoop app with the same shims",
+        "# stops a fresh install, since installing or removing either one breaks the other; a copy installed without",
+        "# Scoop only gets a warning: both work, and whichever comes first on the PATH answers.",
+        "if ($cmd -eq 'install') {",
+        "  $bucketDir = if ($bucket) { Find-BucketDirectory -Name $bucket -Root } else { $null }",
+        "  $finder = if ($bucketDir) { Join-Path $bucketDir 'scripts\\common\\Find-CommandConflict.ps1' } else { $null }",
+        "  if ($finder -and (Test-Path -LiteralPath $finder)) {",
+        "    $found = @(& $finder -App $app -Command 'openclaw' -ShimDir \"$scoopdir\\shims\", \"$globaldir\\shims\")",
+        "    $owners = @($found | Where-Object Kind -eq 'Scoop' | ForEach-Object Owner | Select-Object -Unique)",
+        "    if ($owners) {",
+        "      $list = $owners -join ', '",
+        "      error \"$app conflicts with $list, which is installed and owns the same commands (openclaw). Run 'scoop uninstall $list' first. Scoop has already downloaded and unpacked ${app}: run 'scoop uninstall $app' or simply install again, which cleans that up.\"",
+        "      break",
+        "    }",
+        "    foreach ($copy in @($found | Where-Object Kind -eq 'Outside')) {",
+        "      $where = $copy.Path -replace [regex]::Escape($env:USERPROFILE), '%USERPROFILE%'",
+        "      warn \"Another $($copy.Command) is on the PATH, installed without Scoop: $where. Both work; whichever comes first on the PATH answers '$($copy.Command)'. Remove that copy if you want this one to answer.\"",
+        "    }",
+        "  }",
+        "}"
+    ],
+    "installer": {
+        "script": [
+            "# What 'npm install -g openclaw' does, from the downloaded (hash-checked) tarball and with this folder as npm's",
+            "# global prefix: the package goes to node_modules\\openclaw, its dependencies come from the npm registry, and npm",
+            "# writes openclaw.cmd here. --allow-scripts lets npm 11.16+ run OpenClaw's own install script (bundled plugins).",
+            "# Saved as .bin: Scoop unpacks every name ending in .tgz, and npm needs the packed file.",
+            "if (!(Test-Path -LiteralPath \"$dir\\openclaw.bin\")) { error 'The downloaded OpenClaw package is missing from the app folder.'; break }",
+            "Move-Item -LiteralPath \"$dir\\openclaw.bin\" -Destination \"$dir\\openclaw.tgz\" -Force",
+            "info 'Installing OpenClaw and its dependencies with npm (needs internet access, a few minutes)...'",
+            "& npm install --global --prefix \"$dir\" --omit=dev --no-audit --no-fund --loglevel=error --allow-scripts=openclaw \"$dir\\openclaw.tgz\"",
+            "if ($LASTEXITCODE -ne 0 -or !(Test-Path -LiteralPath \"$dir\\openclaw.cmd\")) { error \"npm failed with exit code $LASTEXITCODE.\"; break }",
+            "Remove-Item -LiteralPath \"$dir\\openclaw.tgz\" -Force",
+            "# The shortcut opens this micro-launcher: OpenClaw is a console tool.",
+            "$lines = @(",
+            "  '@ECHO OFF',",
+            "  ':: OpenClaw: shows the version and common commands, then waits for a key.',",
+            "  ':: Written by the gesu Scoop bucket at install time.',",
+            "  'ECHO OpenClaw is a self-hosted AI assistant that answers through your chat apps.',",
+            "  'ECHO Run it from any console as openclaw. Its data is in %USERPROFILE%\\.openclaw.',",
+            "  'ECHO.',",
+            "  'CALL \"%~dp0openclaw.cmd\" --version',",
+            "  'ECHO.',",
+            "  'ECHO First steps:',",
+            "  'ECHO   openclaw onboard --install-daemon',",
+            "  'ECHO       Sets up a model provider, channels and the Gateway (Scheduled Task)',",
+            "  'ECHO   openclaw gateway status',",
+            "  'ECHO       Shows whether the Gateway runs',",
+            "  'ECHO   openclaw dashboard',",
+            "  'ECHO       Opens the Control UI in the browser',",
+            "  'ECHO   openclaw doctor',",
+            "  'ECHO       Checks the installation',",
+            "  'ECHO.',",
+            "  'ECHO Update with scoop update OpenClaw, not openclaw update.',",
+            "  'ECHO Run openclaw --help for every command.',",
+            "  'ECHO.',",
+            "  'PAUSE',",
+            "  ''",
+            ")",
+            "[IO.File]::WriteAllText(\"$dir\\OpenClaw-help.cmd\", ($lines -join \"`r`n\") + \"`r`n\")",
+            "# Not OpenClaw.cmd: Windows ignores case, so that name would overwrite npm's openclaw.cmd and call itself forever."
+        ]
+    },
+    "post_install": [
+        "# The Gateway's Scheduled Task launches a gateway.cmd that names this version's folder: refresh it after an update.",
+        "if ($cmd -eq 'update' -and (Get-ScheduledTask -TaskName 'OpenClaw Gateway*' -ErrorAction SilentlyContinue)) {",
+        "  info 'Refreshing the OpenClaw Gateway Scheduled Task for the new version...'",
+        "  & \"$dir\\openclaw.cmd\" gateway install --force",
+        "  if ($LASTEXITCODE -ne 0) { warn \"'openclaw gateway install --force' failed with exit code $LASTEXITCODE; run it yourself, then 'openclaw gateway status'.\" }",
+        "}"
+    ],
+    "pre_uninstall": [
+        "# The Gateway runs node from this folder: stop its task so Scoop can replace or remove the files.",
+        "Get-ScheduledTask -TaskName 'OpenClaw Gateway*' -ErrorAction SilentlyContinue | Where-Object State -eq 'Running' | Stop-ScheduledTask -ErrorAction SilentlyContinue",
+        "if ($cmd -eq 'uninstall' -and (Get-ScheduledTask -TaskName 'OpenClaw Gateway*' -ErrorAction SilentlyContinue)) {",
+        "  warn \"The 'OpenClaw Gateway' Scheduled Task stays and will fail to start. Before uninstalling, run 'openclaw gateway uninstall', or delete the task in Task Scheduler.\"",
+        "}"
+    ],
+    "bin": "openclaw.cmd",
+    "shortcuts": [
+        [
+            "OpenClaw-help.cmd",
+            "OpenClaw"
+        ]
+    ],
+    "checkver": {
+        "url": "https://registry.npmjs.org/openclaw/latest",
+        "jsonpath": "$.version"
+    },
+    "autoupdate": {
+        "url": "https://registry.npmjs.org/openclaw/-/openclaw-$version.tgz#/openclaw.bin",
+        "hash": {
+            "url": "https://registry.npmjs.org/openclaw/$version",
+            "regex": "sha512-$base64"
+        }
+    }
+}

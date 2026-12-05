@@ -1,0 +1,51 @@
+{
+    "version": "3.0.11010.0",
+    "description": "Microsoft XNA Framework Redistributable 3.0: the runtime for games built with XNA Game Studio 3.0. Separate from 4.0, which does not replace it. Installs only where it is missing.",
+    "homepage": "https://www.microsoft.com/download/details.aspx?id=22588",
+    "license": {
+        "identifier": "Proprietary",
+        "url": "https://www.microsoft.com/legal/terms-of-use"
+    },
+    "notes": [
+        "Global install only, from an elevated shell: scoop install -g gesu/XNA-3.0",
+        "",
+        "XNA 3.0 needs .NET Framework 2.0 (gesu/NetFx-3.5) and the DirectX 9 extras (gesu/DirectX-June2010).",
+        "",
+        "'scoop uninstall' leaves the runtime in place: other programs use it. It can be removed in",
+        "Settings > Apps > Installed apps."
+    ],
+    "url": "https://download.microsoft.com/download/0/f/f/0ff8780d-f50a-41ef-a31a-09db7c0589a2/xnafx30_redist.msi#/xnafx30_redist.msi_",
+    "hash": "07899d5560ba945293dc6955bc3e566421fcd93fadb5bdaac161e1916e63eaef",
+    "suggest": {
+        ".NET Framework 2.0": "gesu/NetFx-3.5",
+        "DirectX 9 extras": "gesu/DirectX-June2010"
+    },
+    "pre_install": [
+        "if (!(is_admin)) { error \"$app installs a Windows component: run this from an elevated shell.\"; break }",
+        "if (!$global) { error \"This runtime is installed for the whole machine; install it globally: scoop install -g $app\"; break }"
+    ],
+    "installer": {
+        "script": [
+            "# The MSI registers 'Microsoft XNA Framework Redistributable 3.0' (32-bit) in the uninstall list.",
+            "$roots = 'HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall', 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall'",
+            "$found = Get-ChildItem $roots -ErrorAction SilentlyContinue | Get-ItemProperty -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -like 'Microsoft XNA Framework Redistributable 3.0*' } | Select-Object -First 1",
+            "if ($found -and [version]$found.DisplayVersion -ge [version]$version) {",
+            "  info \"XNA Framework 3.0 $($found.DisplayVersion) is already installed: nothing to do.\"",
+            "} else {",
+            "  info \"Installing the XNA Framework 3.0 $version silently...\"",
+            "  $rc = (Start-Process -FilePath 'msiexec.exe' -ArgumentList '/i', \"`\"$dir\\xnafx30_redist.msi_`\"\", '/qn', '/norestart' -Wait -PassThru).ExitCode",
+            "  # 0: done; 3010 and 1641: done, a restart is needed; 1638: a newer version is installed; 1618: another install is running.",
+            "  if ($rc -eq 1618) { error 'Another installation is running (Windows Installer is busy). Wait for it to finish and try again.'; break }",
+            "  if ($rc -notin 0, 1638, 1641, 3010) { error \"Setup failed with exit code $rc.\"; break }",
+            "  if ($rc -in 1641, 3010) { warn 'Restart Windows to finish the installation.' }",
+            "}",
+            "Remove-Item -LiteralPath \"$dir\\xnafx30_redist.msi_\" -Force"
+        ]
+    },
+    "uninstaller": {
+        "script": [
+            "if ($cmd -ne 'uninstall') { return }",
+            "info 'The runtime stays installed: other programs use it.'"
+        ]
+    }
+}

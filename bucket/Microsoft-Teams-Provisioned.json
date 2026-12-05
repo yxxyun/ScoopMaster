@@ -22,10 +22,11 @@
         "Each user's sign-in, cache and settings are in their %LOCALAPPDATA%\\Packages\\MSTeams_8wekyb3d8bbwe;",
         "Windows deletes it on uninstall (chats and files stay in the Microsoft account).",
         "",
-        "Needs the Microsoft Edge WebView2 Runtime (Evergreen) 128 or later: built into Windows 11, often",
-        "already there on Windows 10 (Edge and Office bring it). Install stops if it is missing; get it from",
-        "https://go.microsoft.com/fwlink/p/?LinkId=2124703. Not extras/webview2: that Fixed Version runtime",
-        "overrides WebView2 for every app of your account, and Teams' sandboxed parts may not be able to read it."
+        "Needs the Microsoft Edge WebView2 Runtime 128 or later: the Evergreen runtime (built into Windows 11,",
+        "often already there on Windows 10) or gesu/WebView2-Runtime(-Debloated), which gives a Fixed Version",
+        "runtime to every app by Microsoft's policy. Install stops if neither is there; Evergreen's installer:",
+        "https://go.microsoft.com/fwlink/p/?LinkId=2124703. Not extras/webview2: it overrides WebView2 through",
+        "an environment variable of your account and gives no read rights to sandboxed apps such as Teams."
     ],
     "architecture": {
         "64bit": {
@@ -68,9 +69,12 @@
         "  ForEach-Object { (Get-ItemProperty -Path $_ -Name pv -ErrorAction SilentlyContinue).pv } |",
         "  Where-Object { $_ -match '^\\d+(\\.\\d+){3}$' -and $_ -ne '0.0.0.0' } |",
         "  Sort-Object { [version]$_ } | Select-Object -Last 1",
+        "# A Fixed Version runtime given to every app by policy (gesu/WebView2-Runtime) counts too.",
+        "$fixed = (Get-ItemProperty 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Edge\\WebView2\\BrowserExecutableFolder' -Name '*' -ErrorAction SilentlyContinue).'*'",
+        "if ($fixed -and (Test-Path -LiteralPath \"$fixed\\msedgewebview2.exe\")) { $webView2 = (Get-Item -LiteralPath \"$fixed\\msedgewebview2.exe\").VersionInfo.ProductVersion }",
         "if (!$webView2 -or [version]$webView2 -lt [version]'128.0.2739.67') {",
         "  $found = if ($webView2) { \"only $webView2 is installed\" } else { 'it is not installed' }",
-        "  error \"Microsoft Teams needs the Microsoft Edge WebView2 Runtime 128.0.2739.67 or later, and $found. Install it with Microsoft's Evergreen installer (https://go.microsoft.com/fwlink/p/?LinkId=2124703), then install $app again. Do not use extras/webview2 for this: it is a Fixed Version runtime that overrides WebView2 for every app of your account, and Teams' sandboxed parts may not be able to read it. Scoop has already downloaded and unpacked ${app}: the next install cleans that up.\"",
+        "  error \"Microsoft Teams needs the Microsoft Edge WebView2 Runtime 128.0.2739.67 or later, and $found. Install it with Microsoft's Evergreen installer (https://go.microsoft.com/fwlink/p/?LinkId=2124703) or with scoop install -g gesu/WebView2-Runtime, then install $app again. Do not use extras/webview2 for this: it is a Fixed Version runtime that overrides WebView2 for every app of your account, and Teams' sandboxed parts may not be able to read it. Scoop has already downloaded and unpacked ${app}: the next install cleans that up.\"",
         "  break",
         "}",
         "# Teams is an MSIX app with no exe Scoop could link to: the Scoop Apps shortcut opens this micro-launcher,",

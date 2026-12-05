@@ -1,0 +1,88 @@
+{
+    "version": "0.40.21",
+    "description": "Ollama with its tray app: runs large language models locally, with the chat window and settings of the official app. Unpacked from OllamaSetup, not installed.",
+    "homepage": "https://ollama.com",
+    "license": {
+        "identifier": "MIT",
+        "url": "https://github.com/ollama/ollama/blob/HEAD/LICENSE"
+    },
+    "notes": [
+        "Scoop Apps: Ollama (the tray app, which starts the server). Command: ollama.",
+        "The app checks for updates and offers to install them with the official setup, which would add a second copy in",
+        "%LOCALAPPDATA%\\Programs\\Ollama: update with 'scoop update Ollama-App' instead, and turn automatic update downloads off",
+        "in the app's Settings. To start it with Windows, put the Scoop Apps shortcut into shell:startup.",
+        "",
+        "Models, keys and history are in %USERPROFILE%\\.ollama (OLLAMA_MODELS moves the models), outside Scoop:",
+        "they survive updates and uninstall and are shared by every Ollama.",
+        "The app's own settings and logs are in %LOCALAPPDATA%\\Ollama.",
+        "",
+        "Only one of gesu/Ollama, gesu/Ollama-ROCm and gesu/Ollama-App can be installed."
+    ],
+    "url": "https://github.com/ollama/ollama/releases/download/v0.40.21/OllamaSetup.exe",
+    "hash": "613c3d713a2b2e40a24782a96a36748260e147c847d7be2d38a1666752db5cd2",
+    "innosetup": true,
+    "architecture": {
+        "64bit": {
+            "pre_install": [
+                "# The setup carries files for x64 (',1.') and ARM64 (',2.'): keep the x64 ones under their real names.",
+                "Get-ChildItem \"$dir\\*,1.*\" -Recurse | Rename-Item -NewName { $_.Name -replace ',1\\.', '.' }",
+                "Get-ChildItem \"$dir\\*,2.*\" -Recurse | Remove-Item -Recurse -Force",
+                "# A running Ollama (server, runners, tray app) from this package locks its files: Scoop cannot replace them.",
+                "$appRoot = (Split-Path -Parent $dir) + '\\'",
+                "$running = Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($appRoot, [StringComparison]::OrdinalIgnoreCase) }",
+                "if ($running -and $cmd -eq 'update') { error \"Stop Ollama first (the server window, or the tray icon > Quit Ollama): $(@($running | ForEach-Object { \"$($_.Name) ($($_.Id))\" }) -join ', '). Then run 'scoop update $app' again.\"; break }",
+                "# Only one of the three Ollama packages: they share the ollama command and the models.",
+                "if ($cmd -eq 'install') {",
+                "  $other = @('ollama', 'ollama-rocm') | Where-Object { (installed $_ $false) -or (installed $_ $true) } | Select-Object -First 1",
+                "  # (break inside a foreach would only leave the loop, so the check is outside one.)",
+                "  if ($other) { error \"$app conflicts with $other, which is installed and provides the same ollama command. Run 'scoop uninstall $other' first; your models in %USERPROFILE%\\.ollama stay. Scoop has already downloaded ${app}: run 'scoop uninstall $app' or simply install again, which cleans that up.\"; break }",
+                "  # Ollama's own setup installs into %LOCALAPPDATA%\\Programs\\Ollama and puts it on the user PATH.",
+                "  if ((Test-Path -LiteralPath \"$env:LOCALAPPDATA\\Programs\\Ollama\\ollama.exe\") -and $env:GESU_ALLOW_EXISTING -ne '1') {",
+                "    error \"Ollama is already installed with its own setup (%LOCALAPPDATA%\\Programs\\Ollama). Uninstall 'Ollama' in Settings > Apps first (your models in %USERPROFILE%\\.ollama stay), or run `$env:GESU_ALLOW_EXISTING = '1' to install anyway: both then exist side by side. Scoop has already downloaded ${app}: run 'scoop uninstall $app' or simply install again.\"",
+                "    break",
+                "  }",
+                "}"
+            ]
+        },
+        "arm64": {
+            "pre_install": [
+                "# The setup carries files for x64 (',1.') and ARM64 (',2.'): keep the ARM64 ones under their real names.",
+                "Get-ChildItem \"$dir\\*,2.*\" -Recurse | Rename-Item -NewName { $_.Name -replace ',2\\.', '.' }",
+                "Get-ChildItem \"$dir\\*,1.*\" -Recurse | Remove-Item -Recurse -Force",
+                "# A running Ollama (server, runners, tray app) from this package locks its files: Scoop cannot replace them.",
+                "$appRoot = (Split-Path -Parent $dir) + '\\'",
+                "$running = Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($appRoot, [StringComparison]::OrdinalIgnoreCase) }",
+                "if ($running -and $cmd -eq 'update') { error \"Stop Ollama first (the server window, or the tray icon > Quit Ollama): $(@($running | ForEach-Object { \"$($_.Name) ($($_.Id))\" }) -join ', '). Then run 'scoop update $app' again.\"; break }",
+                "# Only one of the three Ollama packages: they share the ollama command and the models.",
+                "if ($cmd -eq 'install') {",
+                "  $other = @('ollama', 'ollama-rocm') | Where-Object { (installed $_ $false) -or (installed $_ $true) } | Select-Object -First 1",
+                "  # (break inside a foreach would only leave the loop, so the check is outside one.)",
+                "  if ($other) { error \"$app conflicts with $other, which is installed and provides the same ollama command. Run 'scoop uninstall $other' first; your models in %USERPROFILE%\\.ollama stay. Scoop has already downloaded ${app}: run 'scoop uninstall $app' or simply install again, which cleans that up.\"; break }",
+                "  # Ollama's own setup installs into %LOCALAPPDATA%\\Programs\\Ollama and puts it on the user PATH.",
+                "  if ((Test-Path -LiteralPath \"$env:LOCALAPPDATA\\Programs\\Ollama\\ollama.exe\") -and $env:GESU_ALLOW_EXISTING -ne '1') {",
+                "    error \"Ollama is already installed with its own setup (%LOCALAPPDATA%\\Programs\\Ollama). Uninstall 'Ollama' in Settings > Apps first (your models in %USERPROFILE%\\.ollama stay), or run `$env:GESU_ALLOW_EXISTING = '1' to install anyway: both then exist side by side. Scoop has already downloaded ${app}: run 'scoop uninstall $app' or simply install again.\"",
+                "    break",
+                "  }",
+                "}"
+            ]
+        }
+    },
+    "bin": "ollama.exe",
+    "shortcuts": [
+        [
+            "ollama app.exe",
+            "Ollama",
+            "",
+            "app.ico"
+        ]
+    ],
+    "checkver": {
+        "github": "https://github.com/ollama/ollama"
+    },
+    "autoupdate": {
+        "url": "https://github.com/ollama/ollama/releases/download/v$version/OllamaSetup.exe",
+        "hash": {
+            "url": "$baseurl/sha256sum.txt"
+        }
+    }
+}

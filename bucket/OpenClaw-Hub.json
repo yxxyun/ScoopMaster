@@ -1,0 +1,81 @@
+{
+    "version": "2026.12.1",
+    "description": "OpenClaw Windows Hub (OpenClaw Companion): tray app for OpenClaw with setup, chat, diagnostics and Windows node mode. Runs the official per-user installer.",
+    "homepage": "https://github.com/openclaw/openclaw-windows-node",
+    "license": {
+        "identifier": "MIT",
+        "url": "https://github.com/openclaw/openclaw-windows-node/blob/HEAD/LICENSE"
+    },
+    "notes": [
+        "Runs the official installer for your account (no admin rights); the app lives where the installer puts it",
+        "(%LOCALAPPDATA%\\Programs) with its own Start menu shortcuts: OpenClaw Companion, Gateway Setup, Chat, Settings.",
+        "'scoop uninstall OpenClaw-Hub' runs the app's own uninstaller.",
+        "",
+        "Its first-run setup can install the Gateway from the Microsoft Store (with WinGet) or into its own WSL distro;",
+        "the OpenClaw CLI is the separate package gesu/OpenClaw."
+    ],
+    "suggest": {
+        "CLI and Gateway": "gesu/OpenClaw"
+    },
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/openclaw/openclaw-windows-node/releases/download/v2026.12.1/OpenClawCompanion-Setup-x64.exe#/setup.exe",
+            "hash": "aed0244c217945a354586161e6d349fe53da2acff4507a57820cfe335a4f19a8"
+        },
+        "arm64": {
+            "url": "https://github.com/openclaw/openclaw-windows-node/releases/download/v2026.12.1/OpenClawCompanion-Setup-arm64.exe#/setup.exe",
+            "hash": "3f64037fc3a13bf8545d6081ae5ad2298a7d65b1cc7587c27ac7d919f1ed2815"
+        }
+    },
+    "pre_install": [
+        "if ($global) { error \"OpenClaw Companion installs for your account; install it without -g: scoop install $app\"; break }"
+    ],
+    "installer": {
+        "script": [
+            "# Inno Setup installer, per user. It updates an existing copy in place, so one installed without Scoop is taken over.",
+            "$running = Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path -like \"$env:LOCALAPPDATA\\Programs\\*OpenClaw*\" }",
+            "if ($running) { error \"Close OpenClaw Companion first (tray icon > Exit): pid $(@($running.Id) -join ', '). Scoop has already downloaded ${app}: run 'scoop uninstall $app' or simply install again.\"; break }",
+            "info 'Running the OpenClaw Companion installer silently...'",
+            "$rc = (Start-Process -FilePath \"$dir\\setup.exe\" -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CURRENTUSER', '/SP-' -Wait -PassThru).ExitCode",
+            "if ($rc -ne 0) { error \"The OpenClaw Companion installer failed with exit code $rc.\"; break }",
+            "Remove-Item -LiteralPath \"$dir\\setup.exe\" -Force",
+            "# Scoop Apps gets a shortcut too: a micro-launcher that starts the installed app, found through its uninstall entry.",
+            "$key = Get-ChildItem 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall' -ErrorAction SilentlyContinue | Get-ItemProperty -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -like 'OpenClaw Companion*' } | Select-Object -First 1",
+            "$exe = if ($key.DisplayIcon) { ($key.DisplayIcon -replace '^\"', '' -replace '\"?(,\\d+)?$', '') } else { $null }",
+            "if (!$exe -or !(Test-Path -LiteralPath $exe)) { warn 'Installed, but the app was not found through its uninstall entry: start it from its own Start menu shortcut.'; $exe = 'OpenClawCompanion.exe' }",
+            "$lines = @('@ECHO OFF', ':: OpenClaw Hub: starts OpenClaw Companion, installed for your account by its own installer.', ':: Written by the gesu Scoop bucket at install time.', \"START `\"`\" `\"$exe`\"\", '')",
+            "[IO.File]::WriteAllText(\"$dir\\OpenClaw-Hub.cmd\", ($lines -join \"`r`n\"))"
+        ]
+    },
+    "shortcuts": [
+        [
+            "OpenClaw-Hub.cmd",
+            "OpenClaw Hub"
+        ]
+    ],
+    "uninstaller": {
+        "script": [
+            "if ($cmd -ne 'uninstall') { return }",
+            "$key = Get-ChildItem 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall' -ErrorAction SilentlyContinue | Get-ItemProperty -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -like 'OpenClaw Companion*' } | Select-Object -First 1",
+            "if (!$key) { info 'OpenClaw Companion is not installed any more: nothing to remove.'; return }",
+            "$exe = ($key.UninstallString -replace '^\"([^\"]+)\".*$', '$1')",
+            "info 'Running the OpenClaw Companion uninstaller silently; your OpenClaw data in %USERPROFILE%\\.openclaw stays.'",
+            "Start-Process -FilePath $exe -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait"
+        ]
+    },
+    "checkver": {
+        "url": "https://github.com/openclaw/openclaw-windows-node/releases/latest/download/OpenClawCompanion-Setup-x64.exe",
+        "regex": "/releases/download/v([\\d.]+)/",
+        "useHeadRequest": true
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/openclaw/openclaw-windows-node/releases/download/v$version/OpenClawCompanion-Setup-x64.exe#/setup.exe"
+            },
+            "arm64": {
+                "url": "https://github.com/openclaw/openclaw-windows-node/releases/download/v$version/OpenClawCompanion-Setup-arm64.exe#/setup.exe"
+            }
+        }
+    }
+}

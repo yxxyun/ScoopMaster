@@ -1,17 +1,22 @@
 {
-    "version": "1.1.0",
-    "description": "Native local-network file and clipboard transfer from iPhone and iPad to Windows and Linux, using an Apple Shortcut.",
-    "homepage": "https://github.com/jorjanion/AirDrop-Bridge",
+    "version": "1.4.0",
+    "description": "Native local-network file and clipboard bridge for iOS and Android to Windows and Linux.",
+    "homepage": "https://github.com/jorjanion/DropBridge",
     "license": {
         "identifier": "MIT",
         "url": "https://opensource.org/license/mit"
     },
-    "url": "https://github.com/jorjanion/AirDrop-Bridge/releases/download/v1.1.0/airdrop-bridge-windows-x64.exe",
-    "hash": "f132cf0706764ee32ae75a02d361effa5a84680b6b97f25ad4b8b303ed297f8a",
+    "url": "https://github.com/jorjanion/DropBridge/releases/download/v1.4.0/drop-bridge-windows-x64.exe",
+    "hash": "525aac60134ccd26df84d9605332b87cac43be7bc50a54a65d2679ef04b9b9a2",
     "pre_install": [
         "$roamingRoot = Join-Path $persist_dir 'Roaming'",
-        "$configDir = Join-Path $roamingRoot 'jorjanion\\AirDropBridge\\config'",
+        "$oldConfigDir = Join-Path $roamingRoot 'jorjanion\\AirDropBridge\\config'",
+        "$configDir = Join-Path $roamingRoot 'jorjanion\\DropBridge\\config'",
         "$configFile = Join-Path $configDir 'config.json'",
+        "if ((Test-Path -LiteralPath $oldConfigDir -PathType Container) -and -not (Test-Path -LiteralPath $configDir -PathType Container)) {",
+        "    New-Item -ItemType Directory -Path (Split-Path -Parent $configDir) -Force | Out-Null",
+        "    Move-Item -LiteralPath $oldConfigDir -Destination $configDir",
+        "}",
         "New-Item -ItemType Directory -Path $configDir -Force | Out-Null",
         "if (-not (Test-Path -LiteralPath $configFile)) {",
         "    $bytes = New-Object byte[] 32",
@@ -23,7 +28,7 @@
         "        device_name = $deviceName",
         "        port = 53317",
         "        token = $token",
-        "        download_dir = Join-Path $env:USERPROFILE 'Downloads\\AirDropBridge'",
+        "        download_dir = Join-Path $env:USERPROFILE 'Downloads\\DropBridge'",
         "        auto_update = $false",
         "        autostart = $false",
         "        notifications_enabled = $true",
@@ -34,7 +39,7 @@
         "    [IO.File]::WriteAllText($configFile, ($appConfig | ConvertTo-Json), [Text.UTF8Encoding]::new($false))",
         "}",
         "$launcher = Join-Path $dir 'AirDrop-Bridge.cmd'",
-        "@('@echo off', 'set \"APPDATA=%~dp0Roaming\"', 'start \"\" \"%~dp0airdrop-bridge-windows-x64.exe\" %*') | Set-Content -LiteralPath $launcher -Encoding Ascii"
+        "@('@echo off', 'set \"APPDATA=%~dp0Roaming\"', 'start \"\" \"%~dp0drop-bridge-windows-x64.exe\" %*') | Set-Content -LiteralPath $launcher -Encoding Ascii"
     ],
     "bin": [
         [
@@ -45,24 +50,24 @@
     "shortcuts": [
         [
             "AirDrop-Bridge.cmd",
-            "AirDrop Bridge"
+            "DropBridge"
         ]
     ],
     "persist": "Roaming",
     "notes": [
-        "Scoop manages updates. The manifest disables AirDrop Bridge's built-in updater and automatic startup so the application does not replace its Scoop-managed executable. Configuration is stored under persist\\Roaming; received files remain in the user's Downloads\\AirDropBridge folder.",
-        "Pair the Windows app with the official Apple Shortcut from the iPhone or iPad setup page shown by the application."
+        "Configuration is stored in Scoop persist under %APPDATA%\\jorjanion\\DropBridge. Existing AirDrop Bridge configuration is migrated from the previous persist path.",
+        "Received files are saved to the user's Downloads\\DropBridge directory. Scoop disables the application's built-in updater and autostart so updates remain Scoop-managed."
     ],
     "checkver": {
-        "github": "https://github.com/jorjanion/AirDrop-Bridge",
-        "regex": "v([\\d.]+)"
+        "github": "https://github.com/jorjanion/DropBridge",
+        "regex": "^v(?<version>[\\d.]+)$"
     },
     "autoupdate": {
-        "url": "https://github.com/jorjanion/AirDrop-Bridge/releases/download/v$version/airdrop-bridge-windows-x64.exe",
+        "url": "https://github.com/jorjanion/DropBridge/releases/download/v$version/drop-bridge-windows-x64.exe",
         "hash": {
-            "url": "https://api.github.com/repos/jorjanion/AirDrop-Bridge/releases/latest",
-            "jsonpath": "$.assets[?(@.name == 'airdrop-bridge-windows-x64.exe')].digest",
-            "regex": "sha256:([a-fA-F0-9]{64})"
+            "mode": "json",
+            "url": "https://api.github.com/repos/jorjanion/DropBridge/releases/tags/v$version",
+            "jp": "$.assets[?(@.name == 'drop-bridge-windows-x64.exe')].digest"
         }
     }
 }

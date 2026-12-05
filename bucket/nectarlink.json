@@ -1,78 +1,61 @@
 {
-    "$schema": "https://raw.githubusercontent.com/ScoopInstaller/Scoop/master/schema.json",
     "version": "0.1.6",
-    "description": "NectarLink - 安卓手机与 Windows/Linux 电脑互联，通知/短信/剪贴板/文件/投屏，本地优先端到端加密",
+    "description": "Your Android phone and your Windows PC, working as one. Local-first, end-to-end encrypted, no account.",
     "homepage": "https://github.com/thtbee/nectarlink",
-    "license": "GPL-3.0-or-later",
+    "license": {
+        "identifier": "GPL-3.0-or-later",
+        "url": "https://github.com/thtbee/nectarlink#License-1-ov-file"
+    },
     "architecture": {
         "64bit": {
-            "url": "https://github.com/thtbee/nectarlink/releases/download/v0.1.6/Nectarlink-0.1.6-x64-setup.exe#/setup.exe",
+            "url": "https://github.com/thtbee/nectarlink/releases/download/v0.1.6/Nectarlink-0.1.6-x64-setup.exe#/dl.7z",
             "hash": "9251b13534eaae1cbc1b8e8bf900e786be587f334f52fb42518932bc1366a81b"
-        },
-        "arm64": {
-            "url": "https://github.com/thtbee/nectarlink/releases/download/v0.1.6/Nectarlink-0.1.6-arm64-setup.exe#/setup.exe",
-            "hash": "200ea01e5707f167d621ee0e35111c622c1f538918223bd9ce1cbe3bae8a39ce"
         }
     },
+    "pre_install": [
+        "Get-ChildItem -Path \"$dir\\`$_2_\" -Force | Move-Item -Destination \"$dir\\\" -Force",
+        "Remove-Item \"$dir\\`$*\", \"$dir\\uninst*\" -Force -Recurse"
+    ],
     "installer": {
         "script": [
-            "Expand-7zipArchive \"$dir\\$fname\" \"$dir\\_extract\" -Removal",
-            "$nested = \"$dir\\_extract\\`$_2_\"",
-            "if (Test-Path $nested) { Get-ChildItem $nested -Force | Move-Item -Destination $dir -Force }",
-            "Remove-Item \"$dir\\_extract\" -Recurse -Force -ErrorAction SilentlyContinue",
-            "Remove-Item \"$dir\\uninstall.exe\" -Force -ErrorAction SilentlyContinue"
+            "# handle runtime cache",
+            "Import-Module $(Join-Path $(Find-BucketDirectory -Root -Name apps) scripts/AppsUtils.psm1)",
+            "Mount-ExternalRuntimeData -Source \"$persist_dir\\appdata\" -Target \"$env:LOCALAPPDATA\\Nectarlink\"",
+            "Remove-Module -Name AppsUtils"
         ]
     },
-    "bin": "nectarlink-desktop.exe",
+    "uninstaller": {
+        "script": [
+            "Import-Module $(Join-Path $(Find-BucketDirectory -Root -Name apps) scripts/AppsUtils.psm1)",
+            "Dismount-ExternalRuntimeData -Target \"$env:LOCALAPPDATA\\Nectarlink\"",
+            "Remove-Module -Name AppsUtils"
+        ]
+    },
+    "bin": [
+        [
+            "nectarlink-desktop.exe",
+            "NectarLink"
+        ]
+    ],
     "shortcuts": [
         [
             "nectarlink-desktop.exe",
             "NectarLink"
         ]
     ],
-    "post_install": [
-        "$target = \"$env:LOCALAPPDATA\\NectarLink\"",
-        "$store  = \"$persist_dir\\NectarLink\"",
-        "New-Item -ItemType Directory -Force -Path $store | Out-Null",
-        "if ((Test-Path $target) -and ((Get-Item $target -Force).LinkType -ne 'Junction')) {",
-        "    Get-Process nectarlink-desktop -ErrorAction SilentlyContinue | Stop-Process -Force",
-        "    Copy-Item \"$target\\*\" $store -Recurse -Force -ErrorAction SilentlyContinue",
-        "    Remove-Item $target -Recurse -Force -ErrorAction SilentlyContinue",
-        "}",
-        "if (!(Test-Path $target)) {",
-        "    New-Item -ItemType Junction -Path $target -Target $store | Out-Null",
-        "}"
-    ],
-    "uninstaller": {
-        "script": [
-            "$target = \"$env:LOCALAPPDATA\\NectarLink\"",
-            "if ((Get-Item $target -Force -ErrorAction SilentlyContinue).LinkType -eq 'Junction') {",
-            "    cmd /c rmdir \"$target\"",
-            "}"
-        ]
-    },
-    "notes": [
-        "配对记录、设置与历史重定向至 $persist_dir\\NectarLink",
-        "首次启动请关闭「自动更新」，否则程序会自行覆盖安装目录，与 Scoop 的版本记录冲突",
-        "配对密钥由 Windows DPAPI 保护，persist 目录拷到另一台电脑或另一个账户上无法解密",
-        "拆包安装不注册虚拟摄像头 Sparse Package，手机当摄像头功能可能不可用（且仅 Windows 11）",
-        "scoop uninstall nectarlink 保留数据；--purge 删除配对记录与全部历史"
-    ],
     "checkver": {
-        "script": [
-            "$r = Invoke-RestMethod 'https://api.github.com/repos/thtbee/nectarlink/releases'",
-            "$s = $r | Where-Object { $_.tag_name -match '^v?\\d+(\\.\\d+)+$' } | Select-Object -First 1",
-            "if ($s) { ($s.tag_name -replace '^v', '') } else { throw 'no stable release' }"
-        ]
+        "github": "https://api.github.com/repos/thtbee/nectarlink/releases/latest",
+        "jp": "$.tag_name",
+        "regex": "v([\\d.]+)"
     },
     "autoupdate": {
         "architecture": {
             "64bit": {
-                "url": "https://github.com/thtbee/nectarlink/releases/download/v$version/Nectarlink-$version-x64-setup.exe#/setup.exe"
-            },
-            "arm64": {
-                "url": "https://github.com/thtbee/nectarlink/releases/download/v$version/Nectarlink-$version-arm64-setup.exe#/setup.exe"
+                "url": "https://github.com/thtbee/nectarlink/releases/download/v$version/Nectarlink-$version-x64-setup.exe#/dl.7z"
             }
+        },
+        "hash": {
+            "url": "$baseurl/SHA256SUMS.txt"
         }
     }
 }

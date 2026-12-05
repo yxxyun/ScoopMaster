@@ -21,20 +21,26 @@
         ]
     ],
     "checkver": {
-        "url": "https://api.github.com/repos/lilidoxdev/winlestia/releases/latest",
-        "jsonpath": "$.tag_name",
-        "regex": "^v(?<version>[\\d.]+)$"
+        "script": [
+            "$headers = @{ 'User-Agent' = 'KiroBucket-ScoopCheckver'; 'Accept' = 'application/vnd.github+json' }",
+            "if (-not [string]::IsNullOrWhiteSpace($env:GITHUB_TOKEN)) { $headers['Authorization'] = \"Bearer $env:GITHUB_TOKEN\" }",
+            "$releases = Invoke-RestMethod -Uri 'https://api.github.com/repos/lilidoxdev/winlestia/releases?per_page=100' -Headers $headers -TimeoutSec 30",
+            "$candidate = foreach ($release in $releases) { $asset = $release.assets | Where-Object { $_.name -match '^Winlestia-Setup-(?<version>\\d+\\.\\d+\\.\\d+)\\.exe$' } | Select-Object -First 1; if ($asset) { $matches = [regex]::Match($asset.name, '^Winlestia-Setup-(?<version>\\d+\\.\\d+\\.\\d+)\\.exe$'); $matches.Groups['version'].Value; break } }",
+            "if ([string]::IsNullOrWhiteSpace([string]$candidate)) { throw 'No Inno Setup-compatible Winlestia release is available.' }",
+            "Write-Output $candidate"
+        ],
+        "regex": "^(?<version>\\d+\\.\\d+\\.\\d+)$"
     },
     "autoupdate": {
         "url": "https://github.com/lilidoxdev/winlestia/releases/download/v$version/Winlestia-Setup-$version.exe",
         "hash": {
             "mode": "json",
             "url": "https://api.github.com/repos/lilidoxdev/winlestia/releases/tags/v$version",
-            "jp": "$.assets[?(@.name == '$basename')].digest"
+            "jp": "$.assets[?(@.name == 'Winlestia-Setup-$version.exe')].digest"
         }
     },
     "notes": [
-        "Winlestia replaces the Windows taskbar while it is running. Optional startup and terminal integrations create scheduled tasks, registry entries and PATH changes only when enabled in the app.",
-        "Profile and settings remain under %LOCALAPPDATA%\\Panneaux after Scoop uninstall."
+        "This manifest intentionally stays on the latest Inno Setup-based release supported by Scoop. Winlestia 1.0.0 and later use a custom interactive WPF installer that replaces the Inno wizard and does not expose a silent payload extraction mode, so Scoop cannot safely install those packages without running the vendor installer UI.",
+        "Winlestia 0.9.2 is the last published release with a standard Inno Setup package. Settings and profile data remain under %LOCALAPPDATA%\\Panneaux."
     ]
 }

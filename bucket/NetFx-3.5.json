@@ -1,0 +1,49 @@
+{
+    "version": "3.5.1",
+    "description": "Microsoft .NET Framework 3.5 SP1, which includes 2.0 and 3.0: turns on the Windows feature (NetFx3) for programs built for .NET Framework 2.0 to 3.5, and Microsoft's advice for 1.1 programs. Does nothing if it is already on.",
+    "homepage": "https://learn.microsoft.com/dotnet/framework/install/dotnet-35-windows",
+    "license": {
+        "identifier": "Proprietary",
+        "url": "https://www.microsoft.com/legal/terms-of-use"
+    },
+    "notes": [
+        "Global install only, from an elevated shell: scoop install -g gesu/NetFx-3.5",
+        "",
+        ".NET Framework 3.5 is an optional part of Windows, not a download: this package turns the feature on with DISM,",
+        "which fetches the files from Windows Update (a few minutes, about 100 MB). Without internet or under WSUS it can fail",
+        "with 0x800F0906 or 0x800F081F: then use 'Turn Windows features on or off', or DISM with /Source pointing to Windows media.",
+        "",
+        "'scoop uninstall' leaves the feature on: other programs use it. Turn it off in 'Turn Windows features on or off'.",
+        "Its only download is the bucket's LICENSE, since Scoop installs nothing without one."
+    ],
+    "url": "https://raw.githubusercontent.com/Gesugao-san/scoop-bucket/7459aa8a609a302bb7bfbade260a5a944af78d1f/LICENSE",
+    "hash": "6b0382b16279f26ff69014300541967a356a666eb0b91b422f6862f6b7dad17e",
+    "pre_install": [
+        "if (!(is_admin)) { error \"$app turns on a Windows feature: run this from an elevated shell.\"; break }",
+        "if (!$global) { error \"Windows features are machine-wide; install it globally: scoop install -g $app\"; break }"
+    ],
+    "installer": {
+        "script": [
+            "# Get-WindowsOptionalFeature fails in PowerShell 7 on some systems ('Class not registered'), so read the state from the",
+            "# registry instead: the feature sets Install = 1 under NET Framework Setup\\NDP\\v3.5 when it is on.",
+            "$key = 'HKLM:\\SOFTWARE\\Microsoft\\NET Framework Setup\\NDP\\v3.5'",
+            "$enabled = (Get-ItemProperty -LiteralPath $key -Name 'Install' -ErrorAction SilentlyContinue).Install -eq 1",
+            "if ($enabled) {",
+            "  $sp = (Get-ItemProperty -LiteralPath $key -Name 'SP' -ErrorAction SilentlyContinue).SP",
+            "  info \".NET Framework 3.5 (NetFx3) is already turned on (SP $sp): nothing to do.\"",
+            "} else {",
+            "  info 'Turning on .NET Framework 3.5 (NetFx3) with DISM; the files come from Windows Update, this takes a few minutes...'",
+            "  $rc = (Start-Process -FilePath \"$env:SystemRoot\\System32\\dism.exe\" -ArgumentList '/Online', '/Enable-Feature', '/FeatureName:NetFx3', '/All', '/NoRestart', '/Quiet' -Wait -PassThru -WindowStyle Hidden).ExitCode",
+            "  # 0: done; 3010: done, a restart is needed. Anything else: the log is %WINDIR%\\Logs\\DISM\\dism.log.",
+            "  if ($rc -eq 3010) { warn 'Restart Windows to finish turning on .NET Framework 3.5.' }",
+            "  elseif ($rc -ne 0) { error \"DISM failed with exit code $rc (0x$('{0:X8}' -f $rc)); see %WINDIR%\\Logs\\DISM\\dism.log. Without Windows Update, use DISM with /Source pointing to Windows media.\"; break }",
+            "}"
+        ]
+    },
+    "uninstaller": {
+        "script": [
+            "if ($cmd -ne 'uninstall') { return }",
+            "info '.NET Framework 3.5 stays turned on: other programs use it.'"
+        ]
+    }
+}

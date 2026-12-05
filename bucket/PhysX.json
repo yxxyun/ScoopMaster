@@ -1,0 +1,57 @@
+{
+    "version": "9.26.0703",
+    "description": "NVIDIA PhysX System Software: the PhysX runtime for games built with PhysX SDK 2.7.1 to 2.8.4 and later (most PhysX games since 2008), cumulative, so it covers every PhysX System Software version Steam installs. Installs only where missing or older.",
+    "homepage": "https://www.nvidia.com/en-us/drivers/physx-system-software/",
+    "license": {
+        "identifier": "Proprietary",
+        "url": "https://www.nvidia.com/en-us/drivers/physx-system-software/"
+    },
+    "notes": [
+        "Global install only, from an elevated shell: scoop install -g gesu/PhysX",
+        "",
+        "Needed on any GPU (on AMD and Intel it runs on the CPU). NVIDIA's graphics driver may already bring it.",
+        "Games from 2007 and earlier (PhysX SDK before 2.7.1) also need gesu/PhysX-Legacy.",
+        "",
+        "'scoop uninstall' leaves the runtime in place: games use it. It can be removed in Settings > Apps > Installed apps."
+    ],
+    "url": "https://us.download.nvidia.com/Windows/9.26.0703/PhysX_9.26.0703_SystemSoftware.exe#/dl.7z",
+    "hash": "84b606d047b350b050b55e10993039c9fb0d3f8a2d01d3519872e80c1da109f8",
+    "suggest": {
+        "PhysX for games from 2007 and earlier": "gesu/PhysX-Legacy"
+    },
+    "pre_install": [
+        "if (!(is_admin)) { error \"$app installs a Windows component: run this from an elevated shell.\"; break }",
+        "if (!$global) { error \"This runtime is installed for the whole machine; install it globally: scoop install -g $app\"; break }"
+    ],
+    "installer": {
+        "script": [
+            "$roots = 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall', 'HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall'",
+            "$found = Get-ChildItem $roots -ErrorAction SilentlyContinue | Get-ItemProperty -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -like 'NVIDIA PhysX System Software*' -and $_.DisplayVersion } | Sort-Object { [version]$_.DisplayVersion } -Descending | Select-Object -First 1",
+            "if ($found -and $found.DisplayName -notlike '*Legacy*' -and [version]$found.DisplayVersion -ge [version]$version) {",
+            "  info \"NVIDIA PhysX System Software $($found.DisplayVersion) is already installed: nothing to do.\"",
+            "} else {",
+            "  info \"Installing NVIDIA PhysX System Software $version silently...\"",
+            "  # The package is NVIDIA's installer archive; its setup.exe takes -s (silent) and -noreboot.",
+            "  $rc = (Start-Process -FilePath \"$dir\\setup.exe\" -ArgumentList '-s', '-noreboot' -Wait -PassThru).ExitCode",
+            "  # 0: done; 3010 and 1641: done, a restart is needed; 1638: a newer version is installed.",
+            "  if ($rc -notin 0, 1638, 1641, 3010) { error \"Setup failed with exit code $rc.\"; break }",
+            "  if ($rc -in 1641, 3010) { warn 'Restart Windows to finish the installation.' }",
+            "}",
+            "# The unpacked installer is not needed any more; Scoop's cache keeps the package.",
+            "Get-ChildItem -LiteralPath $dir -Force | Remove-Item -Recurse -Force"
+        ]
+    },
+    "uninstaller": {
+        "script": [
+            "if ($cmd -ne 'uninstall') { return }",
+            "info 'The runtime stays installed: games use it.'"
+        ]
+    },
+    "checkver": {
+        "url": "https://www.nvidia.com/en-us/drivers/physx-system-software/",
+        "regex": "<td>(9\\.[\\d.]+)</td>"
+    },
+    "autoupdate": {
+        "url": "https://us.download.nvidia.com/Windows/$version/PhysX_$version_SystemSoftware.exe#/dl.7z"
+    }
+}

@@ -1,0 +1,58 @@
+{
+    "version": "0.2.0",
+    "description": "Lightweight Windows sticky notes that persist across restarts without an account or installer",
+    "homepage": "https://github.com/StefanBratanov/stickie",
+    "license": "MIT",
+    "notes": "Stickie is unsigned; Windows SmartScreen may warn on first launch. Notes are stored in %LOCALAPPDATA%\\Stickie and are intentionally kept when Scoop uninstalls the app.",
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/StefanBratanov/stickie/releases/download/v0.2.0/Stickie.exe",
+            "hash": "85d0041159cdef4be92f3f679a378a875f9fb661fe4d375c07883b4aa895e116"
+        }
+    },
+    "pre_install": [
+        "$scoopRoot = if ($env:SCOOP) { $env:SCOOP } else { Join-Path $env:USERPROFILE 'scoop' }",
+        "$appRoot = Join-Path $scoopRoot 'apps\\stickie'",
+        "$running = @(Get-Process -Name 'Stickie' -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($appRoot, [StringComparison]::OrdinalIgnoreCase) })",
+        "foreach ($process in $running) {",
+        "    Start-Process -FilePath $process.Path -ArgumentList '--exit' -Wait",
+        "    $deadline = (Get-Date).AddSeconds(15)",
+        "    while ((Get-Process -Id $process.Id -ErrorAction SilentlyContinue) -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 200 }",
+        "    if (Get-Process -Id $process.Id -ErrorAction SilentlyContinue) { throw 'Stickie did not close cleanly; close its notes and retry the Scoop update.' }",
+        "}"
+    ],
+    "bin": "Stickie.exe",
+    "shortcuts": [
+        [
+            "Stickie.exe",
+            "Stickie"
+        ]
+    ],
+    "uninstaller": {
+        "script": [
+            "$scoopRoot = if ($env:SCOOP) { $env:SCOOP } else { Join-Path $env:USERPROFILE 'scoop' }",
+            "$appRoot = Join-Path $scoopRoot 'apps\\stickie'",
+            "$shortcutPath = Join-Path ([Environment]::GetFolderPath('Programs')) 'Stickie.lnk'",
+            "if (Test-Path -LiteralPath $shortcutPath) {",
+            "    $shell = New-Object -ComObject WScript.Shell",
+            "    $target = $shell.CreateShortcut($shortcutPath).TargetPath",
+            "    if ($target.StartsWith($appRoot, [StringComparison]::OrdinalIgnoreCase)) { Remove-Item -LiteralPath $shortcutPath -Force }",
+            "}",
+            "$runKey = 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run'",
+            "$run = Get-ItemProperty -LiteralPath $runKey -Name 'Stickie' -ErrorAction SilentlyContinue",
+            "if ($run -and $run.Stickie -match [regex]::Escape($appRoot)) { Remove-ItemProperty -LiteralPath $runKey -Name 'Stickie' -ErrorAction SilentlyContinue }",
+            "Write-Host 'Kept Stickie notes in %LOCALAPPDATA%\\Stickie.'"
+        ]
+    },
+    "checkver": "github",
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/StefanBratanov/stickie/releases/download/v$version/Stickie.exe"
+            }
+        },
+        "hash": {
+            "mode": "download"
+        }
+    }
+}

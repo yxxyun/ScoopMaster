@@ -1,0 +1,72 @@
+{
+    "version": "5.0.17",
+    "description": "ASP.NET Core 5.0 Hosting Bundle (5.0.17, the last release of the 5.0 line): the .NET and ASP.NET Core runtimes for x64 and x86 plus the ASP.NET Core Module for IIS. Official installer, installs only what Windows does not have yet.",
+    "homepage": "https://dotnet.microsoft.com/download/dotnet/5.0",
+    "license": {
+        "identifier": "MIT",
+        "url": "https://github.com/dotnet/aspnetcore/blob/HEAD/LICENSE.txt"
+    },
+    "notes": [
+        "Global install only, from an elevated shell: scoop install -g gesu/DotNet-AspNetCore-5",
+        "",
+        "ASP.NET Core 5.0 is out of support since 2022-05-10.",
+        "If this version or a newer one of the line is installed (and, when IIS is on, its ASP.NET Core Module too), Scoop",
+        "installs nothing and only records the package. Turned IIS on later? Run: scoop update -f -g DotNet-AspNetCore-5",
+        "'scoop uninstall' leaves the runtimes in place: remove them in Settings > Apps."
+    ],
+    "url": "https://builds.dotnet.microsoft.com/dotnet/aspnetcore/Runtime/5.0.17/dotnet-hosting-5.0.17-win.exe#/hosting.exe",
+    "hash": "sha512:e92f71edd6b594c76f8be81fa50d35b00c2d464c31cd10fa184685a1855147d3b28adf71096945768d3828ec18754500df5cdebf68a4744feca28c07dbaee180",
+    "pre_install": [
+        "if (!(is_admin)) { error \"$app installs Windows components: run this from an elevated shell.\"; break }",
+        "if (!$global) { error \"The ASP.NET Core runtime is installed for the whole machine; install it globally: scoop install -g $app\"; break }"
+    ],
+    "installer": {
+        "script": [
+            "# The ASP.NET Core runtime is a folder named after its version in %ProgramFiles%\\dotnet\\shared\\Microsoft.AspNetCore.App; the",
+            "# IIS module is a DLL. The bundle adds the module only when IIS is on: with IIS on and no module, repair the bundle.",
+            "$line = '5.0.'",
+            "$installed = Get-ChildItem -LiteralPath \"$env:ProgramFiles\\dotnet\\shared\\Microsoft.AspNetCore.App\" -Directory -ErrorAction SilentlyContinue |",
+            "  Where-Object { $_.Name.StartsWith($line) -and $_.Name -match '^[\\d.]+$' } | ForEach-Object { [version]$_.Name } |",
+            "  Sort-Object -Descending | Select-Object -First 1",
+            "$iis = Test-Path -LiteralPath \"$env:SystemRoot\\System32\\inetsrv\\w3wp.exe\"",
+            "$module = Test-Path -LiteralPath \"$env:ProgramFiles\\IIS\\Asp.Net Core Module\\V2\\aspnetcorev2.dll\"",
+            "$action = $null",
+            "if (!$installed -or $installed -lt [version]$version) { $action = '/install' }",
+            "elseif ($iis -and !$module) { $action = '/repair' }",
+            "if (!$action) {",
+            "  info \"ASP.NET Core 5.0 runtime $installed is already installed$(if ($iis) { ', with its IIS module' }): nothing to do.\"",
+            "} else {",
+            "  info \"$(if ($action -eq '/repair') { 'Adding the IIS module: repairing' } else { 'Installing' }) the ASP.NET Core 5.0 Hosting Bundle $version silently...\"",
+            "  $rc = (Start-Process -FilePath \"$dir\\hosting.exe\" -ArgumentList $action, '/quiet', '/norestart' -Wait -PassThru).ExitCode",
+            "  # 0: done; 3010 and 1641: done, a restart is needed; 1638: a newer version is installed; 1618: another install is running.",
+            "  if ($rc -eq 1618) { error 'Another installation is running (Windows Installer is busy). Wait for it to finish and try again.'; break }",
+            "  if ($rc -notin 0, 1638, 1641, 3010) { error \"The ASP.NET Core 5.0 Hosting Bundle failed with exit code $rc. Its log is in %TEMP% (a file named 'dd_DotNetCoreWinSvrHosting*' or 'Microsoft_.NET_*').\"; break }",
+            "  if ($rc -in 1641, 3010) { warn 'Restart Windows to finish installing the ASP.NET Core Hosting Bundle.' }",
+            "  # IIS picks up the new module and runtime after a restart of its services.",
+            "  if ($iis) { & \"$env:SystemRoot\\System32\\iisreset.exe\" /restart | Out-Null }",
+            "}",
+            "# The installer is not needed any more; Scoop's cache keeps a copy.",
+            "Remove-Item -LiteralPath \"$dir\\hosting.exe\" -Force"
+        ]
+    },
+    "uninstaller": {
+        "script": [
+            "if ($cmd -ne 'uninstall') { return }",
+            "info 'The ASP.NET Core runtime stays installed: other programs and sites use it.'"
+        ]
+    },
+    "suggest": {
+        "IIS": "gesu/IIS"
+    },
+    "checkver": {
+        "url": "https://builds.dotnet.microsoft.com/dotnet/release-metadata/5.0/releases.json",
+        "jsonpath": "$.releases[0].aspnetcore-runtime.version"
+    },
+    "autoupdate": {
+        "url": "https://builds.dotnet.microsoft.com/dotnet/aspnetcore/Runtime/$version/dotnet-hosting-$version-win.exe#/hosting.exe",
+        "hash": {
+            "url": "https://builds.dotnet.microsoft.com/dotnet/release-metadata/5.0/releases.json",
+            "jsonpath": "$..files[?(@.url == '$url')].hash"
+        }
+    }
+}

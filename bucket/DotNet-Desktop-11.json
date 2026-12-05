@@ -1,0 +1,118 @@
+{
+    "version": "11.0.0",
+    "description": ".NET Desktop Runtime 11.0 (11.0.0, the last release of the 11.0 line): the .NET runtime with WPF and Windows Forms (it includes the plain runtime), for desktop and console programs. Official installer, installs only what Windows does not have yet.",
+    "homepage": "https://dotnet.microsoft.com/download/dotnet/11.0",
+    "license": {
+        "identifier": "MIT",
+        "url": "https://github.com/dotnet/runtime/blob/HEAD/LICENSE.TXT"
+    },
+    "notes": [
+        "Global install only, from an elevated shell: scoop install -g gesu/DotNet-Desktop-11",
+        "",
+        ".NET 11.0 is supported until 2028-11-14.",
+        "If this version or a newer one of the same line is already installed, Scoop installs nothing and only records the package;",
+        "otherwise it runs Microsoft's installers silently (64-bit Windows: x64 and x86; ARM64: arm64 and x86).",
+        "",
+        "'scoop uninstall' leaves the runtime in place: other programs use it. It can be removed in",
+        "Settings > Apps > Installed apps ('Microsoft .NET Desktop Runtime - 11.0.0')."
+    ],
+    "architecture": {
+        "64bit": {
+            "url": [
+                "https://builds.dotnet.microsoft.com/dotnet/WindowsDesktop/11.0.0/windowsdesktop-runtime-11.0.0-win-x64.exe#/dotnet-win-x64.exe",
+                "https://builds.dotnet.microsoft.com/dotnet/WindowsDesktop/11.0.0/windowsdesktop-runtime-11.0.0-win-x86.exe#/dotnet-win-x86.exe"
+            ],
+            "hash": [
+                "sha512:ca20dba0c69dd6ae3932d2a42beeeecc4f4ece0be084f9921b001c8acd4ece7999df73ede76b87b6ae0d34974112ddd1c828fafad487df27c25e59e7f794c059",
+                "sha512:f00eba69062f8b1c8a3eb496d4a874558282f6680af3064e495997c0ddfa7c494e6876d9fd91f5fe9245219e87268962c81182323ddd09acf4554c018d282342"
+            ]
+        },
+        "32bit": {
+            "url": "https://builds.dotnet.microsoft.com/dotnet/WindowsDesktop/11.0.0/windowsdesktop-runtime-11.0.0-win-x86.exe#/dotnet-win-x86.exe",
+            "hash": "sha512:f00eba69062f8b1c8a3eb496d4a874558282f6680af3064e495997c0ddfa7c494e6876d9fd91f5fe9245219e87268962c81182323ddd09acf4554c018d282342"
+        },
+        "arm64": {
+            "url": [
+                "https://builds.dotnet.microsoft.com/dotnet/WindowsDesktop/11.0.0/windowsdesktop-runtime-11.0.0-win-arm64.exe#/dotnet-win-arm64.exe",
+                "https://builds.dotnet.microsoft.com/dotnet/WindowsDesktop/11.0.0/windowsdesktop-runtime-11.0.0-win-x86.exe#/dotnet-win-x86.exe"
+            ],
+            "hash": [
+                "sha512:aaa9336887de6a8877a6fa992a47ce306338e0bd8c87d39b640e75a0d06c1746bd63d017646f20ea1105bc14621b2ce67d58d4e5f3f2068c9f32986b441ab429",
+                "sha512:f00eba69062f8b1c8a3eb496d4a874558282f6680af3064e495997c0ddfa7c494e6876d9fd91f5fe9245219e87268962c81182323ddd09acf4554c018d282342"
+            ]
+        }
+    },
+    "pre_install": [
+        "if (!(is_admin)) { error \"$app installs a Windows component: run this from an elevated shell.\"; break }",
+        "if (!$global) { error \"The .NET runtime is installed for the whole machine; install it globally: scoop install -g $app\"; break }"
+    ],
+    "installer": {
+        "script": [
+            "# Each installed runtime is a folder named after its version in <dotnet root>\\shared\\Microsoft.WindowsDesktop.App.",
+            "# Roots: x64 and arm64 in %ProgramFiles%\\dotnet, x86 in %ProgramFiles(x86)%\\dotnet, x64 on ARM64 Windows in %ProgramFiles%\\dotnet\\x64.",
+            "$isArm64 = $env:PROCESSOR_ARCHITECTURE -eq 'ARM64'",
+            "function Get-InstalledVersion([string] $rid) {",
+            "  $root = switch ($rid) {",
+            "    'win-x86' { \"${env:ProgramFiles(x86)}\\dotnet\" }",
+            "    'win-x64' { if ($isArm64) { \"$env:ProgramFiles\\dotnet\\x64\" } else { \"$env:ProgramFiles\\dotnet\" } }",
+            "    default { \"$env:ProgramFiles\\dotnet\" }",
+            "  }",
+            "  $line = '11.0.'",
+            "  Get-ChildItem -LiteralPath \"$root\\shared\\Microsoft.WindowsDesktop.App\" -Directory -ErrorAction SilentlyContinue |",
+            "    Where-Object { $_.Name.StartsWith($line) -and $_.Name -match '^[\\d.]+$' } | ForEach-Object { [version]$_.Name } |",
+            "    Sort-Object -Descending | Select-Object -First 1",
+            "}",
+            "$restart = $false",
+            "Get-ChildItem -LiteralPath $dir -Filter 'dotnet-win-*.exe' -File | ForEach-Object {",
+            "  $rid = $_.BaseName -replace '^dotnet-', ''",
+            "  $installed = Get-InstalledVersion $rid",
+            "  if ($installed -and $installed -ge [version]$version) {",
+            "    info \".NET Desktop Runtime ($rid) $installed is already installed: nothing to do.\"",
+            "  } else {",
+            "    info \"Installing .NET Desktop Runtime ($rid) $version silently...\"",
+            "    $rc = (Start-Process -FilePath $_.FullName -ArgumentList '/install', '/quiet', '/norestart' -Wait -PassThru).ExitCode",
+            "    # 0: done; 3010 and 1641: done, a restart is needed; 1638: a newer version is installed; 1618: another install is running.",
+            "    if ($rc -eq 1618) { error 'Another installation is running (Windows Installer is busy). Wait for it to finish and try again.'; break }",
+            "    if ($rc -notin 0, 1638, 1641, 3010) { error \".NET Desktop Runtime ($rid) setup failed with exit code $rc. Its log is in %TEMP% (a file named 'Microsoft_.NET_*').\"; break }",
+            "    if ($rc -in 1641, 3010) { $restart = $true }",
+            "  }",
+            "  # The installer is not needed any more; Scoop's cache keeps a copy.",
+            "  Remove-Item -LiteralPath $_.FullName -Force",
+            "}",
+            "if ($restart) { warn 'Restart Windows to finish installing .NET Desktop Runtime.' }"
+        ]
+    },
+    "uninstaller": {
+        "script": [
+            "if ($cmd -ne 'uninstall') { return }",
+            "info 'The .NET runtime stays installed: other programs use it.'"
+        ]
+    },
+    "checkver": {
+        "url": "https://builds.dotnet.microsoft.com/dotnet/release-metadata/11.0/releases.json",
+        "jsonpath": "$.releases[0].windowsdesktop.version"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": [
+                    "https://builds.dotnet.microsoft.com/dotnet/WindowsDesktop/$version/windowsdesktop-runtime-$version-win-x64.exe#/dotnet-win-x64.exe",
+                    "https://builds.dotnet.microsoft.com/dotnet/WindowsDesktop/$version/windowsdesktop-runtime-$version-win-x86.exe#/dotnet-win-x86.exe"
+                ]
+            },
+            "32bit": {
+                "url": "https://builds.dotnet.microsoft.com/dotnet/WindowsDesktop/$version/windowsdesktop-runtime-$version-win-x86.exe#/dotnet-win-x86.exe"
+            },
+            "arm64": {
+                "url": [
+                    "https://builds.dotnet.microsoft.com/dotnet/WindowsDesktop/$version/windowsdesktop-runtime-$version-win-arm64.exe#/dotnet-win-arm64.exe",
+                    "https://builds.dotnet.microsoft.com/dotnet/WindowsDesktop/$version/windowsdesktop-runtime-$version-win-x86.exe#/dotnet-win-x86.exe"
+                ]
+            }
+        },
+        "hash": {
+            "url": "https://builds.dotnet.microsoft.com/dotnet/release-metadata/11.0/releases.json",
+            "jsonpath": "$..files[?(@.url == '$url')].hash"
+        }
+    }
+}

@@ -1,70 +1,63 @@
 {
-    "version": "0.2.26",
-    "description": "Strata local AI control CLI with signed GPU engine and model management",
+    "##": "Strata 桌面版官方 Windows 安装包（NSIS setup.exe，用户级安装）。release tag 为 v<version>，默认资产名 Strata-<version>-windows-x64-setup.exe；安装包不含推理引擎，首次启动时由应用按显卡下载。",
+    "version": "0.2.27",
+    "description": "Strata 桌面应用（本地 AI 聊天与编码预览，官方 Windows 安装包）",
     "homepage": "https://github.com/Niko1221/Strata",
-    "license": "MIT",
+    "license": {
+        "identifier": "MIT",
+        "url": "https://github.com/Niko1221/Strata/blob/main/LICENSE"
+    },
+    "notes": [
+        "安装官方 setup.exe：用 NSIS 静默参数 /S /D=$dir 装进 Scoop 版本目录，无管理员权限",
+        "压缩包只含桌面应用；推理引擎和 GGUF 模型由应用在首次启动时下载，不随 Scoop 包分发",
+        "聊天与本机状态默认放在 ~/.strata，Scoop 不接管该目录",
+        "终端版与 AMD/CUDA 引擎包请装 strata-hip / strata-cuda；本包的 strata 命令启动 strata-desktop.exe 桌面 GUI",
+        "卸载：scoop uninstall strata"
+    ],
     "architecture": {
         "64bit": {
-            "url": "https://github.com/Niko1221/Strata/releases/download/v0.2.26/strata-control-0.1.74-windows-x86_64.zip",
-            "hash": "969e1813f603c5af725fb8e9ab532e164e5ed1370a9083ddbf106d3083b7ff8f"
+            "url": "https://github.com/Niko1221/Strata/releases/download/v0.2.27/Strata-0.2.27-windows-x64-setup.exe",
+            "hash": "d6d4ebefdc056e1972728aba61ab4b9433a57cc7f44ab8a3d305fe121952d078"
         }
     },
-    "pre_install": [
-        "$wrapper = @'",
-        "@echo off",
-        "setlocal",
-        "set \"STRATA_NO_HANDOVER=1\"",
-        "if /i \"%~1\"==\"update\" goto :check_update_args",
-        "if /i \"%~1\"==\"components\" if /i \"%~2\"==\"update\" goto :check_update_args",
-        "call \"%~dp0strata.cmd\" %*",
-        "exit /b %errorlevel%",
-        ":check_update_args",
-        "set \"_skip_nocontrol=\"",
-        "call :scan_args %*",
-        "if defined _skip_nocontrol (",
-        "    call \"%~dp0strata.cmd\" %*",
-        "    exit /b %errorlevel%",
-        ")",
-        "call \"%~dp0strata.cmd\" %* --no-control",
-        "exit /b %errorlevel%",
-        ":scan_args",
-        "if \"%~1\"==\"\" exit /b 0",
-        "if \"%~1\"==\"-h\" set \"_skip_nocontrol=1\"",
-        "if \"%~1\"==\"--help\" set \"_skip_nocontrol=1\"",
-        "if \"%~1\"==\"--no-control\" set \"_skip_nocontrol=1\"",
-        "shift",
-        "goto :scan_args",
-        "'@",
-        "$targetPath = Join-Path $dir 'bin\\strata-scoop.cmd'",
-        "if (-not (Test-Path -LiteralPath (Join-Path $dir 'bin\\strata.cmd') -PathType Leaf)) {",
-        "    throw 'Missing upstream bin\\strata.cmd in extracted Strata Control archive'",
-        "}",
-        "Set-Content -LiteralPath $targetPath -Value $wrapper -Encoding Ascii"
-    ],
+    "installer": {
+        "script": [
+            "$installer = Join-Path $dir $fname",
+            "Start-Process -FilePath $installer -ArgumentList '/S', \"/D=$dir\" -Wait",
+            "Remove-Item $installer -Force -ErrorAction SilentlyContinue"
+        ]
+    },
+    "uninstaller": {
+        "script": [
+            "$c=@((Join-Path $dir 'uninstall.exe'), (Join-Path $env:LOCALAPPDATA 'Programs\\Strata\\uninstall.exe'), (Join-Path $dir 'unins000.exe'))",
+            "foreach ($u in $c) { if (Test-Path -LiteralPath $u) { Start-Process -FilePath $u -ArgumentList '/S' -Wait; break } }"
+        ]
+    },
     "bin": [
         [
-            "bin\\strata-scoop.cmd",
+            "strata-desktop.exe",
             "strata"
         ]
     ],
+    "shortcuts": [
+        [
+            "strata-desktop.exe",
+            "Strata"
+        ]
+    ],
     "checkver": {
-        "url": "https://api.github.com/repos/Niko1221/Strata/releases/latest",
-        "jsonpath": "$.assets[?(@.name =~ /^strata-control-[0-9]+\\.[0-9]+\\.[0-9]+(?:-.+)?-windows-x86_64\\.zip$/)].browser_download_url",
-        "regex": "download/v(?<version>[0-9]+\\.[0-9]+\\.[0-9]+)/strata-control-(?<control>[0-9]+(?:\\.[0-9]+){1,3})-windows-x86_64\\.zip"
+        "url": "https://github.com/Niko1221/Strata/releases/latest",
+        "regex": "releases/tag/v([\\d.]+)"
     },
     "autoupdate": {
         "architecture": {
             "64bit": {
-                "url": "https://github.com/Niko1221/Strata/releases/download/v$version/strata-control-$matchControl-windows-x86_64.zip",
-                "hash": {
-                    "url": "https://github.com/Niko1221/Strata/releases/download/v$version/SHA256SUMS.txt"
-                }
+                "url": "https://github.com/Niko1221/Strata/releases/download/v$version/Strata-$version-windows-x64-setup.exe"
             }
+        },
+        "hash": {
+            "url": "https://api.github.com/repos/Niko1221/Strata/releases/tags/v$version",
+            "regex": "\"name\"\\s*:\\s*\"Strata-$version-windows-x64-setup\\.exe\".*?\"digest\"\\s*:\\s*\"sha256:([0-9a-f]{64})\""
         }
-    },
-    "notes": [
-        "Scoop manages the Strata Control CLI lifecycle; Control self-handover and Control updates in `strata update` are disabled under Scoop.",
-        "Run `strata update --check` or `strata update` to inspect or install signed hardware-specific inference engines into %LOCALAPPDATA%\\Strata\\components.",
-        "Models, run configs, and user settings remain persistent in %LOCALAPPDATA%\\Strata and %APPDATA%\\Strata across Scoop upgrades, resets, and uninstalls."
-    ]
+    }
 }

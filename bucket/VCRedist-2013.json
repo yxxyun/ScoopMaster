@@ -1,6 +1,6 @@
 {
     "version": "12.0.40664.0",
-    "description": "Microsoft Visual C++ 2013 Redistributable, its last release: the C and C++ runtime (MSVC 12.0) for programs built with Visual Studio 2013 (msvcr120.dll). Installs only what Windows does not have yet.",
+    "description": "Microsoft Visual C++ 2013 Redistributable, its last standalone installer: the C and C++ runtime (MSVC 12.0) for programs built with Visual Studio 2013 (msvcr120.dll). Installs only what Windows does not have yet.",
     "homepage": "https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist",
     "license": {
         "identifier": "Proprietary",
@@ -9,7 +9,8 @@
     "notes": [
         "Global install only, from an elevated shell: scoop install -g gesu/VCRedist-2013",
         "",
-        "Microsoft no longer supports this runtime; this is its last release, for programs that still need it.",
+        "Microsoft no longer supports this runtime; this is its last standalone installer, for programs that still need it.",
+        "Windows Update can bring a newer build of it; this package then leaves that one alone.",
         "If the same or a newer version is already installed, Scoop installs nothing and only records the package;",
         "otherwise it runs Microsoft's installers silently (x64 and x86 on 64-bit and ARM64 Windows).",
         "",
@@ -48,13 +49,15 @@
     ],
     "installer": {
         "script": [
-            "# Each installer registers its version under HKLM\\SOFTWARE\\Microsoft\\VisualStudio\\12.0\\VC\\Runtimes\\<arch>",
-            "# (the x86 one in the 32-bit registry view, that is under WOW6432Node on 64-bit Windows).",
+            "# The runtime's C library, msvcr120.dll, in System32 (x64, or x86 on 32-bit Windows) or SysWOW64 (x86 on 64-bit Windows) gives the",
+            "# installed build directly: registry keys are not written by every installer (Windows Update, repacks), and the",
+            "# x64 keys of these older runtimes sit in a different registry view than VCRedist-14's.",
             "function Get-VCRuntimeVersion([string] $arch) {",
-            "  $view = if ($arch -eq 'x86') { [Microsoft.Win32.RegistryView]::Registry32 } else { [Microsoft.Win32.RegistryView]::Registry64 }",
-            "  $key = [Microsoft.Win32.RegistryKey]::OpenBaseKey('LocalMachine', $view).OpenSubKey(\"SOFTWARE\\Microsoft\\VisualStudio\\12.0\\VC\\Runtimes\\$arch\")",
-            "  if (!$key -or $key.GetValue('Installed') -ne 1) { return $null }",
-            "  [version]('{0}.{1}.{2}.{3}' -f $key.GetValue('Major'), $key.GetValue('Minor'), $key.GetValue('Bld'), $key.GetValue('Rbld'))",
+            "  $folder = if ($arch -eq 'x86' -and [Environment]::Is64BitOperatingSystem) { 'SysWOW64' } else { 'System32' }",
+            "  $file = Join-Path $env:windir \"$folder\\msvcr120.dll\"",
+            "  if (!(Test-Path -LiteralPath $file)) { return $null }",
+            "  $info = (Get-Item -LiteralPath $file).VersionInfo",
+            "  [version]('{0}.{1}.{2}.{3}' -f $info.FileMajorPart, $info.FileMinorPart, $info.FileBuildPart, $info.FilePrivatePart)",
             "}",
             "$restart = $false",
             "Get-ChildItem -LiteralPath $dir -Filter 'vcredist_*.exe' -File | ForEach-Object {",

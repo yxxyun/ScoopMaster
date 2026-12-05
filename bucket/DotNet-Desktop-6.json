@@ -1,0 +1,91 @@
+{
+    "version": "6.0.36",
+    "description": ".NET Desktop Runtime 6.0 (6.0.36, the last release of the 6.0 line): the .NET runtime with WPF and Windows Forms (it includes the plain runtime), for desktop and console programs. Official installer, installs only what Windows does not have yet.",
+    "homepage": "https://dotnet.microsoft.com/download/dotnet/6.0",
+    "license": {
+        "identifier": "MIT",
+        "url": "https://github.com/dotnet/runtime/blob/HEAD/LICENSE.TXT"
+    },
+    "notes": [
+        "Global install only, from an elevated shell: scoop install -g gesu/DotNet-Desktop-6",
+        "",
+        ".NET 6.0 is out of support since 2024-11-12.",
+        "If this version or a newer one of the same line is already installed, Scoop installs nothing and only records the package;",
+        "otherwise it runs Microsoft's installers silently (64-bit Windows: x64 and x86; ARM64: arm64 and x86).",
+        "",
+        "'scoop uninstall' leaves the runtime in place: other programs use it. It can be removed in",
+        "Settings > Apps > Installed apps ('Microsoft .NET Desktop Runtime - 6.0.36')."
+    ],
+    "architecture": {
+        "64bit": {
+            "url": [
+                "https://builds.dotnet.microsoft.com/dotnet/WindowsDesktop/6.0.36/windowsdesktop-runtime-6.0.36-win-x64.exe#/dotnet-win-x64.exe",
+                "https://builds.dotnet.microsoft.com/dotnet/WindowsDesktop/6.0.36/windowsdesktop-runtime-6.0.36-win-x86.exe#/dotnet-win-x86.exe"
+            ],
+            "hash": [
+                "sha512:86fa63997e7e0dc6f3bf609e00880388dcf8d985c8f6417d07ebbbb1ecc957bf90214c8ff93f559a0e762b5626ba8c56c581f4d506aa4de7555f9792c2da254d",
+                "sha512:a18351aabfe1590e58af79e57ac2414254ba80cb7a1fef19545a6b8418575c735fc1dc164c3c7fed426c4698f099991487fa4f443bab93afd41d1563845fbcf4"
+            ]
+        },
+        "32bit": {
+            "url": "https://builds.dotnet.microsoft.com/dotnet/WindowsDesktop/6.0.36/windowsdesktop-runtime-6.0.36-win-x86.exe#/dotnet-win-x86.exe",
+            "hash": "sha512:a18351aabfe1590e58af79e57ac2414254ba80cb7a1fef19545a6b8418575c735fc1dc164c3c7fed426c4698f099991487fa4f443bab93afd41d1563845fbcf4"
+        },
+        "arm64": {
+            "url": [
+                "https://builds.dotnet.microsoft.com/dotnet/WindowsDesktop/6.0.36/windowsdesktop-runtime-6.0.36-win-arm64.exe#/dotnet-win-arm64.exe",
+                "https://builds.dotnet.microsoft.com/dotnet/WindowsDesktop/6.0.36/windowsdesktop-runtime-6.0.36-win-x86.exe#/dotnet-win-x86.exe"
+            ],
+            "hash": [
+                "sha512:0d5fd97a305960851ff8527a7db65fadae661411d7a9b6e8dd972180cffce7bfa1b842db2baf1b8affd1843d317a2d640ab465a5876177505a34c75aa4631d66",
+                "sha512:a18351aabfe1590e58af79e57ac2414254ba80cb7a1fef19545a6b8418575c735fc1dc164c3c7fed426c4698f099991487fa4f443bab93afd41d1563845fbcf4"
+            ]
+        }
+    },
+    "pre_install": [
+        "if (!(is_admin)) { error \"$app installs a Windows component: run this from an elevated shell.\"; break }",
+        "if (!$global) { error \"The .NET runtime is installed for the whole machine; install it globally: scoop install -g $app\"; break }"
+    ],
+    "installer": {
+        "script": [
+            "# Each installed runtime is a folder named after its version in <dotnet root>\\shared\\Microsoft.WindowsDesktop.App.",
+            "# Roots: x64 and arm64 in %ProgramFiles%\\dotnet, x86 in %ProgramFiles(x86)%\\dotnet, x64 on ARM64 Windows in %ProgramFiles%\\dotnet\\x64.",
+            "$isArm64 = $env:PROCESSOR_ARCHITECTURE -eq 'ARM64'",
+            "function Get-InstalledVersion([string] $rid) {",
+            "  $root = switch ($rid) {",
+            "    'win-x86' { \"${env:ProgramFiles(x86)}\\dotnet\" }",
+            "    'win-x64' { if ($isArm64) { \"$env:ProgramFiles\\dotnet\\x64\" } else { \"$env:ProgramFiles\\dotnet\" } }",
+            "    default { \"$env:ProgramFiles\\dotnet\" }",
+            "  }",
+            "  $line = '6.0.'",
+            "  Get-ChildItem -LiteralPath \"$root\\shared\\Microsoft.WindowsDesktop.App\" -Directory -ErrorAction SilentlyContinue |",
+            "    Where-Object { $_.Name.StartsWith($line) -and $_.Name -match '^[\\d.]+$' } | ForEach-Object { [version]$_.Name } |",
+            "    Sort-Object -Descending | Select-Object -First 1",
+            "}",
+            "$restart = $false",
+            "Get-ChildItem -LiteralPath $dir -Filter 'dotnet-win-*.exe' -File | ForEach-Object {",
+            "  $rid = $_.BaseName -replace '^dotnet-', ''",
+            "  $installed = Get-InstalledVersion $rid",
+            "  if ($installed -and $installed -ge [version]$version) {",
+            "    info \".NET Desktop Runtime ($rid) $installed is already installed: nothing to do.\"",
+            "  } else {",
+            "    info \"Installing .NET Desktop Runtime ($rid) $version silently...\"",
+            "    $rc = (Start-Process -FilePath $_.FullName -ArgumentList '/install', '/quiet', '/norestart' -Wait -PassThru).ExitCode",
+            "    # 0: done; 3010 and 1641: done, a restart is needed; 1638: a newer version is installed; 1618: another install is running.",
+            "    if ($rc -eq 1618) { error 'Another installation is running (Windows Installer is busy). Wait for it to finish and try again.'; break }",
+            "    if ($rc -notin 0, 1638, 1641, 3010) { error \".NET Desktop Runtime ($rid) setup failed with exit code $rc. Its log is in %TEMP% (a file named 'Microsoft_.NET_*').\"; break }",
+            "    if ($rc -in 1641, 3010) { $restart = $true }",
+            "  }",
+            "  # The installer is not needed any more; Scoop's cache keeps a copy.",
+            "  Remove-Item -LiteralPath $_.FullName -Force",
+            "}",
+            "if ($restart) { warn 'Restart Windows to finish installing .NET Desktop Runtime.' }"
+        ]
+    },
+    "uninstaller": {
+        "script": [
+            "if ($cmd -ne 'uninstall') { return }",
+            "info 'The .NET runtime stays installed: other programs use it.'"
+        ]
+    }
+}

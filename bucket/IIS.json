@@ -1,0 +1,50 @@
+{
+    "version": "10.0",
+    "description": "Internet Information Services (IIS) 10, Windows' web server: turns on the Windows features with IIS Manager, plus WebSockets, URL authorization, Windows authentication and compression.",
+    "homepage": "https://learn.microsoft.com/iis/",
+    "license": {
+        "identifier": "Proprietary",
+        "url": "https://www.microsoft.com/legal/terms-of-use"
+    },
+    "notes": [
+        "Global install only, from an elevated shell: scoop install -g gesu/IIS",
+        "",
+        "IIS is part of Windows: this package only turns its features on with DISM (from the Windows image, no download).",
+        "Its only file is the bucket's LICENSE. 'scoop uninstall' leaves IIS on; turn it off in 'Turn Windows features on or off'.",
+        "IIS Manager: Scoop Apps > IIS Manager (inetmgr). The default site serves %SystemDrive%\\inetpub\\wwwroot on http://localhost/."
+    ],
+    "url": "https://raw.githubusercontent.com/Gesugao-san/scoop-bucket/7459aa8a609a302bb7bfbade260a5a944af78d1f/LICENSE",
+    "hash": "6b0382b16279f26ff69014300541967a356a666eb0b91b422f6862f6b7dad17e",
+    "pre_install": [
+        "if (!(is_admin)) { error \"$app turns on Windows features: run this from an elevated shell.\"; break }",
+        "if (!$global) { error \"Windows features are machine-wide; install this globally: scoop install -g $app\"; break }"
+    ],
+    "installer": {
+        "script": [
+            "# Turn the Windows features on with DISM (/All also turns on the features they need). DISM does nothing for a",
+            "# feature that is already on, so this is safe to run again. It reads the files from the Windows image; no download.",
+            "$features = @('IIS-WebServerRole', 'IIS-WebServer', 'IIS-CommonHttpFeatures', 'IIS-StaticContent', 'IIS-DefaultDocument', 'IIS-DirectoryBrowsing', 'IIS-HttpErrors', 'IIS-HealthAndDiagnostics', 'IIS-HttpLogging', 'IIS-Performance', 'IIS-HttpCompressionStatic', 'IIS-Security', 'IIS-RequestFiltering', 'IIS-WebServerManagementTools', 'IIS-ManagementConsole', 'IIS-HttpCompressionDynamic', 'IIS-URLAuthorization', 'IIS-WindowsAuthentication', 'IIS-ApplicationDevelopment', 'IIS-WebSockets')",
+            "info \"Turning on IIS ($($features.Count) Windows features), this can take a few minutes...\"",
+            "$dismArgs = @('/Online', '/Enable-Feature', '/All', '/NoRestart', '/Quiet') + @($features | ForEach-Object { \"/FeatureName:$_\" })",
+            "$rc = (Start-Process -FilePath \"$env:SystemRoot\\System32\\dism.exe\" -ArgumentList $dismArgs -Wait -PassThru -WindowStyle Hidden).ExitCode",
+            "# 0: done; 3010: done, a restart is needed. Anything else: the log is %WINDIR%\\Logs\\DISM\\dism.log.",
+            "if ($rc -eq 3010) { warn 'Restart Windows to finish turning on IIS.' }",
+            "elseif ($rc -ne 0) { error \"DISM failed with exit code $rc (0x$('{0:X8}' -f $rc)); see %WINDIR%\\Logs\\DISM\\dism.log.\"; break }",
+            "# Scoop Apps shortcut: a micro-launcher for IIS Manager.",
+            "$lines = @('@ECHO OFF', ':: IIS Manager: opens inetmgr.', ':: Written by the gesu Scoop bucket at install time.', 'START \"\" \"%SystemRoot%\\System32\\inetsrv\\InetMgr.exe\"', '')",
+            "[IO.File]::WriteAllText(\"$dir\\IIS-Manager.cmd\", ($lines -join \"`r`n\"))"
+        ]
+    },
+    "uninstaller": {
+        "script": [
+            "if ($cmd -ne 'uninstall') { return }",
+            "info \"IIS stays turned on: turn it off in 'Turn Windows features on or off' (Internet Information Services) if you no longer need it.\""
+        ]
+    },
+    "shortcuts": [
+        [
+            "IIS-Manager.cmd",
+            "IIS Manager"
+        ]
+    ]
+}

@@ -1,0 +1,75 @@
+{
+    "version": "0.1.1-beta.1",
+    "description": "Local Windows personal assistant with chat, reminders, tasks, smart-home integrations and health-data imports",
+    "homepage": "https://github.com/benkilcoyne10-dev/tactwell",
+    "license": {
+        "identifier": "Apache-2.0",
+        "url": "https://github.com/benkilcoyne10-dev/tactwell/blob/v0.1.1-beta.1/LICENSE"
+    },
+    "notes": [
+        "Portable one-click ZIP. Run 'Tactwell Setup' from Start menu once to verify the bundled runtime, accept the included end-user terms and create the app shortcut. Scoop does not run this interactive setup or install optional Ollama components.",
+        "The application stays in the Scoop folder. Settings, personal data, configuration and voices are persisted. This beta is unsigned; do not disable Windows security protections if SmartScreen warns."
+    ],
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/benkilcoyne10-dev/tactwell/releases/download/v0.1.1-beta.1/tactwell-beta-oneclick-3fa217f1.zip",
+            "hash": "dfeab3ff595703c461ea0d5ec3271a05a4c5c4a912bde415396e0ae64dee3243"
+        }
+    },
+    "pre_install": [
+        "$payloads = @(Get-ChildItem -LiteralPath $dir -Directory -Force | Where-Object { (Test-Path -LiteralPath (Join-Path $_.FullName 'installer\\install.ps1') -PathType Leaf) -and (Test-Path -LiteralPath (Join-Path $_.FullName 'runtime\\python\\python.exe') -PathType Leaf) })",
+        "if ($payloads.Count -gt 1) { throw 'Found more than one Tactwell release payload folder; refusing to choose an ambiguous directory.' }",
+        "if ($payloads.Count -eq 1) {",
+        "    Get-ChildItem -LiteralPath $payloads[0].FullName -Force | Move-Item -Destination $dir",
+        "    Remove-Item -LiteralPath $payloads[0].FullName -Force",
+        "}",
+        "$envFile = Join-Path $dir '.env'",
+        "$exampleFile = Join-Path $dir '.env.example'",
+        "if (-not (Test-Path -LiteralPath $envFile -PathType Leaf) -and (Test-Path -LiteralPath $exampleFile -PathType Leaf)) { Copy-Item -LiteralPath $exampleFile -Destination $envFile }"
+    ],
+    "persist": [
+        ".env",
+        "data",
+        "config",
+        "voices"
+    ],
+    "shortcuts": [
+        [
+            "Install Tactwell.cmd",
+            "Tactwell Setup"
+        ]
+    ],
+    "uninstaller": {
+        "script": [
+            "$shortcutPath = Join-Path ([Environment]::GetFolderPath('Programs')) 'Tactwell.lnk'",
+            "if (Test-Path -LiteralPath $shortcutPath) {",
+            "    $shell = New-Object -ComObject WScript.Shell",
+            "    $link = $shell.CreateShortcut($shortcutPath)",
+            "    if ($link.Arguments -match '(?i)apps\\\\tactwell\\\\.*installer\\\\launch\\.ps1') { Remove-Item -LiteralPath $shortcutPath -Force }",
+            "}",
+            "Write-Host 'Kept Tactwell settings and personal data in Scoop persist. The app is not started or force-stopped by uninstall.'"
+        ]
+    },
+    "checkver": {
+        "script": [
+            "$headers = @{ 'User-Agent' = 'kirobucket-scoop-checkver'; 'Accept' = 'application/vnd.github+json' }",
+            "$releases = Invoke-RestMethod -Uri 'https://api.github.com/repos/benkilcoyne10-dev/tactwell/releases?per_page=100' -Headers $headers",
+            "$release = $releases | Where-Object { -not $_.draft -and @($_.assets | Where-Object { $_.name -match '^tactwell-beta-oneclick-[0-9a-f]{8}\\.zip$' }).Count -gt 0 } | Select-Object -First 1",
+            "if (-not $release) { throw 'No Tactwell one-click Windows ZIP release was found.' }",
+            "$asset = $release.assets | Where-Object { $_.name -match '^tactwell-beta-oneclick-[0-9a-f]{8}\\.zip$' } | Select-Object -First 1",
+            "'{0} {1}' -f $release.tag_name, $asset.name"
+        ],
+        "regex": "v(?<version>\\d+\\.\\d+\\.\\d+(?:-[0-9A-Za-z.]+)?)\\s+tactwell-beta-oneclick-(?<build>[0-9a-f]{8})\\.zip",
+        "replace": "${version}"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/benkilcoyne10-dev/tactwell/releases/download/v$matchVersion/tactwell-beta-oneclick-$matchBuild.zip"
+            }
+        },
+        "hash": {
+            "mode": "download"
+        }
+    }
+}

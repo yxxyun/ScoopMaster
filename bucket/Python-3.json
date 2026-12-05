@@ -1,0 +1,143 @@
+{
+    "version": "3.15.2",
+    "description": "Python 3 (newest release) with pip, IDLE and the py launcher, from the official installer unpacked. Commands: python, python3, pip, idle.",
+    "homepage": "https://www.python.org",
+    "license": {
+        "identifier": "PSF-2.0",
+        "url": "https://docs.python.org/3/license.html"
+    },
+    "notes": [
+        "Commands: python, python3, pip, py, idle, idle3. Scoop Apps: IDLE (Python 3), Python 3.",
+        "Packages from pip install go to Lib\\site-packages and their commands to Scripts; both are persisted.",
+        "After an update to a new minor version (3.15 to 3.16), reinstall them: compiled modules are built for one minor version.",
+        "",
+        "To let the py launcher, IDEs and installers find this Python (PEP 514), run in cmd:",
+        "  reg import \"%USERPROFILE%\\scoop\\apps\\Python-3\\current\\install-pep-514.reg\"",
+        "or in PowerShell:",
+        "  reg import \"$env:USERPROFILE\\scoop\\apps\\Python-3\\current\\install-pep-514.reg\"",
+        "(global install: %ProgramData%\\scoop\\apps\\Python-3\\current). uninstall-pep-514.reg undoes it.",
+        "",
+        "Python 2 is gesu/Python-2 (commands python2, pip2); both can be installed."
+    ],
+    "architecture": {
+        "64bit": {
+            "url": "https://www.python.org/ftp/python/3.15.2/python-3.15.2-amd64.exe#/setup.exe",
+            "hash": "06e225a228191b0f4d1dcf6905fbb21bf9f6970d13a2ec63137ab9bee76f15aa"
+        },
+        "32bit": {
+            "url": "https://www.python.org/ftp/python/3.15.2/python-3.15.2.exe#/setup.exe",
+            "hash": "a1040151c8af7a31dcfa3d4da2648040806dfe86050622166cbebc7747f23027"
+        },
+        "arm64": {
+            "url": "https://www.python.org/ftp/python/3.15.2/python-3.15.2-arm64.exe#/setup.exe",
+            "hash": "a3957667a6305f0fa4c5ce6c73def927ddcad36190b9e27eb4a04e1a9a153c93"
+        }
+    },
+    "pre_install": [
+        "# PEP 514 registry files for this install (scripts/python): 'reg import' them to let the py launcher and other",
+        "# programs find this Python. They point at the 'current' folder, so they stay valid across updates.",
+        "$bucketDir = if ($bucket) { Find-BucketDirectory -Name $bucket -Root } else { $null }",
+        "$current = (Split-Path -Parent $dir) + '\\current'",
+        "$label = @{ '64bit' = '64-bit'; '32bit' = '32-bit'; 'arm64' = 'ARM64' }[$architecture]",
+        "$bits = if ($architecture -eq '32bit') { '32bit' } else { '64bit' }",
+        "foreach ($name in 'install-pep-514.reg', 'uninstall-pep-514.reg') {",
+        "  $template = if ($bucketDir) { Join-Path $bucketDir \"scripts\\python\\$name\" } else { $null }",
+        "  if (!$template -or !(Test-Path -LiteralPath $template)) { continue }",
+        "  $text = [IO.File]::ReadAllText($template)",
+        "  $text = $text.Replace('$py_root', $current.Replace('\\', '\\\\')).Replace('$py_fullversion', $version)",
+        "  $text = $text.Replace('$py_version', (($version -split '\\.')[0..1] -join '.')).Replace('$py_archLabel', $label).Replace('$py_bits', $bits)",
+        "  if ($global) { $text = $text.Replace('HKEY_CURRENT_USER', 'HKEY_LOCAL_MACHINE') }",
+        "  [IO.File]::WriteAllText(\"$dir\\$name\", $text, [Text.Encoding]::Unicode)",
+        "}",
+        "# Other copies of the same commands (scripts/common/Find-CommandConflict.ps1): another Scoop app with the same shims",
+        "# stops a fresh install, since installing or removing either one breaks the other; a copy installed without",
+        "# Scoop only gets a warning: both work, and whichever comes first on the PATH answers.",
+        "if ($cmd -eq 'install') {",
+        "  $bucketDir = if ($bucket) { Find-BucketDirectory -Name $bucket -Root } else { $null }",
+        "  $finder = if ($bucketDir) { Join-Path $bucketDir 'scripts\\common\\Find-CommandConflict.ps1' } else { $null }",
+        "  if ($finder -and (Test-Path -LiteralPath $finder)) {",
+        "    $found = @(& $finder -App $app -Command 'python', 'python3', 'pip' -ShimDir \"$scoopdir\\shims\", \"$globaldir\\shims\")",
+        "    $owners = @($found | Where-Object Kind -eq 'Scoop' | ForEach-Object Owner | Select-Object -Unique)",
+        "    if ($owners) {",
+        "      $list = $owners -join ', '",
+        "      error \"$app conflicts with $list, which is installed and owns the same commands (python, python3, pip). Run 'scoop uninstall $list' first. Scoop has already downloaded and unpacked ${app}: run 'scoop uninstall $app' or simply install again, which cleans that up.\"",
+        "      break",
+        "    }",
+        "    foreach ($copy in @($found | Where-Object Kind -eq 'Outside')) {",
+        "      $where = $copy.Path -replace [regex]::Escape($env:USERPROFILE), '%USERPROFILE%'",
+        "      warn \"Another $($copy.Command) is on the PATH, installed without Scoop: $where. Both work; whichever comes first on the PATH answers '$($copy.Command)'. Remove that copy if you want this one to answer.\"",
+        "    }",
+        "  }",
+        "}"
+    ],
+    "installer": {
+        "script": [
+            "# The installer is a WiX bundle of MSIs: unpack it with dark, then each MSI with lessmsi. Leave out path.msi",
+            "# (edits PATH), pip.msi (pip comes from ensurepip below) and appendpath.msi (no files; msiexec /a fails on it).",
+            "Expand-DarkArchive \"$dir\\setup.exe\" \"$dir\\_tmp\"",
+            "Get-ChildItem -LiteralPath \"$dir\\_tmp\\AttachedContainer\" -Filter '*.msi' | Where-Object { $_.BaseName -notin 'path', 'pip', 'appendpath' } | ForEach-Object {",
+            "  Expand-MsiArchive $_.FullName $dir",
+            "}",
+            "Remove-Item -LiteralPath \"$dir\\_tmp\", \"$dir\\setup.exe\" -Recurse -Force"
+        ]
+    },
+    "post_install": [
+        "# pip moves the whole Scripts folder when it upgrades itself and every file there is its own, which breaks the",
+        "# persist junction: keep one file of ours in it.",
+        "New-Item -Path \"$persist_dir\\Scripts\\.keep\" -ItemType File -Force | Out-Null",
+        "& \"$dir\\python.exe\" -E -s -m ensurepip --upgrade --default-pip | Out-Null",
+        "if ($LASTEXITCODE -ne 0) { warn \"ensurepip failed with exit code $LASTEXITCODE; run 'python -m ensurepip --upgrade' yourself.\" }"
+    ],
+    "bin": [
+        [
+            "python.exe",
+            "python3"
+        ],
+        "Lib\\idlelib\\idle.bat",
+        [
+            "Lib\\idlelib\\idle.bat",
+            "idle3"
+        ]
+    ],
+    "env_add_path": [
+        "Scripts",
+        "."
+    ],
+    "shortcuts": [
+        [
+            "pythonw.exe",
+            "IDLE (Python 3)",
+            "Lib\\idlelib\\idle.pyw",
+            "Lib\\idlelib\\Icons\\idle.ico"
+        ],
+        [
+            "python.exe",
+            "Python 3"
+        ]
+    ],
+    "persist": [
+        "Scripts",
+        "Lib\\site-packages"
+    ],
+    "checkver": {
+        "url": "https://www.python.org/downloads/windows/",
+        "regex": "Latest Python 3 Release - Python ([\\d.]+)"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://www.python.org/ftp/python/$version/python-$version-amd64.exe#/setup.exe"
+            },
+            "32bit": {
+                "url": "https://www.python.org/ftp/python/$version/python-$version.exe#/setup.exe"
+            },
+            "arm64": {
+                "url": "https://www.python.org/ftp/python/$version/python-$version-arm64.exe#/setup.exe"
+            }
+        },
+        "hash": {
+            "url": "$url.spdx.json",
+            "jsonpath": "$.packages[?(@.downloadLocation == '$url')].checksums[?(@.algorithm == 'SHA256')].checksumValue"
+        }
+    }
+}

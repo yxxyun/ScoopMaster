@@ -1,0 +1,47 @@
+{
+    "version": "4.0.30901.0",
+    "description": "Microsoft XNA Framework Redistributable 4.0 Refresh: the runtime for games built with XNA Game Studio 4.0 (Terraria before 1.4, Stardew Valley before 1.5, many indie games of the 2010s). Installs only where it is missing.",
+    "homepage": "https://www.microsoft.com/download/details.aspx?id=27598",
+    "license": {
+        "identifier": "Proprietary",
+        "url": "https://www.microsoft.com/legal/terms-of-use"
+    },
+    "notes": [
+        "Global install only, from an elevated shell: scoop install -g gesu/XNA-4",
+        "",
+        "The last XNA runtime: Microsoft ended XNA in 2013. It needs .NET Framework 4, which is part of Windows.",
+        "",
+        "'scoop uninstall' leaves the runtime in place: other programs use it. It can be removed in",
+        "Settings > Apps > Installed apps."
+    ],
+    "url": "https://download.microsoft.com/download/5/3/A/53A804C8-EC78-43CD-A0F0-2FB4D45603D3/xnafx40_redist.msi#/xnafx40_redist.msi_",
+    "hash": "2b03c130c4bb5f106b9619bea8150201f7e982709cfe9a0cc8bde75ff0a83b27",
+    "pre_install": [
+        "if (!(is_admin)) { error \"$app installs a Windows component: run this from an elevated shell.\"; break }",
+        "if (!$global) { error \"This runtime is installed for the whole machine; install it globally: scoop install -g $app\"; break }"
+    ],
+    "installer": {
+        "script": [
+            "# The MSI registers 'Microsoft XNA Framework Redistributable 4.0 Refresh' (32-bit) in the uninstall list.",
+            "$roots = 'HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall', 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall'",
+            "$found = Get-ChildItem $roots -ErrorAction SilentlyContinue | Get-ItemProperty -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -like 'Microsoft XNA Framework Redistributable 4.0*' } | Select-Object -First 1",
+            "if ($found -and [version]$found.DisplayVersion -ge [version]$version) {",
+            "  info \"XNA Framework 4.0 $($found.DisplayVersion) is already installed: nothing to do.\"",
+            "} else {",
+            "  info \"Installing the XNA Framework 4.0 Refresh $version silently...\"",
+            "  $rc = (Start-Process -FilePath 'msiexec.exe' -ArgumentList '/i', \"`\"$dir\\xnafx40_redist.msi_`\"\", '/qn', '/norestart' -Wait -PassThru).ExitCode",
+            "  # 0: done; 3010 and 1641: done, a restart is needed; 1638: a newer version is installed; 1618: another install is running.",
+            "  if ($rc -eq 1618) { error 'Another installation is running (Windows Installer is busy). Wait for it to finish and try again.'; break }",
+            "  if ($rc -notin 0, 1638, 1641, 3010) { error \"Setup failed with exit code $rc.\"; break }",
+            "  if ($rc -in 1641, 3010) { warn 'Restart Windows to finish the installation.' }",
+            "}",
+            "Remove-Item -LiteralPath \"$dir\\xnafx40_redist.msi_\" -Force"
+        ]
+    },
+    "uninstaller": {
+        "script": [
+            "if ($cmd -ne 'uninstall') { return }",
+            "info 'The runtime stays installed: other programs use it.'"
+        ]
+    }
+}
