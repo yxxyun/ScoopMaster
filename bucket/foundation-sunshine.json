@@ -1,64 +1,39 @@
 {
     "version": "2026.1202.61647",
-    "description": "Game stream host for Moonlight with HDR, virtual display and a control panel (Foundation Sunshine fork)",
+    "description": "A Sunshine fork for low-latency game and desktop streaming to Moonlight clients.",
     "homepage": "https://github.com/AlkaidLab/foundation-sunshine",
     "license": "GPL-3.0-only",
+    "notes": [
+        "Check the '$dir\\scripts' folder to set up optional drivers, the service and firewall rules as administrator.",
+        "Sunshine can be configured at https://localhost:47990/ by default."
+    ],
     "architecture": {
         "64bit": {
             "url": "https://github.com/AlkaidLab/foundation-sunshine/releases/download/v2026.1202.61647.%E6%9D%82%E9%B1%BC/Sunshine.v2026.1202.Portable-x64.zip",
-            "hash": "3213241ffac0404e175babf41fca24ad18be1120c9998a44a24f242cc08e3c88",
-            "extract_dir": "Sunshine"
+            "hash": "3213241ffac0404e175babf41fca24ad18be1120c9998a44a24f242cc08e3c88"
         }
     },
-    "notes": [
-        "The host has to run as the \"SunshineService\" Windows service: the virtual display driver's control interface is administrator-only, so a user-level sunshine.exe reports the VDD as unreachable and streaming fails with VDD_DRIVER_UNREACHABLE.",
-        "post_install registers the service and enables automatic start when Scoop runs elevated; from a normal shell it only prints the commands. Control it with \"net start SunshineService\" / \"net stop SunshineService\", and stop it before \"scoop update\" so the running executable can be replaced.",
-        "The virtual display driver is installed by post_install when Scoop runs elevated. Firewall rules and the gamepad driver stay manual: run \"scripts\\add-firewall-rule.bat\" and \"scripts\\install-gamepad.bat\" as administrator.",
-        "\"Sunshine Panel\" opens the Foundation Panel desktop app, which attaches to the running service. Config, apps.json and pairing state live in \"$persist_dir\\config\".",
-        "The \"sunshine\" shim changes into the install directory before starting, because the host resolves its assets relative to the working directory. Do not run it while the service is running."
-    ],
-    "pre_install": [
-        "$bat = '@echo off', 'pushd \"%~dp0\"', 'sunshine.exe %*', 'set \"_rc=%ERRORLEVEL%\"', 'popd', 'exit /b %_rc%'",
-        "Set-Content -LiteralPath \"$dir\\sunshine.bat\" -Value $bat -Encoding ascii",
-        "& \"$bucketsdir\\$bucket\\lib\\redirect.ps1\" -Setup -Paths \"$env:LOCALAPPDATA\\Sunshine => AppData\\Local\\Sunshine\""
-    ],
-    "post_install": [
-        "$isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)",
-        "$vddKey = 'HKLM:\\SOFTWARE\\ZakoTech\\ZakoDisplayAdapter'",
-        "if (Test-Path $vddKey) { Write-Host 'Virtual display driver already installed.' }",
-        "elseif ($isAdmin) { Write-Host 'Installing the virtual display driver...'; & \"$dir\\scripts\\install-vdd.bat\"; if ($LASTEXITCODE -ne 0) { Write-Host \"Virtual display driver install failed (exit $LASTEXITCODE). Run '$dir\\scripts\\install-vdd.bat' as administrator.\" -ForegroundColor Yellow } }",
-        "else { Write-Host 'Virtual display driver not installed: it needs administrator rights.' -ForegroundColor Yellow; Write-Host \"Run '$dir\\scripts\\install-vdd.bat' from an elevated shell to install it.\" -ForegroundColor Yellow }",
-        "if (Get-Service SunshineService -ErrorAction SilentlyContinue) { Write-Host 'SunshineService already registered.' }",
-        "elseif ($isAdmin) { Write-Host 'Registering SunshineService...'; & \"$dir\\scripts\\install-service.bat\"; if ($LASTEXITCODE -eq 0) { & \"$dir\\scripts\\autostart-service.bat\" } else { Write-Host \"SunshineService registration failed (exit $LASTEXITCODE). Run '$dir\\scripts\\install-service.bat' as administrator.\" -ForegroundColor Yellow } }",
-        "else { Write-Host 'SunshineService not registered: the host needs administrator rights for the virtual display.' -ForegroundColor Yellow; Write-Host \"Run '$dir\\scripts\\install-service.bat' then '$dir\\scripts\\autostart-service.bat' from an elevated shell.\" -ForegroundColor Yellow }"
-    ],
-    "pre_uninstall": [
-        "$isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)",
-        "if (Get-Service SunshineService -ErrorAction SilentlyContinue) { if ($isAdmin) { & \"$dir\\scripts\\uninstall-service.bat\" } else { Write-Host 'SunshineService is still registered: stop and delete it with an elevated' -ForegroundColor Yellow; Write-Host \"'$dir\\scripts\\uninstall-service.bat' before uninstalling.\" -ForegroundColor Yellow } }",
-        "Get-Process sunshine, sunshine-gui -ErrorAction SilentlyContinue | Stop-Process -Force",
-        "& \"$bucketsdir\\$bucket\\lib\\redirect.ps1\" -Teardown"
-    ],
-    "bin": [
-        [
-            "sunshine.bat",
-            "sunshine"
-        ]
-    ],
+    "extract_dir": "Sunshine",
     "shortcuts": [
         [
-            "assets\\gui\\sunshine-gui.exe",
-            "Sunshine Panel"
+            "sunshine.exe",
+            "Foundation Sunshine"
         ]
     ],
     "persist": "config",
     "checkver": {
-        "github": "https://github.com/AlkaidLab/foundation-sunshine",
-        "regex": "v(\\d+\\.\\d+\\.\\d+)\\."
+        "url": "https://api.github.com/repos/AlkaidLab/foundation-sunshine/releases/latest",
+        "jsonpath": "$.assets[?(@.name =~ /Portable-x64[.]zip$/)].browser_download_url",
+        "regex": "download/(?<tag>v([\\d.]+)\\.[^/]+)/(?<file>[^/]+)",
+        "replace": "${1}"
     },
     "autoupdate": {
         "architecture": {
             "64bit": {
-                "url": "https://github.com/AlkaidLab/foundation-sunshine/releases/download/v$version.%E6%9D%82%E9%B1%BC/Sunshine.v$majorVersion.$minorVersion.Portable-x64.zip"
+                "url": "https://github.com/AlkaidLab/foundation-sunshine/releases/download/$matchTag/$matchFile",
+                "hash": {
+                    "url": "https://github.com/AlkaidLab/foundation-sunshine/releases/download/$matchTag/SHA256SUMS.txt"
+                }
             }
         }
     }

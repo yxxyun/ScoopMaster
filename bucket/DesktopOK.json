@@ -1,37 +1,52 @@
 {
-    "version": "12.88",
-    "description": "Save and restore the desktop icon positions.",
+    "version": "12.89",
+    "description": "DesktopOK: saves and restores the positions of desktop icons, per screen resolution, automatically or by hand. Portable, by SoftwareOK.",
     "homepage": "https://www.softwareok.com/?seite=Freeware/DesktopOK",
-    "license": "https://www.softwareok.com/?seite=Freeware/DesktopOK/Eula",
+    "license": {
+        "identifier": "Freeware",
+        "url": "https://www.softwareok.com/?seite=Freeware/DesktopOK/Eula"
+    },
+    "notes": [
+        "Settings and saved icon layouts are in DesktopOK.ini, persisted in %USERPROFILE%\\scoop\\persist\\DesktopOK.",
+        "Update with 'scoop update DesktopOK', not with the program's own update check, which would replace the exe in place."
+    ],
     "architecture": {
         "64bit": {
             "url": "https://www.softwareok.com/Download/DesktopOK_x64.zip",
-            "hash": "0beabbc4c171925046d2b603a7379e22aea44beab83ba5d06c463db268685367"
+            "hash": "1e8f8d8157a782c91f4bb6908af12d61eea474856ef7ed2441b1408c668c05b9"
+        },
+        "32bit": {
+            "url": "https://www.softwareok.com/Download/DesktopOK.zip",
+            "hash": "429fb322a3e15f204a6ce84bc9f0450bb78a38075c089dffe55b5fd9c6c95055"
         }
     },
+    "pre_install": [
+        "# One exe name on every architecture, so the persisted settings file (named after the exe) is the same.",
+        "if (Test-Path -LiteralPath \"$dir\\DesktopOK_x64.exe\") { Rename-Item -LiteralPath \"$dir\\DesktopOK_x64.exe\" -NewName 'DesktopOK.exe' }",
+        "Get-ChildItem -LiteralPath $dir -Filter '*.txt' | Remove-Item -Force",
+        "# DesktopOK is portable when its ini is next to the exe. Scoop would create a folder for a missing persisted file.",
+        "if (!(Test-Path -LiteralPath \"$persist_dir\\DesktopOK.ini\")) { New-Item -Path \"$dir\\DesktopOK.ini\" -ItemType File | Out-Null }",
+        "$running = Get-Process -Name 'DesktopOK', 'DesktopOK_x64' -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith((Split-Path -Parent $dir) + '\\', [StringComparison]::OrdinalIgnoreCase) }",
+        "if ($running -and $cmd -eq 'update') { error \"Close DesktopOK first (tray icon > Exit), then run 'scoop update $app' again.\"; break }"
+    ],
     "shortcuts": [
         [
-            "DesktopOK_x64.exe",
+            "DesktopOK.exe",
             "DesktopOK"
         ]
     ],
-    "pre_install": [
-        "$ini = \"DesktopOK.ini\"",
-        "if (!(Test-Path \"$persist_dir\\$ini\")) {",
-        "   New-Item -Path \"$dir\\$ini\" -ItemType File",
-        " # Add-Content -Path \"$dir\\$ini\" -Value \"\" -Encoding Ascii",
-        "}"
-    ],
     "persist": "DesktopOK.ini",
     "checkver": {
-        "url": "https://www.softwareok.com/?Download=DesktopOK",
-        "regex": "Download DesktopOK (?<ver>[\\d.]+) for Microsoft Windows",
-        "replace": "${ver}"
+        "url": "https://www.softwareok.com/?seite=Freeware/DesktopOK",
+        "regex": "DesktopOK ([\\d.]+)"
     },
     "autoupdate": {
         "architecture": {
             "64bit": {
                 "url": "https://www.softwareok.com/Download/DesktopOK_x64.zip"
+            },
+            "32bit": {
+                "url": "https://www.softwareok.com/Download/DesktopOK.zip"
             }
         }
     }

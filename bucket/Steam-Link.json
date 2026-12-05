@@ -1,0 +1,33 @@
+{
+    "version": "1.4.5",
+    "description": "Steam Link: Valve's app that streams games from a PC running Steam to this one over the local network (Remote Play). Portable.",
+    "homepage": "https://store.steampowered.com/remoteplay",
+    "license": {
+        "identifier": "Freeware",
+        "url": "https://store.steampowered.com/subscriber_agreement/"
+    },
+    "notes": [
+        "Needs Windows 10 or later; a wired network is strongly recommended. Steam Link keeps its settings and pairings",
+        "in your user profile (AppData), outside Scoop, so they survive updates.",
+        "Update with 'scoop update Steam-Link' when Steam Link says a new version is out."
+    ],
+    "url": "https://media.steampowered.com/steamlink/windows/latest/SteamLink.zip",
+    "hash": "a37b75d08314e324d5ab6bf661e82a3fc13d4aff54f2e1ebb64f253ba54d7deb",
+    "pre_install": [
+        "# The zip holds Valve's MSI and a setup.exe that runs it; unpack the MSI instead of installing it.",
+        "Expand-MsiArchive -Path \"$dir\\SteamLink.msi\" -DestinationPath $dir -ExtractDir 'SourceDir' -Removal",
+        "Remove-Item -LiteralPath \"$dir\\setup.exe\" -Force -ErrorAction SilentlyContinue",
+        "# Valve's MSI installs into Program Files and does not update in place; both copies work, but use one.",
+        "$installed = Get-ChildItem 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall', 'HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall' -ErrorAction SilentlyContinue | Get-ItemProperty -ErrorAction SilentlyContinue | Where-Object DisplayName -eq 'Steam Link' | Select-Object -First 1",
+        "if ($installed -and $cmd -eq 'install') { warn \"Steam Link $($installed.DisplayVersion) is also installed with Valve's setup ($($installed.InstallLocation)). Both work and share their settings; remove that one in Settings > Apps if you keep this one.\" }",
+        "# A running copy from this package locks its files.",
+        "$running = Get-Process -Name 'SteamLink' -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith((Split-Path -Parent $dir) + '\\', [StringComparison]::OrdinalIgnoreCase) }",
+        "if ($running -and $cmd -eq 'update') { error \"Close Steam Link first, then run 'scoop update $app' again.\"; break }"
+    ],
+    "shortcuts": [
+        [
+            "SteamLink.exe",
+            "Steam Link"
+        ]
+    ]
+}

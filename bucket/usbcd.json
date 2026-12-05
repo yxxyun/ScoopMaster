@@ -1,0 +1,82 @@
+{
+    "$schema": "https://raw.githubusercontent.com/ScoopInstaller/Scoop/master/schema.json",
+    "version": "0.6.28",
+    "description": "Turn an Android tablet into a USB-C second monitor with touch, S Pen and optional audio/webcam integration",
+    "homepage": "https://github.com/samuelgoestomars2607/USBCD",
+    "license": {
+        "identifier": "GPL-3.0-or-later",
+        "url": "https://github.com/samuelgoestomars2607/USBCD/blob/v0.6.28/LICENSE"
+    },
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/samuelgoestomars2607/USBCD/releases/download/v0.6.28/USBCD-Setup-0.6.28.exe",
+            "hash": "acdb04e18f6bd6ae06c7016a8918759904a584270a6f890324634a0105fba6c4",
+            "installer": {
+                "args": [
+                    "/VERYSILENT",
+                    "/SUPPRESSMSGBOXES",
+                    "/NORESTART",
+                    "/SP-",
+                    "/MERGETASKS=!vbcable"
+                ]
+            }
+        }
+    },
+    "pre_uninstall": [
+        "$localConfig = Join-Path $env:LOCALAPPDATA 'USBCD\\usbcd.toml'",
+        "$persistConfig = Join-Path $persist_dir 'data\\usbcd.toml'",
+        "if (Test-Path -LiteralPath $localConfig -PathType Leaf) {",
+        "    New-Item -ItemType Directory -Path (Split-Path -Parent $persistConfig) -Force | Out-Null",
+        "    Copy-Item -LiteralPath $localConfig -Destination $persistConfig -Force",
+        "}"
+    ],
+    "post_install": [
+        "$persistConfig = Join-Path $persist_dir 'data\\usbcd.toml'",
+        "$localData = Join-Path $env:LOCALAPPDATA 'USBCD'",
+        "$localConfig = Join-Path $localData 'usbcd.toml'",
+        "if ((Test-Path -LiteralPath $persistConfig -PathType Leaf) -and -not (Test-Path -LiteralPath $localConfig -PathType Leaf)) {",
+        "    New-Item -ItemType Directory -Path $localData -Force | Out-Null",
+        "    Copy-Item -LiteralPath $persistConfig -Destination $localConfig -Force",
+        "}"
+    ],
+    "uninstaller": {
+        "script": [
+            "$uninstallKey = 'HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\{8C4E2B1A-6D3F-4A7E-9B21-5F0C3D7E9A41}_is1'",
+            "$registration = Get-ItemProperty -LiteralPath $uninstallKey -ErrorAction SilentlyContinue",
+            "$installRoot = if ($registration -and -not [string]::IsNullOrWhiteSpace([string]$registration.InstallLocation)) { [string]$registration.InstallLocation } else { Join-Path $env:ProgramFiles 'USBCD' }",
+            "$uninstallerExe = Join-Path $installRoot 'unins000.exe'",
+            "if (Test-Path -LiteralPath $uninstallerExe -PathType Leaf) {",
+            "    $process = Start-Process -FilePath $uninstallerExe -ArgumentList @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-') -Wait -PassThru -ErrorAction Stop",
+            "    if ($process.ExitCode -ne 0) { throw \"USBCD Inno Setup uninstaller exited with code $($process.ExitCode).\" }",
+            "} elseif ($registration) {",
+            "    throw \"USBCD is registered at '$installRoot', but its official Inno Setup uninstaller is missing.\"",
+            "} else {",
+            "    Write-Host 'USBCD has no registered Inno Setup installation; nothing needs to be removed.'",
+            "}"
+        ]
+    },
+    "persist": "data",
+    "checkver": {
+        "github": "https://github.com/samuelgoestomars2607/USBCD",
+        "regex": "v(?<version>\\d+\\.\\d+\\.\\d+)"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/samuelgoestomars2607/USBCD/releases/download/v$version/USBCD-Setup-$version.exe",
+                "hash": {
+                    "mode": "json",
+                    "url": "https://api.github.com/repos/samuelgoestomars2607/USBCD/releases/tags/v$version",
+                    "jsonpath": "$.assets[?(@.name == '$basename')].digest",
+                    "regex": "^sha256:([a-fA-F0-9]{64})$"
+                }
+            }
+        }
+    },
+    "notes": [
+        "Nonportable Inno Setup package. Scoop runs the publisher's official installer with elevation; USBCD installs under Program Files, registers the USBCDHelper LocalSystem service, the MttVDD virtual display driver, and the webcam COM class. A reboot may be required, but Windows is never restarted automatically.",
+        "The manifest excludes the optional VB-CABLE task to avoid silently installing a separate third-party audio driver. Video and touch integration are installed; tablet-speaker routing requires installing VB-CABLE separately through the publisher's setup.",
+        "Scoop update and uninstall run the official Inno Setup uninstaller. The user's %LOCALAPPDATA%\\USBCD\\usbcd.toml is backed up to Scoop persist before removal and restored after updates or reinstalls. Use 'scoop uninstall usbcd -p' only when you also intend to delete the saved configuration.",
+        "USBCD includes its own update-check setting. Its in-app update action can install a signed vendor release outside Scoop; use 'scoop update usbcd' to keep Scoop in control of the installed version. The silent uninstaller leaves any pre-existing/shared VB-CABLE driver installed."
+    ]
+}

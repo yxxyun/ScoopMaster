@@ -1,24 +1,33 @@
 {
     "version": "0.5.2",
-    "description": "开源下载管理器（Rust 编写，支持 HTTP/FTP/BT/磁力/m3u8/网页视频）",
+    "description": "misterdownloadmanager: The ultimate open-source, clean-room download manager written from scratch in pure Rust for Windows, Mac, and Linux",
     "homepage": "https://misterdownloadmanager.com/",
-    "license": "GPL-3.0-only",
-    "notes": [
-        "便携版，无需安装器。",
-        "运行数据写在 `%APPDATA%\\misterdownloadmanager`，不在 Scoop 目录内，卸载后仍保留；要清干净需手动删除该目录。",
-        "命令行版本：`misterdownloadmanager-cli`。"
-    ],
+    "license": {
+        "identifier": "GPL-3.0 license",
+        "url": "https://github.com/anefzaoui/misterdownloadmanager/tree/main#GPL-3.0-1-ov-file"
+    },
     "architecture": {
         "64bit": {
-            "url": "https://github.com/anefzaoui/misterdownloadmanager/releases/download/v0.5.2/MisterDownloadManager-0.5.2-portable.zip",
-            "hash": "0907a6c6aed5c4967e89549e883147d2b33b073e6f8b0d914dff84d32f3b7cf7"
+            "url": "https://github.com/anefzaoui/misterdownloadmanager/releases/download/v0.5.2/MisterDownloadManager-0.5.2-setup.exe",
+            "hash": "a8c9586fd6e9c6385e3b85242bb658e029be1b9d81ed0911200e272c380ec31d"
         }
     },
-    "pre_install": [
-        "# 打包目录名带版本号，extract_dir 无法用 $version 展开；升级时靠这里自动把内层内容提上来",
-        "$inner = Get-ChildItem -Path $dir -Directory -ErrorAction SilentlyContinue | Select-Object -First 1",
-        "if ($inner -and $inner.Name -like 'MisterDownloadManager-*-portable') { Get-ChildItem -Path $inner.FullName -Force | Move-Item -Destination $dir -Force; Remove-Item $inner.FullName -Recurse -Force }"
-    ],
+    "innosetup": true,
+    "installer": {
+        "script": [
+            "# handle runtime cache",
+            "Import-Module $(Join-Path $(Find-BucketDirectory -Root -Name apps) scripts/AppsUtils.psm1)",
+            "Mount-ExternalRuntimeData -Source \"$persist_dir\\appdata\" -Target \"$env:APPDATA\\misterdownloadmanager\"",
+            "Remove-Module -Name AppsUtils"
+        ]
+    },
+    "uninstaller": {
+        "script": [
+            "Import-Module $(Join-Path $(Find-BucketDirectory -Root -Name apps) scripts/AppsUtils.psm1)",
+            "Dismount-ExternalRuntimeData -Target \"$env:APPDATA\\misterdownloadmanager\"",
+            "Remove-Module -Name AppsUtils"
+        ]
+    },
     "bin": [
         [
             "misterdownloadmanager.exe",
@@ -36,19 +45,18 @@
         ]
     ],
     "checkver": {
-        "url": "https://api.github.com/repos/anefzaoui/misterdownloadmanager/releases?per_page=1",
-        "jsonpath": "$[0].tag_name",
+        "github": "https://api.github.com/repos/anefzaoui/misterdownloadmanager/releases",
+        "jp": "$[0].tag_name",
         "regex": "v([\\d.]+)"
     },
     "autoupdate": {
         "architecture": {
             "64bit": {
-                "url": "https://github.com/anefzaoui/misterdownloadmanager/releases/download/v$version/MisterDownloadManager-$version-portable.zip"
+                "url": "https://github.com/anefzaoui/misterdownloadmanager/releases/download/v$version/MisterDownloadManager-$version-setup.exe"
             }
         },
         "hash": {
-            "url": "$baseurl/SHA256SUMS.txt",
-            "regex": "([a-fA-F0-9]{64})\\s+\\*?MisterDownloadManager-$version-portable\\.zip"
+            "url": "$baseurl/SHA256SUMS.txt"
         }
     }
 }

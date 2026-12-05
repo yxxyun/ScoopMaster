@@ -1,0 +1,91 @@
+{
+    "version": "2.1.9",
+    "description": "Syncthing Tray: tray icon, status, notifications and settings for Syncthing, with a built-in Syncthing and a command-line tool. Portable.",
+    "homepage": "https://github.com/Martchus/syncthingtray",
+    "license": {
+        "identifier": "GPL-2.0-or-later",
+        "url": "https://github.com/Martchus/syncthingtray/blob/HEAD/LICENSE"
+    },
+    "notes": [
+        "Settings (syncthingtray.ini) are kept in %USERPROFILE%\\scoop\\persist\\Syncthing-Tray between updates.",
+        "Syncthing's own configuration and database stay where Syncthing keeps them (%LOCALAPPDATA%\\Syncthing), outside Scoop.",
+        "Close Syncthing Tray before 'scoop update Syncthing-Tray'."
+    ],
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/Martchus/syncthingtray/releases/download/v2.1.9/syncthingtray-2.1.9-x86_64-w64-mingw32.exe.zip",
+            "hash": "c20d74998cb84980b07cb00eca4c38d26643eaa69b8bef94f6841ded6c752cc5"
+        },
+        "32bit": {
+            "url": "https://github.com/Martchus/syncthingtray/releases/download/v2.1.9/syncthingtray-qt5-2.1.9-i686-w64-mingw32.exe.zip",
+            "hash": "17fe7f696ae6b99f2ca6cb0fd97a7c9b3117c0f08addb2384ecdcd8460200676"
+        },
+        "arm64": {
+            "url": "https://github.com/Martchus/syncthingtray/releases/download/v2.1.9/syncthingtray-2.1.9-aarch64-w64-mingw32.exe.zip",
+            "hash": "dbe3fd7b90e9bee17ddd2f39d3cdcdfc3821519d88f29a45385f7b5094adffb4"
+        }
+    },
+    "pre_install": [
+        "# The 32-bit zip is the Qt 5 build with '-qt5' in its file names; use one set of names everywhere.",
+        "Get-ChildItem -LiteralPath $dir -Filter 'syncthingtray-qt5*' | Rename-Item -NewName { $_.Name -replace '^syncthingtray-qt5', 'syncthingtray' }",
+        "# Syncthing Tray is portable when syncthingtray.ini sits next to the exe. Qt rewrites that file by replacing it,",
+        "# which would cut a persist link, so the file is moved: in from the persist folder here, back out in pre_uninstall.",
+        "if (Test-Path -LiteralPath \"$persist_dir\\syncthingtray.ini\") {",
+        "  Move-Item -LiteralPath \"$persist_dir\\syncthingtray.ini\" -Destination \"$dir\\syncthingtray.ini\" -Force",
+        "} else {",
+        "  New-Item -Path \"$dir\\syncthingtray.ini\" -ItemType File -Force | Out-Null",
+        "}",
+        "# Other copies of the same commands (scripts/common/Find-CommandConflict.ps1): another Scoop app with the same shims",
+        "# stops a fresh install, since installing or removing either one breaks the other; a copy installed without",
+        "# Scoop only gets a warning: both work, and whichever comes first on the PATH answers.",
+        "if ($cmd -eq 'install') {",
+        "  $bucketDir = if ($bucket) { Find-BucketDirectory -Name $bucket -Root } else { $null }",
+        "  $finder = if ($bucketDir) { Join-Path $bucketDir 'scripts\\common\\Find-CommandConflict.ps1' } else { $null }",
+        "  if ($finder -and (Test-Path -LiteralPath $finder)) {",
+        "    $found = @(& $finder -App $app -Command 'syncthingtray-cli' -ShimDir \"$scoopdir\\shims\", \"$globaldir\\shims\")",
+        "    $owners = @($found | Where-Object Kind -eq 'Scoop' | ForEach-Object Owner | Select-Object -Unique)",
+        "    if ($owners) {",
+        "      $list = $owners -join ', '",
+        "      error \"$app conflicts with $list, which is installed and owns the same commands (syncthingtray-cli). Run 'scoop uninstall $list' first. Scoop has already downloaded and unpacked ${app}: run 'scoop uninstall $app' or simply install again, which cleans that up.\"",
+        "      break",
+        "    }",
+        "    foreach ($copy in @($found | Where-Object Kind -eq 'Outside')) {",
+        "      $where = $copy.Path -replace [regex]::Escape($env:USERPROFILE), '%USERPROFILE%'",
+        "      warn \"Another $($copy.Command) is on the PATH, installed without Scoop: $where. Both work; whichever comes first on the PATH answers '$($copy.Command)'. Remove that copy if you want this one to answer.\"",
+        "    }",
+        "  }",
+        "}"
+    ],
+    "pre_uninstall": [
+        "$running = Get-Process -Name 'syncthingtray' -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith((Split-Path -Parent $dir) + '\\', [StringComparison]::OrdinalIgnoreCase) }",
+        "if ($running) { error \"Close Syncthing Tray first (right-click its tray icon, Quit), then run 'scoop $cmd $app' again.\"; break }",
+        "# Keep the settings for the next version or a reinstall (see pre_install).",
+        "if (Test-Path -LiteralPath \"$dir\\syncthingtray.ini\") {",
+        "  New-Item -Path $persist_dir -ItemType Directory -Force | Out-Null",
+        "  Move-Item -LiteralPath \"$dir\\syncthingtray.ini\" -Destination \"$persist_dir\\syncthingtray.ini\" -Force",
+        "}"
+    ],
+    "bin": "syncthingtray-cli.exe",
+    "shortcuts": [
+        [
+            "syncthingtray.exe",
+            "Syncthing Tray"
+        ]
+    ],
+    "checkver": {
+        "github": "https://github.com/Martchus/syncthingtray"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/Martchus/syncthingtray/releases/download/v$version/syncthingtray-$version-x86_64-w64-mingw32.exe.zip"
+            },
+            "32bit": {
+                "url": "https://github.com/Martchus/syncthingtray/releases/download/v$version/syncthingtray-qt5-$version-i686-w64-mingw32.exe.zip"
+            },
+            "arm64": {
+                "url": "https://github.com/Martchus/syncthingtray/releases/download/v$version/syncthingtray-$version-aarch64-w64-mingw32.exe.zip"
+            }
+        }
+    }
+}

@@ -1,0 +1,100 @@
+{
+    "version": "8.9.9.1",
+    "description": "Notepad++: source code editor and Notepad replacement with syntax highlighting and folding for 80+ languages, tabs, macros, regex search and plugins. Portable.",
+    "homepage": "https://notepad-plus-plus.org",
+    "license": {
+        "identifier": "GPL-3.0-or-later",
+        "url": "https://github.com/notepad-plus-plus/notepad-plus-plus/blob/HEAD/LICENSE"
+    },
+    "notes": [
+        "Settings, sessions, themes, user-defined languages, backups and plugins are persisted in",
+        "%USERPROFILE%\\scoop\\persist\\NotepadPP. The built-in updater is off: update with 'scoop update NotepadPP'.",
+        "Plugins installed with Plugins Admin go to the persisted plugins folder and survive updates."
+    ],
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/notepad-plus-plus/notepad-plus-plus/releases/download/v8.9.9.1/npp.8.9.9.1.portable.x64.zip",
+            "hash": "cbcefa34677e10fe6dd19802f7d6b3b9860cd6de62afeaae7680e09c51b47779"
+        },
+        "32bit": {
+            "url": "https://github.com/notepad-plus-plus/notepad-plus-plus/releases/download/v8.9.9.1/npp.8.9.9.1.portable.zip",
+            "hash": "7b48fceec762e80c2bc781a59739403f7af8b6136ed0ffc369a2680c535ab78a"
+        },
+        "arm64": {
+            "url": "https://github.com/notepad-plus-plus/notepad-plus-plus/releases/download/v8.9.9.1/npp.8.9.9.1.portable.arm64.zip",
+            "hash": "de0c5d1f15ccbdeac05421e1c282cb3d7e2da97bac674efa576d8ace04a5f20b"
+        }
+    },
+    "pre_install": [
+        "# Scoop would create folders for missing persisted files.",
+        "foreach ($file in 'config.xml', 'nativeLang.xml', 'session.xml', 'shortcuts.xml', 'userDefineLang.xml') {",
+        "  if (!(Test-Path -LiteralPath \"$persist_dir\\$file\")) { New-Item -Path \"$dir\\$file\" -ItemType File | Out-Null }",
+        "}",
+        "if (!(Test-Path -LiteralPath \"$persist_dir\\stylers.xml\")) { Copy-Item -LiteralPath \"$dir\\stylers.model.xml\" -Destination \"$dir\\stylers.xml\" }",
+        "# The persisted plugins folder replaces the new one: bring the bundled plugins of this version into it first.",
+        "if (Test-Path -LiteralPath \"$persist_dir\\plugins\") { Copy-Item -Path \"$dir\\plugins\\*\" -Destination \"$persist_dir\\plugins\" -Recurse -Force }",
+        "# The portable zip already turns the updater off (disableNppAutoUpdate.xml); keep it off even if a later zip drops that file.",
+        "if (!(Test-Path -LiteralPath \"$dir\\disableNppAutoUpdate.xml\")) { New-Item -Path \"$dir\\disableNppAutoUpdate.xml\" -ItemType File | Out-Null }",
+        "# A running copy from this package locks its files.",
+        "$running = Get-Process -Name 'notepad++' -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith((Split-Path -Parent $dir) + '\\', [StringComparison]::OrdinalIgnoreCase) }",
+        "if ($running -and $cmd -eq 'update') { error \"Close Notepad++ first, then run 'scoop update $app' again.\"; break }",
+        "# Other copies of the same commands (scripts/common/Find-CommandConflict.ps1): another Scoop app with the same shims",
+        "# stops a fresh install, since installing or removing either one breaks the other; a copy installed without",
+        "# Scoop only gets a warning: both work, and whichever comes first on the PATH answers.",
+        "if ($cmd -eq 'install') {",
+        "  $bucketDir = if ($bucket) { Find-BucketDirectory -Name $bucket -Root } else { $null }",
+        "  $finder = if ($bucketDir) { Join-Path $bucketDir 'scripts\\common\\Find-CommandConflict.ps1' } else { $null }",
+        "  if ($finder -and (Test-Path -LiteralPath $finder)) {",
+        "    $found = @(& $finder -App $app -Command 'notepad++' -ShimDir \"$scoopdir\\shims\", \"$globaldir\\shims\")",
+        "    $owners = @($found | Where-Object Kind -eq 'Scoop' | ForEach-Object Owner | Select-Object -Unique)",
+        "    if ($owners) {",
+        "      $list = $owners -join ', '",
+        "      error \"$app conflicts with $list, which is installed and owns the same commands (notepad++). Run 'scoop uninstall $list' first. Scoop has already downloaded and unpacked ${app}: run 'scoop uninstall $app' or simply install again, which cleans that up.\"",
+        "      break",
+        "    }",
+        "    foreach ($copy in @($found | Where-Object Kind -eq 'Outside')) {",
+        "      $where = $copy.Path -replace [regex]::Escape($env:USERPROFILE), '%USERPROFILE%'",
+        "      warn \"Another $($copy.Command) is on the PATH, installed without Scoop: $where. Both work; whichever comes first on the PATH answers '$($copy.Command)'. Remove that copy if you want this one to answer.\"",
+        "    }",
+        "  }",
+        "}"
+    ],
+    "bin": "notepad++.exe",
+    "shortcuts": [
+        [
+            "notepad++.exe",
+            "Notepad++"
+        ]
+    ],
+    "persist": [
+        "backup",
+        "plugins",
+        "themes",
+        "userDefineLangs",
+        "config.xml",
+        "nativeLang.xml",
+        "session.xml",
+        "shortcuts.xml",
+        "stylers.xml",
+        "userDefineLang.xml"
+    ],
+    "checkver": {
+        "github": "https://github.com/notepad-plus-plus/notepad-plus-plus"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/notepad-plus-plus/notepad-plus-plus/releases/download/v$version/npp.$version.portable.x64.zip"
+            },
+            "32bit": {
+                "url": "https://github.com/notepad-plus-plus/notepad-plus-plus/releases/download/v$version/npp.$version.portable.zip"
+            },
+            "arm64": {
+                "url": "https://github.com/notepad-plus-plus/notepad-plus-plus/releases/download/v$version/npp.$version.portable.arm64.zip"
+            }
+        },
+        "hash": {
+            "url": "$baseurl/npp.$version.checksums.sha256"
+        }
+    }
+}
