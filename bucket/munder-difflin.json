@@ -1,0 +1,72 @@
+{
+    "version": "0.5.5",
+    "description": "Local-first multi-agent desktop workspace for orchestrating coding agents",
+    "homepage": "https://munderdiffl.in",
+    "license": {
+        "identifier": "MIT",
+        "url": "https://github.com/HarnessMD/munder-difflin/blob/v0.5.5/LICENSE"
+    },
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/HarnessMD/munder-difflin/releases/download/v0.5.5/Munder-Difflin-0.5.5-win-x64-setup.exe#/dl.7z",
+            "hash": "721f168446aa5448d74b982f00ed33bba9337994790ab3064f430c9fdac1eb53",
+            "pre_install": [
+                "$payload = Join-Path $dir '$PLUGINSDIR\\app-64.7z'",
+                "if (-not (Test-Path -LiteralPath $payload -PathType Leaf)) { throw 'Munder Difflin NSIS app-64.7z payload was not found after outer extraction.' }",
+                "Expand-7zipArchive $payload $dir -Removal",
+                "$requiredFiles = @('Munder Difflin.exe', 'resources\\app.asar', 'resources\\app.asar.unpacked\\node_modules\\node-pty\\build\\Release\\pty.node', 'resources\\app.asar.unpacked\\node_modules\\better-sqlite3\\build\\Release\\better_sqlite3.node')",
+                "foreach ($relative in $requiredFiles) {",
+                "    $file = Join-Path $dir $relative",
+                "    if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { throw \"Munder Difflin application payload is missing required file: $relative\" }",
+                "}",
+                "Set-Content -LiteralPath (Join-Path $dir 'Munder-Difflin.cmd') -Value @('@echo off', 'cd /d \"%~dp0\"', 'start \"\" \"%~dp0Munder Difflin.exe\" %*') -Encoding ASCII",
+                "Remove-Item -LiteralPath (Join-Path $dir '$PLUGINSDIR') -Force -Recurse -ErrorAction SilentlyContinue",
+                "Remove-Item -Path (Join-Path $dir 'Uninstall*'), (Join-Path $dir 'uninstall*') -Force -Recurse -ErrorAction SilentlyContinue"
+            ],
+            "bin": [
+                [
+                    "Munder-Difflin.cmd",
+                    "munder-difflin"
+                ]
+            ],
+            "shortcuts": [
+                [
+                    "Munder-Difflin.cmd",
+                    "Munder Difflin"
+                ]
+            ]
+        }
+    },
+    "checkver": {
+        "script": [
+            "$headers = @{ 'User-Agent' = 'kirobucket-scoop-checkver'; 'Accept' = 'application/vnd.github+json' }",
+            "$releases = Invoke-RestMethod -Uri 'https://api.github.com/repos/HarnessMD/munder-difflin/releases?per_page=100' -Headers $headers",
+            "foreach ($release in $releases) {",
+            "    if ($release.draft -or $release.prerelease -or $release.tag_name -notmatch '^v\\d+\\.\\d+\\.\\d+$') { continue }",
+            "    $version = $release.tag_name.Substring(1)",
+            "    $assetName = \"Munder-Difflin-$version-win-x64-setup.exe\"",
+            "    if (@($release.assets | Where-Object { $_.name -ceq $assetName }).Count -gt 0) { $release.tag_name; return }",
+            "}",
+            "throw 'No published Munder Difflin release with a Windows x64 setup asset was found.'"
+        ],
+        "regex": "v(?<version>\\d+\\.\\d+\\.\\d+)"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/HarnessMD/munder-difflin/releases/download/v$version/Munder-Difflin-$version-win-x64-setup.exe#/dl.7z",
+                "hash": {
+                    "mode": "json",
+                    "url": "https://api.github.com/repos/HarnessMD/munder-difflin/releases/tags/v$version",
+                    "jsonpath": "$.assets[?(@.name == '$basename')].digest",
+                    "regex": "^sha256:([a-fA-F0-9]{64})$"
+                }
+            }
+        }
+    },
+    "notes": [
+        "The manifest extracts the official x64 NSIS app payload into the Scoop version directory without running the vendor installer. The required Electron app, app.asar, node-pty and better-sqlite3 native modules are checked before install completes.",
+        "The packaged app stores its user data through Electron's Windows userData path outside the Scoop directory; this data is not managed by Scoop persist and is left untouched on uninstall. Use Scoop to update this managed copy.",
+        "Checkver selects the newest non-prerelease GitHub release that actually publishes the matching Windows x64 setup asset; source-only releases are ignored."
+    ]
+}

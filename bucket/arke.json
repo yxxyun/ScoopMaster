@@ -1,10 +1,18 @@
 {
-    "homepage": "https://github.com/Koimsurai/Arke",
-    "description": "A file explorer for Windows that never freezes",
     "version": "0.11.2",
+    "description": "A fast, GPU-rendered file explorer for Windows built with Rust and GPUI.",
+    "homepage": "https://github.com/Koimsurai/Arke",
     "license": "AGPL-3.0-only",
-    "url": "https://github.com/Koimsurai/Arke/releases/download/v0.11.2/arke-0.11.2.exe#/arke.exe",
-    "hash": "6dcf0cdea8b5e737d18a535c1ed1ce9a4e568926e33b2078e3db3dcaba6ff7ed",
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/Koimsurai/Arke/releases/download/v0.11.2/arke-0.11.2.exe#/arke.exe",
+            "hash": "6dcf0cdea8b5e737d18a535c1ed1ce9a4e568926e33b2078e3db3dcaba6ff7ed"
+        },
+        "arm64": {
+            "url": "https://github.com/Koimsurai/Arke/releases/download/v0.11.2/arke-0.11.2-arm64.exe#/arke.exe",
+            "hash": "f7e2719e303da6b1f2267c5684d7225039b5d0001273527922623556923941b4"
+        }
+    },
     "bin": "arke.exe",
     "shortcuts": [
         [
@@ -12,24 +20,32 @@
             "Arke"
         ]
     ],
+    "persist": "data",
     "pre_uninstall": [
         "if ($cmd -eq 'uninstall') {",
-        "    $arkeArgs = @('--uninstall', '--quiet')",
-        "    $scope = if ($global) { ' --global' } else { '' }",
-        "    $retry = \"scoop uninstall arke$scope\"",
-        "    if ($purge) { $retry += ' --purge' } else { $arkeArgs += '--keep-settings' }",
-        "    $arke = Start-Process \"$dir\\arke.exe\" -ArgumentList $arkeArgs -Wait -PassThru",
-        "    if ($arke.ExitCode -ne 0) {",
-        "        warn 'Arke could not undo everything it set up (for example the search service, if its administrator prompt was declined).'",
-        "        warn \"To finish, run 'scoop install arke$scope', then '$retry' again.\"",
+        "    $service = Get-Service -Name 'ArkeIndex' -ErrorAction SilentlyContinue",
+        "    if ($service -and !(is_admin)) {",
+        "        abort \"The Arke search service requires administrator rights. Please run 'sudo scoop uninstall arke'.\"",
+        "    }",
+        "    if ($service -or (Test-Path -LiteralPath 'HKCU:\\Software\\Classes\\CLSID\\{8F3B6C21-4E7A-4D2B-9C5E-A1D04F7E3340}\\LocalServer32')) {",
+        "        if (!(Invoke-ExternalCommand \"$dir\\arke.exe\" -ArgumentList @('--uninstall', '--keep-settings'))) {",
+        "            abort 'Failed to clean up Arke. Uninstallation has been stopped.'",
+        "        }",
         "    }",
         "}"
     ],
     "checkver": "github",
     "autoupdate": {
-        "url": "https://github.com/Koimsurai/Arke/releases/download/v$version/arke-$version.exe#/arke.exe",
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/Koimsurai/Arke/releases/download/v$version/arke-$version.exe#/arke.exe"
+            },
+            "arm64": {
+                "url": "https://github.com/Koimsurai/Arke/releases/download/v$version/arke-$version-arm64.exe#/arke.exe"
+            }
+        },
         "hash": {
-            "url": "https://github.com/Koimsurai/Arke/releases/download/v$version/arke-$version.exe.sha256"
+            "url": "$url.sha256"
         }
     }
 }

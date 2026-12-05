@@ -1,59 +1,54 @@
 {
     "version": "0.5.2",
-    "description": "Open-source, clean-room download manager written in Rust — downloads, videos and torrents",
-    "homepage": "https://misterdownloadmanager.com",
+    "description": "开源下载管理器（Rust 编写，支持 HTTP/FTP/BT/磁力/m3u8/网页视频）",
+    "homepage": "https://misterdownloadmanager.com/",
     "license": "GPL-3.0-only",
+    "notes": [
+        "便携版，无需安装器。",
+        "运行数据写在 `%APPDATA%\\misterdownloadmanager`，不在 Scoop 目录内，卸载后仍保留；要清干净需手动删除该目录。",
+        "命令行版本：`misterdownloadmanager-cli`。"
+    ],
     "architecture": {
         "64bit": {
-            "url": "https://github.com/anefzaoui/misterdownloadmanager/releases/download/v0.5.2/MisterDownloadManager-0.5.2-x64.zip",
-            "hash": "703c1676c90e34869dfd8e7fb675e06c9093bb5e23db92232a6a7534a50b9f63",
-            "extract_dir": "MisterDownloadManager-0.5.2-x64"
+            "url": "https://github.com/anefzaoui/misterdownloadmanager/releases/download/v0.5.2/MisterDownloadManager-0.5.2-portable.zip",
+            "hash": "0907a6c6aed5c4967e89549e883147d2b33b073e6f8b0d914dff84d32f3b7cf7"
         }
     },
-    "bin": "misterdownloadmanager-cli.exe",
+    "pre_install": [
+        "# 打包目录名带版本号，extract_dir 无法用 $version 展开；升级时靠这里自动把内层内容提上来",
+        "$inner = Get-ChildItem -Path $dir -Directory -ErrorAction SilentlyContinue | Select-Object -First 1",
+        "if ($inner -and $inner.Name -like 'MisterDownloadManager-*-portable') { Get-ChildItem -Path $inner.FullName -Force | Move-Item -Destination $dir -Force; Remove-Item $inner.FullName -Recurse -Force }"
+    ],
+    "bin": [
+        [
+            "misterdownloadmanager.exe",
+            "MisterDownloadManager"
+        ],
+        [
+            "misterdownloadmanager-cli.exe",
+            "misterdownloadmanager-cli"
+        ]
+    ],
     "shortcuts": [
         [
             "misterdownloadmanager.exe",
-            "Mister Download Manager"
+            "MisterDownloadManager"
         ]
-    ],
-    "post_install": [
-        "$nmhost = \"$dir\\misterdownloadmanager-nmhost.exe\"",
-        "if (Test-Path $nmhost) {",
-        "    Push-Location $dir",
-        "    try { & $nmhost --register | Out-Null } finally { Pop-Location }",
-        "    if ($LASTEXITCODE -ne 0) { warn 'Browser integration was not registered, see notes.' }",
-        "}"
-    ],
-    "uninstaller": {
-        "script": [
-            "$nmhost = \"$dir\\misterdownloadmanager-nmhost.exe\"",
-            "if (Test-Path $nmhost) { Push-Location $dir; & $nmhost --unregister | Out-Null; Pop-Location }"
-        ]
-    },
-    "notes": [
-        "Browser integration is registered by this manifest for Chrome, Chromium, Edge, Brave and Firefox,",
-        "and removed again on uninstall. To finish the setup:",
-        "  1. Load the extension from '$dir\\extension\\chromium' via chrome://extensions (Developer mode -> Load unpacked),",
-        "     or install it from the browser's add-on store as 'Mister Download Manager'.",
-        "  2. In the app enable Options -> General -> 'Use advanced browser integration' and tick the browsers to capture from.",
-        "Undo the registration manually with: & \"$dir\\misterdownloadmanager-nmhost.exe\" --unregister",
-        "Settings are kept in %APPDATA%\\misterdownloadmanager. The portable zip is not used here: its 'data' folder",
-        "next to misterdownloadmanager.exe puts MDM in portable mode, which refuses to register browser integration.",
-        "Docs: https://misterdownloadmanager.com/zh-hans/help/portable.html"
     ],
     "checkver": {
-        "github": "https://github.com/anefzaoui/misterdownloadmanager"
+        "url": "https://api.github.com/repos/anefzaoui/misterdownloadmanager/releases?per_page=1",
+        "jsonpath": "$[0].tag_name",
+        "regex": "v([\\d.]+)"
     },
     "autoupdate": {
         "architecture": {
             "64bit": {
-                "url": "https://github.com/anefzaoui/misterdownloadmanager/releases/download/v$version/MisterDownloadManager-$version-x64.zip",
-                "extract_dir": "MisterDownloadManager-$version-x64"
+                "url": "https://github.com/anefzaoui/misterdownloadmanager/releases/download/v$version/MisterDownloadManager-$version-portable.zip"
             }
         },
         "hash": {
-            "url": "$baseurl/SHA256SUMS.txt"
+            "url": "$baseurl/SHA256SUMS.txt",
+            "regex": "([a-fA-F0-9]{64})\\s+\\*?MisterDownloadManager-$version-portable\\.zip"
         }
     }
 }

@@ -1,14 +1,14 @@
 {
-    "version": "0.1.1-beta.1",
+    "version": "0.1.2-beta.1",
     "description": "Local Windows personal assistant with chat, reminders, tasks, smart-home integrations and health-data imports",
     "homepage": "https://github.com/benkilcoyne10-dev/tactwell",
     "license": {
         "identifier": "Apache-2.0",
-        "url": "https://github.com/benkilcoyne10-dev/tactwell/blob/v0.1.1-beta.1/LICENSE"
+        "url": "https://github.com/benkilcoyne10-dev/tactwell/blob/v0.1.2-beta.1/LICENSE"
     },
     "notes": [
-        "Portable one-click ZIP. Run 'Tactwell Setup' from Start menu once to verify the bundled runtime, accept the included end-user terms and create the app shortcut. Scoop does not run this interactive setup or install optional Ollama components.",
-        "The application stays in the Scoop folder. Settings, personal data, configuration and voices are persisted. This beta is unsigned; do not disable Windows security protections if SmartScreen warns."
+        "Scoop verifies the official one-click ZIP, then creates a separate Scoop-specific installer script with guarded non-interactive behavior; the original release installer remains unchanged and continues to match MANIFEST.sha256. The setup is run with -AcceptTerms -Yes -NoLaunch -Silent -AllowAdmin. The user explicitly approved the included end-user terms; optional Ollama installation and model downloads are skipped, and the app is not launched.",
+        "Settings, personal data, configuration and voices are persisted in Scoop. The vendor setup creates the normal Tactwell Start Menu shortcut, while Scoop also provides the 'Tactwell Setup' shortcut for later interactive setup. This is a beta release."
     ],
     "architecture": {
         "64bit": {
@@ -25,19 +25,39 @@
         "}",
         "$envFile = Join-Path $dir '.env'",
         "$exampleFile = Join-Path $dir '.env.example'",
-        "if (-not (Test-Path -LiteralPath $envFile -PathType Leaf) -and (Test-Path -LiteralPath $exampleFile -PathType Leaf)) { Copy-Item -LiteralPath $exampleFile -Destination $envFile }"
+        "if (-not (Test-Path -LiteralPath $envFile -PathType Leaf) -and (Test-Path -LiteralPath $exampleFile -PathType Leaf)) { Copy-Item -LiteralPath $exampleFile -Destination $envFile }",
+        "$installScript = Join-Path $dir 'installer\\install.ps1'",
+        "if (-not (Test-Path -LiteralPath $installScript -PathType Leaf)) { throw 'Tactwell installer script was not found.' }",
+        "$setupScript = [IO.File]::ReadAllText($installScript)",
+        "$setupScript = $setupScript.Replace(\"`r`n\", \"`n\")",
+        "$paramMarker = '    [switch]$NoLaunch,     # set up and add the shortcut, but don''t start it'",
+        "if (-not $setupScript.Contains($paramMarker)) { throw 'Tactwell installer changed: expected NoLaunch parameter was not found; refusing to patch it.' }",
+        "if ($setupScript.Contains('[switch]$Silent')) { throw 'Tactwell installer already has a Silent parameter; review the upstream script before changing the manifest patch.' }",
+        "$setupScript = $setupScript.Replace($paramMarker, $paramMarker + \"`n    [switch]`$Silent,   # Scoop mode: skip optional Ollama setup and prompts\")",
+        "$startMarker = '# ---- 2b. Free local chat with Ollama: say what''s missing, ask before installing or downloading'",
+        "$endMarker = '# ---- 3. One question, then start.ps1 does the setup'",
+        "$startIndex = $setupScript.IndexOf($startMarker, [StringComparison]::Ordinal)",
+        "$endIndex = $setupScript.IndexOf($endMarker, [StringComparison]::Ordinal)",
+        "if ($startIndex -lt 0 -or $endIndex -le $startIndex) { throw 'Tactwell installer changed: could not isolate optional Ollama setup; refusing to patch it.' }",
+        "$ollamaSection = $setupScript.Substring($startIndex, $endIndex - $startIndex)",
+        "if ($ollamaSection -notmatch 'Ollama\\.Ollama' -or $ollamaSection -notmatch 'Type yes to download') { throw 'Tactwell installer changed: Ollama setup section did not match the expected code.' }",
+        "$replacement = \"if (`$Silent) {`n    Say ''`n    Say 'Silent setup: skipped optional Ollama installation and model downloads.'`n    `$LocalChat = 'not set up'`n} else {`n\" + $ollamaSection + \"`n}`n`n\"",
+        "$setupScript = $setupScript.Substring(0, $startIndex) + $replacement + $setupScript.Substring($endIndex)",
+        "$pauseMarker = 'if (-not ($DryRun -or $Yes -or $already)) {'",
+        "if (-not $setupScript.Contains($pauseMarker)) { throw 'Tactwell installer changed: expected confirmation pause was not found.' }",
+        "$setupScript = $setupScript.Replace($pauseMarker, 'if (-not ($DryRun -or $Yes -or $Silent -or $already)) {')",
+        "$newline = \"`n\"",
+        "$conflictMarker = '    } elseif ($DryRun) {' + $newline + '        Say \"  Dry run, would ask: a $AppName shortcut already opens something else; replace it?\"'",
+        "if (-not $setupScript.Contains($conflictMarker)) { throw 'Tactwell installer changed: could not isolate the Start Menu shortcut conflict prompt.' }",
+        "$conflictReplacement = '    } elseif ($Silent) {' + $newline + \"        Say 'Silent setup: left the existing unrelated Start Menu shortcut unchanged.'\" + $newline + '        $makeShortcut = $false' + $newline + '    } elseif ($DryRun) {' + $newline + '        Say \"  Dry run, would ask: a $AppName shortcut already opens something else; replace it?\"'",
+        "$setupScript = $setupScript.Replace($conflictMarker, $conflictReplacement)",
+        "[IO.File]::WriteAllText((Join-Path $dir 'installer\\scoop-install.ps1'), $setupScript, [Text.UTF8Encoding]::new($false))"
     ],
     "persist": [
         ".env",
         "data",
         "config",
         "voices"
-    ],
-    "shortcuts": [
-        [
-            "Install Tactwell.cmd",
-            "Tactwell Setup"
-        ]
     ],
     "uninstaller": {
         "script": [
@@ -52,12 +72,16 @@
     },
     "checkver": {
         "script": [
-            "$headers = @{ 'User-Agent' = 'kirobucket-scoop-checkver'; 'Accept' = 'application/vnd.github+json' }",
-            "$releases = Invoke-RestMethod -Uri 'https://api.github.com/repos/benkilcoyne10-dev/tactwell/releases?per_page=100' -Headers $headers",
-            "$release = $releases | Where-Object { -not $_.draft -and @($_.assets | Where-Object { $_.name -match '^tactwell-beta-oneclick-[0-9a-f]{8}\\.zip$' }).Count -gt 0 } | Select-Object -First 1",
-            "if (-not $release) { throw 'No Tactwell one-click Windows ZIP release was found.' }",
-            "$asset = $release.assets | Where-Object { $_.name -match '^tactwell-beta-oneclick-[0-9a-f]{8}\\.zip$' } | Select-Object -First 1",
-            "'{0} {1}' -f $release.tag_name, $asset.name"
+            "$headers = @{ 'User-Agent' = 'kirobucket-scoop-checkver' }",
+            "$feed = (Invoke-WebRequest -Uri 'https://github.com/benkilcoyne10-dev/tactwell/releases.atom' -Headers $headers -UseBasicParsing).Content",
+            "$tags = [regex]::Matches($feed, 'https://github\\.com/benkilcoyne10-dev/tactwell/releases/tag/(v\\d+\\.\\d+\\.\\d+(?:-[0-9A-Za-z.]+)?)') | ForEach-Object { $_.Groups[1].Value } | Select-Object -Unique",
+            "foreach ($tag in $tags) {",
+            "    $assetsUrl = 'https://github.com/benkilcoyne10-dev/tactwell/releases/expanded_assets/' + $tag",
+            "    $assets = (Invoke-WebRequest -Uri $assetsUrl -Headers $headers -UseBasicParsing).Content",
+            "    $asset = [regex]::Match($assets, 'tactwell-beta-oneclick-(?<build>[0-9a-f]{8})\\.zip')",
+            "    if ($asset.Success) { '{0} tactwell-beta-oneclick-{1}.zip' -f $tag, $asset.Groups['build'].Value; return }",
+            "}",
+            "throw 'No Tactwell release with a one-click Windows ZIP asset was found in the GitHub releases feed.'"
         ],
         "regex": "v(?<version>\\d+\\.\\d+\\.\\d+(?:-[0-9A-Za-z.]+)?)\\s+tactwell-beta-oneclick-(?<build>[0-9a-f]{8})\\.zip",
         "replace": "${version}"
@@ -71,5 +95,22 @@
         "hash": {
             "mode": "download"
         }
-    }
+    },
+    "post_install": [
+        "$setup = Join-Path $dir 'installer\\scoop-install.ps1'",
+        "$powershell = Join-Path $env:WINDIR 'System32\\WindowsPowerShell\\v1.0\\powershell.exe'",
+        "if (-not (Test-Path -LiteralPath $setup -PathType Leaf)) { throw 'Tactwell setup script was not found after extraction.' }",
+        "if (-not (Test-Path -LiteralPath $powershell -PathType Leaf)) { throw 'Windows PowerShell 5.1 was not found.' }",
+        "& $powershell -NoProfile -ExecutionPolicy Bypass -File $setup -AcceptTerms -Yes -NoLaunch -Silent -AllowAdmin",
+        "if ($LASTEXITCODE -ne 0) { throw \"Tactwell silent setup failed with exit code $LASTEXITCODE.\" }",
+        "if (-not (Test-Path -LiteralPath (Join-Path $dir 'installer\\terms-accepted.txt') -PathType Leaf)) { throw 'Tactwell terms acceptance marker was not created.' }"
+    ],
+    "shortcuts": [
+        [
+            "Install Tactwell.cmd",
+            "Tactwell Setup"
+        ]
+    ],
+    "url": "https://github.com/benkilcoyne10-dev/tactwell/releases/download/v0.1.2-beta.1/tactwell-beta-oneclick-547748df.zip",
+    "hash": "83e03add051d2af3801c9c106aca4b1da215baaa7b8cd5dd1518cc3057f6f3dd"
 }

@@ -1,105 +1,60 @@
 {
     "version": "3.21.6",
-    "description": "Firewall with its own driver: rules per program, group and address, Ask to Connect, per-program speed limits, blocklists and a DNS forwarder.",
+    "description": "An effective firewall for Windows with per-application rules, traffic statistics, speed limits and its own driver.",
     "homepage": "https://github.com/tnodir/fort",
-    "license": {
-        "identifier": "GPL-3.0-only",
-        "url": "https://github.com/tnodir/fort/blob/HEAD/LICENSE"
-    },
-    "notes": [
-        "Not portable: this runs the official installer into %ProgramFiles%\\Fort Firewall. It adds the kernel driver",
-        "fortfw and the service FortFirewallSvc. Install, update and uninstall from an elevated (admin) shell.",
-        "",
-        "The driver does not load while Memory Integrity (HVCI) is on: turn it off in Windows Security >",
-        "Device security > Core isolation and restart. Scoop warns after install if it is on.",
-        "",
-        "Settings, rules and statistics are kept in %ProgramData%\\Fort Firewall and survive updates.",
-        "Updates install over the existing copy. 'scoop uninstall Fort-Firewall' asks whether to delete them",
-        "(No keeps them). If Fort's password protection is on, the installer asks for the password.",
-        "Turn off Fort's own auto-update (Options) so that Scoop stays in charge of updates.",
-        "",
-        "Do not run a second firewall (simplewall, TinyWall, Portmaster) next to it: their rules stack up.",
-        "",
-        "A fresh install stops if Fort Firewall is already installed without Scoop. To let Scoop take over that copy,",
-        "run $env:GESU_ALLOW_EXISTING = '1' in the same shell and install again."
-    ],
+    "license": "GPL-3.0-only",
     "architecture": {
         "64bit": {
-            "url": "https://github.com/tnodir/fort/releases/download/v3.21.6/FortFirewall-3.21.6-windows10-x86_64.exe#/setup.exe",
+            "url": "https://github.com/tnodir/fort/releases/download/v3.21.6/FortFirewall-3.21.6-windows10-x86_64.exe",
             "hash": "e70171ac17fb8ca8b5fcdd128fd52a31b79c41e5a553cc08a08178f12845a90b"
         },
+        "32bit": {
+            "url": "https://github.com/tnodir/fort/releases/download/v3.21.6/FortFirewall-3.21.6-windows-x86.exe",
+            "hash": "fa613b10688ba7486d7feb72ee412f0443576b6765db641f5db927b0f76a8c8b"
+        },
         "arm64": {
-            "url": "https://github.com/tnodir/fort/releases/download/v3.21.6/FortFirewall-3.21.6-windows10-arm64.exe#/setup.exe",
+            "url": "https://github.com/tnodir/fort/releases/download/v3.21.6/FortFirewall-3.21.6-windows10-arm64.exe",
             "hash": "6cb6dd0af9d6623a2a8af1c12602a81c1f804bc1d743f3b7980f5c973672edb0"
         }
     },
-    "pre_install": [
-        "if (!(is_admin)) { error \"$app installs a driver and a service: run this from an elevated shell.\"; break }",
-        "if (!$global) { error \"$app installs a driver and a service for every user: install it globally, 'scoop install -g gesu/$app'.\"; break }",
-        "# A fresh 'scoop install' must not silently take over a copy installed without Scoop; 'scoop update' is not affected.",
-        "$entry = Get-ItemProperty 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Fort Firewall_is1', 'HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Fort Firewall_is1' -ErrorAction SilentlyContinue | Select-Object -First 1",
-        "if (($cmd -eq 'install') -and $entry -and ($env:GESU_ALLOW_EXISTING -ne '1')) {",
-        "  error \"$($entry.DisplayName) ($($entry.DisplayVersion)) is already installed on this system. Uninstall it first, or run `$env:GESU_ALLOW_EXISTING = '1' and install again to let Scoop install over it and manage it from now on. Scoop has already downloaded ${app}: run 'scoop uninstall -g $app', or simply install again, which cleans that up.\"",
-        "  break",
-        "}",
-        "# Another firewall filtering next to this one: only a warning (scripts/common/Find-OtherFirewall.ps1).",
-        "if ($cmd -eq 'install') {",
-        "  $bucketDir = if ($bucket) { Find-BucketDirectory -Name $bucket -Root } else { $null }",
-        "  $finder = if ($bucketDir) { Join-Path $bucketDir 'scripts\\common\\Find-OtherFirewall.ps1' } else { $null }",
-        "  if ($finder -and (Test-Path -LiteralPath $finder)) {",
-        "    foreach ($line in & $finder -Except 'Fort Firewall') { warn \"$line Running two firewalls at once stacks their rules; keep one.\" }",
-        "  }",
-        "}"
-    ],
-    "installer": {
-        "script": [
-            "# Inno Setup; /TASKS=service leaves out the desktop shortcut and the Explorer menu, and makes Fort a service.",
-            "# The installer stops the running service itself and upgrades in place.",
-            "$setup = Start-Process \"$dir\\setup.exe\" -ArgumentList @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/LANG=en', '/TASKS=service') -Wait -PassThru",
-            "if ($setup.ExitCode -ne 0) { error \"The Fort Firewall installer failed (exit code $($setup.ExitCode)).\"; break }",
-            "Remove-Item \"$dir\\setup.exe\" -Force",
-            "$entry = Get-ItemProperty 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Fort Firewall_is1', 'HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Fort Firewall_is1' -ErrorAction SilentlyContinue | Select-Object -First 1",
-            "$installDir = if ($entry) { $entry.'Inno Setup: App Path' } else { $null }",
-            "# Link the install folder into $dir, so that 'shortcuts' (which Scoop resolves inside $dir) can point at it.",
-            "if (!$installDir -or !(Test-Path \"$installDir\\FortFirewall.exe\")) { warn \"FortFirewall.exe was not found in the Fort Firewall install folder; no Scoop shortcut was made.\"; return }",
-            "New-Item -ItemType Junction -Path \"$dir\\FortFirewall\" -Target $installDir.TrimEnd('\\') | Out-Null"
-        ]
-    },
-    "post_install": [
-        "# The driver cannot load while HVCI (Memory Integrity) is on.",
-        "$hvci = Get-ItemProperty 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\DeviceGuard\\Scenarios\\HypervisorEnforcedCodeIntegrity' -Name Enabled -ErrorAction SilentlyContinue",
-        "if ($hvci -and $hvci.Enabled -eq 1) { warn 'Memory Integrity (HVCI) is on, so the Fort Firewall driver will not load: turn it off in Windows Security > Device security > Core isolation and restart.' }"
-    ],
-    "uninstaller": {
-        "script": [
-            "if (!(is_admin)) { error \"$app runs a driver and a service: run this from an elevated shell.\"; break }",
-            "# Remove only the junction to the install folder, never what it points to, before Scoop deletes $dir.",
-            "if (Test-Path \"$dir\\FortFirewall\") { [System.IO.Directory]::Delete(\"$dir\\FortFirewall\") }",
-            "# On update the new installer upgrades in place; only a real uninstall removes the app.",
-            "if ($cmd -ne 'uninstall') { return }",
-            "$entry = Get-ItemProperty 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Fort Firewall_is1', 'HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Fort Firewall_is1' -ErrorAction SilentlyContinue | Select-Object -First 1",
-            "if (!$entry) { warn 'Fort Firewall was not found among installed programs; nothing to remove.'; return }",
-            "# The uninstaller stops the service, removes the driver and asks whether to delete %ProgramData%\\Fort Firewall.",
-            "$uninstaller = $entry.UninstallString.Trim('\"')",
-            "Start-Process $uninstaller -ArgumentList @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART') -Wait"
-        ]
-    },
+    "innosetup": true,
+    "persist": "Data",
+    "post_install": "New-Item -ItemType File -Path \"$dir\\README.portable\" -Force | Out-Null",
     "shortcuts": [
         [
-            "FortFirewall\\FortFirewall.exe",
+            "FortFirewall.exe",
             "Fort Firewall"
         ]
     ],
-    "checkver": {
-        "github": "https://github.com/tnodir/fort"
-    },
+    "notes": [
+        "Fort's portable mode stores configuration and data in the Data folder beside FortFirewall.exe; Scoop preserves this folder across upgrades.",
+        "When the optional Windows Service is not installed, run FortFirewall.exe as Administrator so Fort can access its kernel driver.",
+        "If you install the optional Windows Service, remove it and its driver before uninstalling this portable copy: run FortFirewall.exe -u service as Administrator.",
+        "Fort requires the Microsoft Visual C++ Redistributable for the selected architecture. Its upstream guide also requires Memory Integrity (HVCI) to be disabled on Windows 10 and later; disabling HVCI reduces Windows security."
+    ],
+    "checkver": "github",
     "autoupdate": {
         "architecture": {
             "64bit": {
-                "url": "https://github.com/tnodir/fort/releases/download/v$version/FortFirewall-$version-windows10-x86_64.exe#/setup.exe"
+                "url": "https://github.com/tnodir/fort/releases/download/v$version/FortFirewall-$version-windows10-x86_64.exe",
+                "hash": {
+                    "url": "https://api.github.com/repos/tnodir/fort/releases/tags/v$version",
+                    "find": "\"name\"\\s*:\\s*\"$basename\"[\\s\\S]*?\"digest\"\\s*:\\s*\"sha256:([a-fA-F0-9]{64})\""
+                }
+            },
+            "32bit": {
+                "url": "https://github.com/tnodir/fort/releases/download/v$version/FortFirewall-$version-windows-x86.exe",
+                "hash": {
+                    "url": "https://api.github.com/repos/tnodir/fort/releases/tags/v$version",
+                    "find": "\"name\"\\s*:\\s*\"$basename\"[\\s\\S]*?\"digest\"\\s*:\\s*\"sha256:([a-fA-F0-9]{64})\""
+                }
             },
             "arm64": {
-                "url": "https://github.com/tnodir/fort/releases/download/v$version/FortFirewall-$version-windows10-arm64.exe#/setup.exe"
+                "url": "https://github.com/tnodir/fort/releases/download/v$version/FortFirewall-$version-windows10-arm64.exe",
+                "hash": {
+                    "url": "https://api.github.com/repos/tnodir/fort/releases/tags/v$version",
+                    "find": "\"name\"\\s*:\\s*\"$basename\"[\\s\\S]*?\"digest\"\\s*:\\s*\"sha256:([a-fA-F0-9]{64})\""
+                }
             }
         }
     }

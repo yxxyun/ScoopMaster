@@ -1,0 +1,72 @@
+{
+    "version": "2.21.4.0",
+    "description": "Samsung USB Driver for mobile phones (2.21.4.0, WHQL, from Microsoft Update Catalog): ADB, download mode (Odin), modem, MTP and network interfaces of Samsung phones and tablets.",
+    "homepage": "https://developer.samsung.com/android-usb-driver",
+    "license": {
+        "identifier": "Proprietary",
+        "url": "https://developer.samsung.com/android-usb-driver"
+    },
+    "notes": [
+        "Global install only, from an elevated shell: scoop install -g gesu/Samsung-USB-Driver",
+        "",
+        "Adds Samsung's driver packages (ssudbus, ssudadb, ssudmdm and the rest, x64, x86 and ARM64, signed by Microsoft",
+        "through WHQL) to the Windows driver store with pnputil. Samsung's own setup and Smart Switch bring the same driver.",
+        "'scoop uninstall -g' removes only the driver packages this install added, also from the devices that use them."
+    ],
+    "architecture": {
+        "64bit": {
+            "url": "https://catalog.s.download.windowsupdate.com/d/msdownload/update/driver/drvs/2026/05/4e856706-1b86-40c9-a423-f91d7d705817_8f6e9f3ca9b1f1b44a86cb70216ee23a63008659.cab#/dl.7z",
+            "hash": "b2db4556931086b8f38fb69960e6d26932902e5e114be65ab9a26f2b0a5dfe68"
+        },
+        "32bit": {
+            "url": "https://catalog.s.download.windowsupdate.com/d/msdownload/update/driver/drvs/2026/05/4e856706-1b86-40c9-a423-f91d7d705817_8f6e9f3ca9b1f1b44a86cb70216ee23a63008659.cab#/dl.7z",
+            "hash": "b2db4556931086b8f38fb69960e6d26932902e5e114be65ab9a26f2b0a5dfe68"
+        },
+        "arm64": {
+            "url": "https://catalog.s.download.windowsupdate.com/d/msdownload/update/driver/drvs/2026/05/4e856706-1b86-40c9-a423-f91d7d705817_8f6e9f3ca9b1f1b44a86cb70216ee23a63008659.cab#/dl.7z",
+            "hash": "b2db4556931086b8f38fb69960e6d26932902e5e114be65ab9a26f2b0a5dfe68"
+        }
+    },
+    "pre_install": [
+        "if (!(is_admin)) { error \"$app installs a driver: run this from an elevated shell.\"; break }",
+        "if (!$global) { error \"$app installs a driver for every user: install it globally, 'scoop install -g gesu/$app'.\"; break }",
+        "if (!(Test-Path \"$dir\\ssudbus.inf\")) { error \"ssudbus.inf is missing from the download of $app $version.\"; break }"
+    ],
+    "installer": {
+        "script": [
+            "# Windows keeps a published copy of each third-party INF as %windir%\\INF\\oem<N>.inf. The packages this install adds",
+            "# are the oem<N>.inf names that appear; each is remembered with its catalog, so uninstall removes only those.",
+            "$before = @(Get-ChildItem \"$env:windir\\INF\\oem*.inf\" -ErrorAction SilentlyContinue | ForEach-Object Name)",
+            "& pnputil.exe /add-driver \"$dir\\*.inf\" /install | Out-Host",
+            "$rc = $LASTEXITCODE",
+            "# 3010: a reboot is needed; 259: added, but no connected device matched it.",
+            "if ($rc -notin 0, 259, 3010) { error \"pnputil failed with exit code $rc, the Samsung USB driver was not added.\"; break }",
+            "if ($rc -eq 3010) { warn 'Reboot to finish installing the driver.' }",
+            "$added = @(Get-ChildItem \"$env:windir\\INF\\oem*.inf\" -ErrorAction SilentlyContinue | Where-Object { $_.Name -notin $before } | ForEach-Object {",
+            "  $cat = (Select-String -LiteralPath $_.FullName -Pattern '^\\s*CatalogFile[^=]*=\\s*(\\S+)' | Select-Object -First 1).Matches.Groups[1].Value",
+            "  \"$($_.Name)|$cat\"",
+            "})",
+            "if (!(Test-Path $persist_dir)) { New-Item $persist_dir -ItemType Directory | Out-Null }",
+            "if ($added) { Add-Content \"$persist_dir\\published-inf.txt\" -Value $added }",
+            "else { info 'The Samsung USB driver was already in the driver store; scoop uninstall will not remove that copy.' }"
+        ]
+    },
+    "uninstaller": {
+        "script": [
+            "if (!(is_admin)) { error \"$app removes a driver: run this from an elevated shell.\"; break }",
+            "# On update the new version adds its own package; only a real uninstall removes drivers.",
+            "if ($cmd -ne 'uninstall') { return }",
+            "$list = \"$persist_dir\\published-inf.txt\"",
+            "if (!(Test-Path $list)) { info 'Scoop added no driver package, so there is nothing to remove.'; return }",
+            "foreach ($line in Get-Content $list) {",
+            "  $inf, $cat = $line -split '\\|', 2",
+            "  $path = \"$env:windir\\INF\\$inf\"",
+            "  # oem<N>.inf names are reused after a delete: remove the file only if it still names the same catalog.",
+            "  if (!(Test-Path $path) -or !(Select-String -LiteralPath $path -Pattern ('^\\s*CatalogFile[^=]*=\\s*' + [regex]::Escape($cat)) -Quiet)) { continue }",
+            "  & pnputil.exe /delete-driver $inf /uninstall | Out-Host",
+            "  if ($LASTEXITCODE -notin 0, 3010) { warn \"pnputil could not remove $inf (exit code $LASTEXITCODE); remove it with DriverStore-Explorer.\" }",
+            "}",
+            "Remove-Item $list -Force"
+        ]
+    }
+}

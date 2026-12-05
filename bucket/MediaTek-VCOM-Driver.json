@@ -1,0 +1,70 @@
+{
+    "version": "3.0.1504.0",
+    "description": "MediaTek USB VCOM driver (3.0.1504.0, from Microsoft Update Catalog): the serial ports of MediaTek phones in BootROM, preloader and DA mode, for SP Flash Tool and mtkclient, and their AT and modem ports.",
+    "homepage": "https://www.catalog.update.microsoft.com/Search.aspx?q=MediaTek%20PreLoader%20USB%20VCOM",
+    "license": {
+        "identifier": "Proprietary",
+        "url": "https://www.catalog.update.microsoft.com/Search.aspx?q=MediaTek%20PreLoader%20USB%20VCOM"
+    },
+    "notes": [
+        "Global install only, from an elevated shell: scoop install -g gesu/MediaTek-VCOM-Driver",
+        "",
+        "Adds MediaTek's cdc-acm.inf (usb2ser.sys, 2015, signed through WHQL) to the Windows driver store with pnputil:",
+        "USB\\VID_0E8D&PID_0003 (BootROM), PID_2000 (preloader), PID_2001 (DA) and the AT, modem, ETS and ELT ports.",
+        "x86 and x64 only: the catalog has no ARM64 build.",
+        "mtkclient talks to BootROM through gesu/UsbDk (libusb); this driver gives SP Flash Tool its COM port.",
+        "'scoop uninstall -g' removes only the driver packages this install added, also from the devices that use them."
+    ],
+    "architecture": {
+        "64bit": {
+            "url": "https://catalog.s.download.windowsupdate.com/d/msdownload/update/driver/drvs/2016/07/20896845_fdc6bb5aa9a9bac99adf85d931d6c21d1130a96e.cab#/dl.7z",
+            "hash": "ce72e97c07582ad41debfaeee6f6284ecd28285df5f9caa05193653fb236561f"
+        },
+        "32bit": {
+            "url": "https://catalog.s.download.windowsupdate.com/d/msdownload/update/driver/drvs/2016/07/20896845_fdc6bb5aa9a9bac99adf85d931d6c21d1130a96e.cab#/dl.7z",
+            "hash": "ce72e97c07582ad41debfaeee6f6284ecd28285df5f9caa05193653fb236561f"
+        }
+    },
+    "pre_install": [
+        "if (!(is_admin)) { error \"$app installs a driver: run this from an elevated shell.\"; break }",
+        "if (!$global) { error \"$app installs a driver for every user: install it globally, 'scoop install -g gesu/$app'.\"; break }",
+        "if (!(Test-Path \"$dir\\cdc-acm.inf\")) { error \"cdc-acm.inf is missing from the download of $app $version.\"; break }"
+    ],
+    "installer": {
+        "script": [
+            "# Windows keeps a published copy of each third-party INF as %windir%\\INF\\oem<N>.inf. The packages this install adds",
+            "# are the oem<N>.inf names that appear; each is remembered with its catalog, so uninstall removes only those.",
+            "$before = @(Get-ChildItem \"$env:windir\\INF\\oem*.inf\" -ErrorAction SilentlyContinue | ForEach-Object Name)",
+            "& pnputil.exe /add-driver \"$dir\\cdc-acm.inf\" /install | Out-Host",
+            "$rc = $LASTEXITCODE",
+            "# 3010: a reboot is needed; 259: added, but no connected device matched it.",
+            "if ($rc -notin 0, 259, 3010) { error \"pnputil failed with exit code $rc, the MediaTek VCOM driver was not added.\"; break }",
+            "if ($rc -eq 3010) { warn 'Reboot to finish installing the driver.' }",
+            "$added = @(Get-ChildItem \"$env:windir\\INF\\oem*.inf\" -ErrorAction SilentlyContinue | Where-Object { $_.Name -notin $before } | ForEach-Object {",
+            "  $cat = (Select-String -LiteralPath $_.FullName -Pattern '^\\s*CatalogFile[^=]*=\\s*(\\S+)' | Select-Object -First 1).Matches.Groups[1].Value",
+            "  \"$($_.Name)|$cat\"",
+            "})",
+            "if (!(Test-Path $persist_dir)) { New-Item $persist_dir -ItemType Directory | Out-Null }",
+            "if ($added) { Add-Content \"$persist_dir\\published-inf.txt\" -Value $added }",
+            "else { info 'The MediaTek VCOM driver was already in the driver store; scoop uninstall will not remove that copy.' }"
+        ]
+    },
+    "uninstaller": {
+        "script": [
+            "if (!(is_admin)) { error \"$app removes a driver: run this from an elevated shell.\"; break }",
+            "# On update the new version adds its own package; only a real uninstall removes drivers.",
+            "if ($cmd -ne 'uninstall') { return }",
+            "$list = \"$persist_dir\\published-inf.txt\"",
+            "if (!(Test-Path $list)) { info 'Scoop added no driver package, so there is nothing to remove.'; return }",
+            "foreach ($line in Get-Content $list) {",
+            "  $inf, $cat = $line -split '\\|', 2",
+            "  $path = \"$env:windir\\INF\\$inf\"",
+            "  # oem<N>.inf names are reused after a delete: remove the file only if it still names the same catalog.",
+            "  if (!(Test-Path $path) -or !(Select-String -LiteralPath $path -Pattern ('^\\s*CatalogFile[^=]*=\\s*' + [regex]::Escape($cat)) -Quiet)) { continue }",
+            "  & pnputil.exe /delete-driver $inf /uninstall | Out-Host",
+            "  if ($LASTEXITCODE -notin 0, 3010) { warn \"pnputil could not remove $inf (exit code $LASTEXITCODE); remove it with DriverStore-Explorer.\" }",
+            "}",
+            "Remove-Item $list -Force"
+        ]
+    }
+}
