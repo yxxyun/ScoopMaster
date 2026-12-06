@@ -1,0 +1,45 @@
+{
+    "version": "1.1.3.7",
+    "description": "Desktop organizer for automatic file categorization, NTFS file and content search, and installed-software management.",
+    "homepage": "https://www.deskora.de/en/",
+    "license": "Freeware",
+    "url": "https://www.deskora.de/download/Deskora-1.1.3.7.exe",
+    "hash": "acc98c3b33d134a929ebf36480c7bf4821f3c180162f3a78b77dcfbee4ea0877",
+    "installer": {
+        "script": [
+            "$setup = Join-Path $dir 'Deskora-1.1.3.7.exe'",
+            "if (-not (Test-Path -LiteralPath $setup -PathType Leaf)) { throw 'Deskora setup executable was not found.' }",
+            "try {",
+            "    $process = Start-Process -FilePath $setup -PassThru -Wait",
+            "    if ($process.ExitCode -notin @(0, 3010)) { throw \"Deskora setup failed or was cancelled (exit code: $($process.ExitCode)).\" }",
+            "} finally {",
+            "    Remove-Item -LiteralPath $setup -Force -ErrorAction SilentlyContinue",
+            "}"
+        ]
+    },
+    "uninstaller": {
+        "script": [
+            "$uninstallPaths = @(",
+            "    'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*',",
+            "    'HKCU:\\Software\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*',",
+            "    'HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*',",
+            "    'HKLM:\\Software\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*'",
+            ")",
+            "$entry = @(",
+            "    foreach ($path in $uninstallPaths) { Get-ItemProperty -Path $path -ErrorAction SilentlyContinue }",
+            ") | Where-Object { $_.DisplayName -match '^Deskora(?:\\s|$)' } | Select-Object -First 1",
+            "if (-not $entry) { throw 'Deskora uninstall registration was not found.' }",
+            "$command = if ($entry.QuietUninstallString) { $entry.QuietUninstallString } else { $entry.UninstallString }",
+            "if ([string]::IsNullOrWhiteSpace($command)) { throw 'Deskora uninstall command is missing.' }",
+            "$match = [regex]::Match($command, '^\\s*(?:\"([^\"]+\\.exe)\"|(.+?\\.exe))(?:\\s+(.*))?$', [System.Text.RegularExpressions.RegexOptions]::IgnoreCase)",
+            "if (-not $match.Success) { throw 'Could not parse the Deskora uninstall command.' }",
+            "$uninstaller = if ($match.Groups[1].Success) { $match.Groups[1].Value } else { $match.Groups[2].Value }",
+            "$arguments = $match.Groups[3].Value",
+            "Start-Process -FilePath $uninstaller -ArgumentList $arguments -Wait"
+        ]
+    },
+    "notes": [
+        "Deskora is installed by its vendor setup and is not portable. Setup runs interactively; its installer engine and silent switches were not confirmed.",
+        "No reliable vendor version feed was found. Update the version, URL, and SHA-256 manually when a newer release is verified."
+    ]
+}

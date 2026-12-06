@@ -1,0 +1,53 @@
+{
+    "version": "1.10.0",
+    "description": "Dynamic Island for Windows 11 with media controls, desktop tools, and AI coding-agent sessions.",
+    "homepage": "https://github.com/wrr-studio/OpenBar",
+    "license": "GPL-3.0-or-later",
+    "url": "https://github.com/wrr-studio/OpenBar/releases/download/windows-v1.10.0/Openbar_1.10.0_x64-setup.exe#/dl.7z",
+    "hash": "3cf8d4d8c3ec96e6b21a24e32135ee88d7eb1eda7c2e4d1894281ab32aa8f42c",
+    "pre_install": [
+        "$mainExe = Join-Path $dir 'Openbar.exe'",
+        "if (-not (Test-Path -LiteralPath $mainExe -PathType Leaf)) { throw 'Openbar.exe was not found in the extracted NSIS payload.' }"
+    ],
+    "post_install": [
+        "Remove-Item -LiteralPath (Join-Path $dir '$PLUGINSDIR') -Recurse -Force -ErrorAction SilentlyContinue",
+        "Remove-Item -LiteralPath (Join-Path $dir 'uninstall.exe') -Force -ErrorAction SilentlyContinue"
+    ],
+    "pre_uninstall": [
+        "$mainExe = Join-Path $dir 'Openbar.exe'",
+        "if (Test-Path -LiteralPath $mainExe -PathType Leaf) {",
+        "    Get-Process -Name 'Openbar' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue",
+        "    Start-Sleep -Milliseconds 500",
+        "    & $mainExe --remove-hooks",
+        "    if ($LASTEXITCODE -ne 0) { Write-Warning 'Openbar could not remove all agent hooks. Check its Hooks settings before uninstalling.' }",
+        "    & $mainExe --remove-ide-bridge",
+        "    if ($LASTEXITCODE -ne 0) { Write-Warning 'Openbar could not remove every IDE bridge.' }",
+        "}",
+        "Remove-ItemProperty -LiteralPath 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run' -Name 'Openbar' -ErrorAction SilentlyContinue"
+    ],
+    "bin": "Openbar.exe",
+    "shortcuts": [
+        [
+            "Openbar.exe",
+            "Openbar"
+        ]
+    ],
+    "checkver": {
+        "url": "https://api.github.com/repos/wrr-studio/OpenBar/releases?per_page=30",
+        "regex": "\"tag_name\"\\s*:\\s*\"windows-v([\\d.]+)\""
+    },
+    "autoupdate": {
+        "url": "https://github.com/wrr-studio/OpenBar/releases/download/windows-v$version/Openbar_$version_x64-setup.exe#/dl.7z",
+        "hash": {
+            "mode": "json",
+            "url": "https://api.github.com/repos/wrr-studio/OpenBar/releases/tags/windows-v$version",
+            "jsonpath": "$.assets[?(@.name == 'Openbar_$version_x64-setup.exe')].digest",
+            "regex": "^sha256:([a-fA-F0-9]{64})$"
+        }
+    },
+    "notes": [
+        "Scoop extracts the verified NSIS application payload without running the vendor installer hooks. The Windows package-identity registration is therefore skipped; features that require package identity, including Windows notifications and Calendar, are unavailable in this installation.",
+        "Settings and user files are stored under %APPDATA%\\com.openbar.island, outside the Scoop directory. Scoop uninstall leaves this data in place.",
+        "Openbar has an in-app updater. Use Scoop to update Openbar instead, so updates remain managed by the bucket."
+    ]
+}

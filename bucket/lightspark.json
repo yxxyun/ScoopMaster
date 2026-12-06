@@ -1,0 +1,68 @@
+{
+    "$schema": "https://raw.githubusercontent.com/ScoopInstaller/Scoop/master/schema.json",
+    "version": "0.10.0",
+    "description": "Open-source Flash player for SWF files, with a standalone desktop player and legacy browser plugins.",
+    "homepage": "https://github.com/lightspark/lightspark",
+    "license": {
+        "identifier": "LGPL-3.0-or-later",
+        "url": "https://github.com/lightspark/lightspark/blob/master/COPYING.LESSER"
+    },
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/lightspark/lightspark/releases/download/0.10.0/Lightspark-v0.10.0-Installer-win64.exe",
+            "hash": "2190a191a81e4e1f131a461db6e7825ed4662c0fa54bc0c14600943152d87077"
+        }
+    },
+    "bin": "lightspark.exe",
+    "shortcuts": [
+        [
+            "lightspark.exe",
+            "Lightspark"
+        ]
+    ],
+    "installer": {
+        "args": [
+            "/S",
+            "/D=$dir"
+        ]
+    },
+    "uninstaller": {
+        "script": [
+            "$uninstaller = Get-ChildItem -LiteralPath $dir -File | Where-Object { $_.Name -match '(?i)^uninstall.*\\.exe$' } | Select-Object -First 1",
+            "if (-not $uninstaller) { throw 'Lightspark CPack NSIS uninstaller was not found in the Scoop version directory.' }",
+            "$process = Start-Process -FilePath $uninstaller.FullName -ArgumentList @('/S', ('_?=' + $dir)) -WorkingDirectory $dir -Wait -PassThru -ErrorAction Stop",
+            "if ($process.ExitCode -ne 0) { throw ('Lightspark uninstaller exited with code {0}.' -f $process.ExitCode) }",
+            "$registryKey = 'Registry::HKEY_CURRENT_USER\\Software\\MozillaPlugins\\@lightspark.github.com/Lightspark;version=1'",
+            "if (Test-Path -LiteralPath $registryKey) {",
+            "    $registeredPath = [string](Get-ItemProperty -LiteralPath $registryKey -Name Path -ErrorAction SilentlyContinue).Path",
+            "    if (-not [string]::IsNullOrWhiteSpace($registeredPath)) {",
+            "        $registeredPath = [regex]::Replace($registeredPath, '\\\\{2,}', '\\')",
+            "        $registeredFullPath = [System.IO.Path]::GetFullPath($registeredPath)",
+            "        $expectedFullPath = [System.IO.Path]::GetFullPath((Join-Path $dir 'nplightsparkplugin.dll'))",
+            "        if ($registeredFullPath -ieq $expectedFullPath) { Remove-Item -LiteralPath $registryKey -Recurse -Force -ErrorAction Stop }",
+            "    }",
+            "}"
+        ]
+    },
+    "checkver": {
+        "url": "https://api.github.com/repos/lightspark/lightspark/releases/latest",
+        "jsonpath": "$.tag_name",
+        "regex": "^(?<version>\\d+(?:\\.\\d+){2}(?:\\.\\d+)?)$"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/lightspark/lightspark/releases/download/$version/Lightspark-v$version-Installer-win64.exe"
+            }
+        },
+        "hash": {
+            "mode": "json",
+            "url": "https://api.github.com/repos/lightspark/lightspark/releases/tags/$version",
+            "jp": "$.assets[?(@.name == '$basename')].digest"
+        }
+    },
+    "notes": [
+        "Nonportable: the official NSIS setup installs the standalone player and NPAPI/PPAPI plugin files, then registers the NPAPI plugin under HKCU. /D=$dir redirects files but still runs vendor setup.",
+        "The upstream uninstaller deletes the MozillaPlugins key under HKLM although setup creates it under HKCU; this manifest removes the HKCU entry only when it still points into this Scoop version. Current Chrome and Firefox releases no longer support legacy Flash plugins."
+    ]
+}
