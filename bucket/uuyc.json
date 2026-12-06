@@ -6,85 +6,56 @@
         "identifier": "Proprietary",
         "url": "https://uuyc.163.com/"
     },
+    "notes": [
+        "Requires an elevated PowerShell session. For the first migration from the legacy manifest, back up any important UU Remote data and uninstall the old package before reinstalling.",
+        "Close remote sessions before updating or uninstalling."
+    ],
     "url": "https://api.nrd.nie.163.com/api/v1/release/dl/1?channel=gwqd#/uuyc.exe",
     "hash": "6a4cefc0d9b9e33acdb1017e31c705703616a42bc01f3684f8757a819fc23d5d",
-    "installer": {
-        "script": [
-            "$src = \"$env:LOCALAPPDATA\\GameViewer\"",
-            "$dst = \"$persist_dir\\AppData\"",
-            "if (!(Test-Path $dst)) { New-Item -ItemType Directory -Path $dst -Force | Out-Null }",
-            "if (Test-Path $src) {",
-            "    $item = Get-Item $src",
-            "    if (($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -eq 0) {",
-            "        Copy-Item -Path \"$src\\*\" -Destination $dst -Recurse -Force -ErrorAction SilentlyContinue",
-            "        Remove-Item -Path $src -Recurse -Force -ErrorAction SilentlyContinue",
-            "        cmd /c mklink /j \"$src\" \"$dst\" | Out-Null",
-            "    }",
-            "} else {",
-            "    cmd /c mklink /j \"$src\" \"$dst\" | Out-Null",
-            "}",
-            "$isAdmin = ([Security.Principal.WindowsPrincipal] [Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)",
-            "if (-not $isAdmin) { Write-Warning \"`nuuyc installation requires administrator privileges.`nPlease rerun Scoop in an elevated PowerShell.`n\"; exit 1 }",
-            "$installer = Get-ChildItem \"$dir\\*.exe\" | Select-Object -First 1",
-            "Start-Process -FilePath $installer.FullName -ArgumentList \"/S /D=$dir\" -Wait",
-            "Remove-Item 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\GameViewer' -Force -Recurse -ErrorAction SilentlyContinue | Out-Null",
-            "Remove-ItemProperty 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run' -Name 'GameViewer' -ErrorAction SilentlyContinue",
-            "Get-ChildItem \"$env:USERPROFILE\\Desktop\" -Filter '*UU*.lnk' -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue",
-            "Get-ChildItem \"$env:PUBLIC\\Desktop\" -Filter '*UU*.lnk' -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue",
-            "Get-ChildItem \"$env:APPDATA\\Microsoft\\Windows\\Start Menu\\Programs\" -Filter '*UU*.lnk' -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue",
-            "Get-ChildItem \"$env:ProgramData\\Microsoft\\Windows\\Start Menu\\Programs\" -Filter '*UU*.lnk' -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue"
-        ]
-    },
-    "pre_uninstall": [
-        "Get-ScheduledTask -TaskName '*GameViewer*' -ErrorAction SilentlyContinue | Disable-ScheduledTask -ErrorAction SilentlyContinue",
-        "Get-ScheduledTask -TaskName '*UU*' -ErrorAction SilentlyContinue | Disable-ScheduledTask -ErrorAction SilentlyContinue",
-        "if (Get-Service -Name 'GameViewerService' -ErrorAction SilentlyContinue) { Set-Service -Name 'GameViewerService' -StartupType Disabled -ErrorAction SilentlyContinue; Stop-Service -Name 'GameViewerService' -Force -ErrorAction SilentlyContinue; sc.exe delete GameViewerService | Out-Null }",
-        "@('GameViewerService', 'GameViewerServer', 'GameViewerHealthd', 'GameViewer', 'crashpad_handler') | ForEach-Object { Get-Process -Name $_ -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue }",
-        "Start-Sleep -Seconds 1"
-    ],
-    "uninstaller": {
-        "script": [
-            "$isAdmin = ([Security.Principal.WindowsPrincipal] [Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)",
-            "if (-not $isAdmin) { Write-Warning \"`nuuyc uninstall cleanup requires administrator privileges.`nSkipping privileged cleanup.`n\"; return }",
-            "$nativeUninstaller = Get-ChildItem \"$dir\" -Filter 'unins*.exe' -File -ErrorAction SilentlyContinue | Select-Object -First 1",
-            "if ($nativeUninstaller) {",
-            "    Start-Process -FilePath $nativeUninstaller.FullName -ArgumentList '/S' -Wait -ErrorAction SilentlyContinue",
-            "}",
-            "Remove-Item 'HKLM:\\SYSTEM\\CurrentControlSet\\Services\\GameViewerService' -Force -Recurse -ErrorAction SilentlyContinue | Out-Null",
-            "Remove-Item 'HKLM:\\SOFTWARE\\Netease' -Force -Recurse -ErrorAction SilentlyContinue | Out-Null",
-            "Get-ScheduledTask -TaskName '*GameViewer*' -ErrorAction SilentlyContinue | Unregister-ScheduledTask -Confirm:$false -ErrorAction SilentlyContinue",
-            "Get-ScheduledTask -TaskName '*UU*' -ErrorAction SilentlyContinue | Unregister-ScheduledTask -Confirm:$false -ErrorAction SilentlyContinue"
-        ]
-    },
-    "post_uninstall": [
-        "$isAdmin = ([Security.Principal.WindowsPrincipal] [Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)",
-        "if (-not $isAdmin) { Write-Warning \"`nuuyc post_uninstall cleanup requires administrator privileges.`nSkipping privileged cleanup.`n\"; return }",
-        "$sidRoots = Get-ChildItem Registry::HKEY_USERS | Where-Object { $_.PSChildName -match '^S-1-5-21-(\\d+-){3}\\d+$' } | ForEach-Object { $_.PSPath }",
-        "foreach ($sid in $sidRoots) {",
-        "    Remove-Item \"$sid\\SOFTWARE\\Netease\" -Force -Recurse -ErrorAction SilentlyContinue | Out-Null",
-        "    Remove-Item \"$sid\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\GameViewer\" -Force -Recurse -ErrorAction SilentlyContinue | Out-Null",
-        "    Remove-ItemProperty \"$sid\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run\" -Name 'GameViewer' -ErrorAction SilentlyContinue",
-        "    Remove-ItemProperty \"$sid\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\AppCompatFlags\\Compatibility Assistant\\Store\" -Name \"$dir\\GameViewer\\GameViewer.exe\" -ErrorAction SilentlyContinue",
-        "    Remove-ItemProperty \"$sid\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\AppCompatFlags\\Compatibility Assistant\\Store\" -Name 'D:\\Apps\\Software-NP\\Netease\\Gameviewer\\GameViewer.exe' -ErrorAction SilentlyContinue",
-        "    $ua = \"$sid\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\UserAssist\\{CEBFF5CD-ACE2-4F4F-9178-9926F41749EA}\\Count\"",
-        "    Remove-ItemProperty $ua -Name 'Q:\\Nccf\\Fbsgjner-AC\\Argrnfr\\Tnzrivrjre\\ova\\TnzrIvrjre.rkr' -ErrorAction SilentlyContinue",
-        "    Remove-ItemProperty $ua -Name 'Q:\\Nccf\\Fbsgjner-AC\\Argrnfr\\Tnzrivrjre\\TnzrIvrjre.rkr' -ErrorAction SilentlyContinue",
-        "}",
-        "Remove-Item 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\GameViewer' -Force -Recurse -ErrorAction SilentlyContinue | Out-Null",
-        "Remove-Item 'HKCU:\\Software\\Netease\\GameViewer' -Force -Recurse -ErrorAction SilentlyContinue | Out-Null",
-        "Remove-ItemProperty 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run' -Name 'GameViewer' -ErrorAction SilentlyContinue",
-        "Write-Host (\"`nDeleting $env:LOCALAPPDATA\\GameViewer ... \") -f DarkGray -NoNewline",
-        "Write-Host (\"`nDeleting $env:PROGRAMDATA\\Netease\\GameViewer ... \") -f DarkGray -NoNewline",
-        "Remove-Item \"$env:WINDIR\\system32\\config\\systemprofile\\AppData\\Local\\GameViewer\" -Force -Recurse -ErrorAction SilentlyContinue | Out-Null",
-        "Remove-Item \"$env:LOCALAPPDATA\\GameViewer\" -Force -Recurse -ErrorAction SilentlyContinue | Out-Null",
-        "Remove-Item \"$env:PROGRAMDATA\\Netease\\GameViewer\" -Force -Recurse -ErrorAction SilentlyContinue | Out-Null"
-    ],
-    "bin": "GameViewer\\GameViewer.exe",
+    "bin": "app\\GameViewer\\GameViewer.exe",
     "shortcuts": [
         [
-            "GameViewer\\GameViewer.exe",
+            "app\\GameViewer\\GameViewer.exe",
             "UU远程"
         ]
+    ],
+    "link": [
+        "$env:LocalAppData\\GameViewer",
+        "$env:ProgramData\\Netease\\GameViewer"
+    ],
+    "admin": true,
+    "pre_install": [
+        "if (!$bucket) { $bucket = 'margin' }",
+        ". $bucketsdir\\$bucket\\util\\_.ps1",
+        "if (Get-Service -Name 'GameViewerService' -ErrorAction SilentlyContinue) { throw 'Uninstall the existing UU Remote installation first.' }",
+        "A-Start-Install",
+        "A-Install-App",
+        "if (!(A-Test-File \"$dir\\app\\GameViewer\\GameViewer.exe\")) { throw 'GameViewer.exe was not installed' }",
+        "Remove-Item -LiteralPath 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\GameViewer' -Force -Recurse -ErrorAction SilentlyContinue",
+        "Remove-ItemProperty -LiteralPath 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run' -Name 'GameViewer' -ErrorAction SilentlyContinue"
+    ],
+    "post_install": [
+        "if (!$bucket) { $bucket = 'margin' }",
+        ". $bucketsdir\\$bucket\\util\\_.ps1",
+        "A-Complete-Install"
+    ],
+    "pre_uninstall": [
+        "if (!$bucket) { $bucket = 'margin' }",
+        ". $bucketsdir\\$bucket\\util\\_.ps1",
+        "A-Start-Uninstall",
+        "A-Stop-Service 'GameViewerService' | Out-Null",
+        "A-Stop-Process",
+        "$uninstaller = Get-ChildItem -LiteralPath @(\"$dir\\app\", \"$dir\\app\\GameViewer\") -Filter 'unins*.exe' -File -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty FullName",
+        "if (!$uninstaller) { throw 'UU Remote uninstaller not found' }",
+        "A-Remove-Link",
+        "foreach ($p in $manifest.link) { if (A-Test-SoftLink (A-Resolve-SpecialPath $p)) { throw \"Data link is still attached: $p\" } }",
+        "A-Uninstall-App -Uninstaller $uninstaller",
+        "A-Stop-Service 'GameViewerService' | A-Remove-Service"
+    ],
+    "post_uninstall": [
+        "if (!$bucket) { $bucket = 'margin' }",
+        ". $bucketsdir\\$bucket\\util\\_.ps1",
+        "A-Complete-Uninstall"
     ],
     "checkver": {
         "script": [

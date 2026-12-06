@@ -1,0 +1,89 @@
+{
+    "version": "2025.03.28",
+    "description": "Enjoy Robotics' block-based (Blockly) programming environment for Arduino, ESP and MicroPython boards of their robotics kits, a rebranded Otto Blockly with its own Arduino CLI and Python. Downloaded from Yandex Disk. Portable.",
+    "homepage": "https://enjoy-robotics.ru/download",
+    "license": {
+        "identifier": "GPL-2.0-only",
+        "url": "https://www.gnu.org/licenses/old-licenses/gpl-2.0.html"
+    },
+    "notes": [
+        "Enjoy Robotics publishes Enjoy Block only on Yandex Disk. Scoop downloads the file's metadata from the",
+        "Yandex Disk API (pinned by the manifest's hash), then the installer downloads the archive (about 700 MB)",
+        "and checks it against the SHA-256 in that metadata. The archive is kept in %USERPROFILE%\\scoop\\cache.",
+        "The version is the upload date on Yandex Disk; the app itself says 1.4.7 (a rebranded Otto Blockly).",
+        "",
+        "No drivers are installed. The USB-serial driver setups that come with it (CH340/CH341, CP210x) are in",
+        "%USERPROFILE%\\scoop\\apps\\Enjoy-Block\\current\\drivers. Newer WHQL builds come as packages: scoop install -g gesu/WCH-CH341SER-Driver",
+        "(CH340/CH341, most boards) or gesu/SiLabs-CP210x-Driver (CP210x), from an elevated shell.",
+        "",
+        "Settings ('Check for updates') are kept in %USERPROFILE%\\scoop\\persist\\Enjoy-Block. The chosen board, port",
+        "and other app state live in %APPDATA%\\o++ EnjoyBlock and are not persisted by Scoop; your projects are",
+        "saved wherever you choose."
+    ],
+    "architecture": {
+        "64bit": {
+            "url": "https://cloud-api.yandex.net/v1/disk/public/resources?public_key=https%3A%2F%2Fdisk.yandex.ru%2Fd%2FxPntgPoDjNVviw&fields=name%2Csize%2Csha256%2Cmodified#/enjoy-block-source.json",
+            "hash": "1adc65ef9a89f19bd4a674a49c5d50a8f0815dbf6b94451dc8640c4f5f566b4a"
+        }
+    },
+    "pre_install": [
+        "# Enjoy Block writes into its own folder (settings, sketches, compiler output), which a global install",
+        "# keeps read-only for users.",
+        "if ($global) { error \"$app writes into its own folder, so it cannot be installed globally. Install it without -g. Scoop counts this install as failed; the next 'scoop install $app' cleans it up first (or run 'scoop uninstall -g $app').\"; break }",
+        "# A copy unpacked or installed by hand can stay: it has its own folder. Both share %APPDATA%\\o++ EnjoyBlock.",
+        "$roots = 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall', 'HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall', 'HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall'",
+        "$others = @(Get-ChildItem $roots -ErrorAction SilentlyContinue | Get-ItemProperty -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -like '*Enjoy*Block*' })",
+        "foreach ($other in $others) {",
+        "    $where = if ($other.InstallLocation) { \" in '$($other.InstallLocation.TrimEnd('\\') -replace [regex]::Escape($env:USERPROFILE), '%USERPROFILE%')'\" } else { '' }",
+        "    warn \"$($other.DisplayName) is also installed outside Scoop$where. Both copies work side by side and share %APPDATA%\\o++ EnjoyBlock; 'scoop uninstall' leaves that copy alone.\"",
+        "}"
+    ],
+    "installer": {
+        "script": [
+            "# The archive comes from Yandex Disk through a download link that expires: the helper asks the API for one,",
+            "# downloads the archive into Scoop's cache, checks it against the pinned metadata and unpacks it with",
+            "# Scoop's Expand-7zipArchive (named here so that Scoop installs 7-Zip first).",
+            "$tool = Join-Path (Find-BucketDirectory -Name $bucket -Root) 'scripts\\enjoy-block\\Install-EnjoyBlock.ps1'",
+            "$archive = Join-Path $cachedir \"$app#$version#EnjoyBlock.zip\"",
+            "try {",
+            "    & $tool -Metadata \"$dir\\enjoy-block-source.json\" -PublicUrl 'https://disk.yandex.ru/d/xPntgPoDjNVviw' -Destination $dir -CacheFile $archive | ForEach-Object { info $_ }",
+            "} catch {",
+            "    error $_.Exception.Message",
+            "    if ($cmd -eq 'install') { error \"Scoop counts this install as failed; the next 'scoop install $app' cleans it up first (or run 'scoop uninstall $app').\" }",
+            "    break",
+            "}"
+        ]
+    },
+    "pre_uninstall": [
+        "# 'scoop update' and 'scoop uninstall' stop here, before anything is removed, if Enjoy Block is running",
+        "# (scripts/common/Test-AppBusy.ps1).",
+        "$busyCheck = Join-Path (Find-BucketDirectory -Name $bucket -Root) 'scripts\\common\\Test-AppBusy.ps1'",
+        "# Without the helper (e.g. the bucket was removed) only warn: uninstalling must stay possible.",
+        "if (!(Test-Path -LiteralPath $busyCheck)) { warn \"Cannot check whether Enjoy Block is running: '$($busyCheck -replace [regex]::Escape($env:USERPROFILE), '%USERPROFILE%')' is missing.\"; return }",
+        "$busy = @(& $busyCheck -ProcessName 'EnjoyBlock', 'arduino-cli')",
+        "if ($busy) { error \"Enjoy Block is running. Close it and try again:`n  $($busy -join \"`n  \")\"; break }"
+    ],
+    "suggest": {
+        "CH340/CH341 driver": "gesu/WCH-CH341SER-Driver",
+        "CP210x driver": "gesu/SiLabs-CP210x-Driver"
+    },
+    "shortcuts": [
+        [
+            "EnjoyBlock.exe",
+            "Enjoy Block"
+        ]
+    ],
+    "persist": "config.json",
+    "checkver": {
+        "url": "https://cloud-api.yandex.net/v1/disk/public/resources?public_key=https%3A%2F%2Fdisk.yandex.ru%2Fd%2FxPntgPoDjNVviw&fields=name%2Csize%2Csha256%2Cmodified",
+        "regex": "\"modified\":\"(?<y>\\d{4})-(?<m>\\d{2})-(?<d>\\d{2})",
+        "replace": "${y}.${m}.${d}"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://cloud-api.yandex.net/v1/disk/public/resources?public_key=https%3A%2F%2Fdisk.yandex.ru%2Fd%2FxPntgPoDjNVviw&fields=name%2Csize%2Csha256%2Cmodified#/enjoy-block-source.json"
+            }
+        }
+    }
+}

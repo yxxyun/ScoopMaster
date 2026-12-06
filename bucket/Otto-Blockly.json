@@ -1,0 +1,68 @@
+{
+    "version": "1.5.0",
+    "description": "Block-based (Blockly) programming environment for Otto DIY robots, Arduino, ESP8266 and ESP32 boards, with its own Arduino CLI, cores, libraries and Python; compiles and uploads by itself. Portable.",
+    "homepage": "https://github.com/OttoDIY/blockly",
+    "license": {
+        "identifier": "GPL-2.0-only",
+        "url": "https://github.com/OttoDIY/blockly/blob/master/LICENSE.md"
+    },
+    "notes": [
+        "Otto Blockly's own update check would download and run upstream's setup next to this copy:",
+        "use 'scoop update Otto-Blockly' instead; the package removes the updater's feed, so the check only shows an error.",
+        "",
+        "Settings ('Check for updates') are kept in %USERPROFILE%\\scoop\\persist\\Otto-Blockly. The chosen board, port",
+        "and other app state live in %APPDATA%\\ottoblockly and are not persisted by Scoop.",
+        "USB drivers: CH340/CH341 boards need gesu/WCH-CH341SER-Driver, CP210x boards gesu/SiLabs-CP210x-Driver",
+        "(scoop install -g, elevated shell). Drivers for genuine Arduino boards are in",
+        "%USERPROFILE%\\scoop\\apps\\Otto-Blockly\\current\\resources\\app\\driversUSB; none is installed."
+    ],
+    "url": "https://github.com/OttoDIY/blockly/releases/download/v1.5.0/OttoBlockly.Setup.1.5.0.exe#/dl.7z",
+    "hash": "3c495447694e5e6a68b0de7408d533825d2c661fba35a7ec74415a83e8b28b99",
+    "pre_install": [
+        "# Otto Blockly writes into its own folder (settings, sketches, compiler output), which a global install",
+        "# keeps read-only for users.",
+        "if ($global) { error \"$app writes into its own folder, so it cannot be installed globally. Install it without -g. Scoop counts this install as failed; the next 'scoop install $app' cleans it up first (or run 'scoop uninstall -g $app').\"; break }",
+        "# A copy from upstream's installer can stay: it has its own folder. Both share %APPDATA%\\ottoblockly.",
+        "$roots = 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall', 'HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall', 'HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall'",
+        "$others = @(Get-ChildItem $roots -ErrorAction SilentlyContinue | Get-ItemProperty -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -like '*otto*blockly*' })",
+        "foreach ($other in $others) {",
+        "    $where = if ($other.InstallLocation) { \" in '$($other.InstallLocation.TrimEnd('\\') -replace [regex]::Escape($env:USERPROFILE), '%USERPROFILE%')'\" } else { '' }",
+        "    warn \"$($other.DisplayName) is also installed with upstream's installer$where. Both copies work side by side and share %APPDATA%\\ottoblockly; 'scoop uninstall' leaves that copy alone.\"",
+        "}"
+    ],
+    "installer": {
+        "script": [
+            "# electron-builder's NSIS setup: Scoop unpacked the setup itself; the app is the 7z archive inside it.",
+            "Expand-7zipArchive -Path \"$dir\\`$PLUGINSDIR\\app-32.7z\" -DestinationPath $dir",
+            "Remove-Item -LiteralPath \"$dir\\`$PLUGINSDIR\", \"$dir\\Uninstall ottoblockly.exe\", \"$dir\\uninstallerIcon.ico\" -Recurse -Force -ErrorAction SilentlyContinue",
+            "# Without its feed, electron-updater cannot download and run upstream's setup over this copy.",
+            "Remove-Item -LiteralPath \"$dir\\resources\\app-update.yml\" -Force -ErrorAction SilentlyContinue"
+        ]
+    },
+    "pre_uninstall": [
+        "# 'scoop update' and 'scoop uninstall' stop here, before anything is removed, if Otto Blockly is running",
+        "# (scripts/common/Test-AppBusy.ps1).",
+        "$busyCheck = Join-Path (Find-BucketDirectory -Name $bucket -Root) 'scripts\\common\\Test-AppBusy.ps1'",
+        "# Without the helper (e.g. the bucket was removed) only warn: uninstalling must stay possible.",
+        "if (!(Test-Path -LiteralPath $busyCheck)) { warn \"Cannot check whether Otto Blockly is running: '$($busyCheck -replace [regex]::Escape($env:USERPROFILE), '%USERPROFILE%')' is missing.\"; return }",
+        "$busy = @(& $busyCheck -ProcessName 'ottoblockly', 'arduino-cli')",
+        "if ($busy) { error \"Otto Blockly is running. Close it and try again:`n  $($busy -join \"`n  \")\"; break }"
+    ],
+    "shortcuts": [
+        [
+            "ottoblockly.exe",
+            "Otto Blockly"
+        ]
+    ],
+    "persist": "config.json",
+    "suggest": {
+        "CH340/CH341 driver": "gesu/WCH-CH341SER-Driver",
+        "CP210x driver": "gesu/SiLabs-CP210x-Driver"
+    },
+    "checkver": {
+        "github": "https://github.com/OttoDIY/blockly"
+    },
+    "autoupdate": {
+        "url": "https://github.com/OttoDIY/blockly/releases/download/v$version/OttoBlockly.Setup.$version.exe#/dl.7z"
+    }
+}

@@ -1,0 +1,73 @@
+{
+    "version": "11.5.0.417",
+    "description": "Silicon Labs CP210x USB-serial (VCP) driver (11.5.0.417, from Microsoft Update Catalog): COM ports of the CP2102, CP2104, CP2105, CP2108 and other CP210x chips on ESP32 DevKits, NodeMCU and USB-UART adapters.",
+    "homepage": "https://www.catalog.update.microsoft.com/Search.aspx?q=Silicon%20Laboratories%20Inc.%20Ports%20Driver%20Update%2011.5.0.417",
+    "license": {
+        "identifier": "Proprietary",
+        "url": "https://www.catalog.update.microsoft.com/Search.aspx?q=Silicon%20Laboratories%20Inc.%20Ports%20Driver%20Update%2011.5.0.417"
+    },
+    "notes": [
+        "Global install only, from an elevated shell: scoop install -g gesu/SiLabs-CP210x-Driver",
+        "",
+        "Adds Silicon Labs' silabser.inf (CP210x Universal Windows Driver 11.5.0.417, December 2025, signed through WHQL) to the Windows",
+        "driver store with pnputil: USB\\VID_10C4&PID_EA60 (CP2102, CP2104 and others), EA63, EA70 (CP2105), EA71 (CP2108), EA7A and EA7B.",
+        "Windows 10 1803 or later; x86, x64, ARM and ARM64.",
+        "'scoop uninstall -g' removes only the driver packages this install added, also from the devices that use them."
+    ],
+    "architecture": {
+        "64bit": {
+            "url": "https://catalog.s.download.windowsupdate.com/c/msdownload/update/driver/drvs/2026/02/3bc68c22-eb83-4383-b451-4c581d06d3fb_6092f1062939e09f524b5d8e9108530f7f516f13.cab#/dl.7z",
+            "hash": "7ea8a03769a05c7bb78718c360b5079be354ed6437623408d51b9c1e8f5a122a"
+        },
+        "32bit": {
+            "url": "https://catalog.s.download.windowsupdate.com/c/msdownload/update/driver/drvs/2026/02/3bc68c22-eb83-4383-b451-4c581d06d3fb_6092f1062939e09f524b5d8e9108530f7f516f13.cab#/dl.7z",
+            "hash": "7ea8a03769a05c7bb78718c360b5079be354ed6437623408d51b9c1e8f5a122a"
+        },
+        "arm64": {
+            "url": "https://catalog.s.download.windowsupdate.com/c/msdownload/update/driver/drvs/2026/02/3bc68c22-eb83-4383-b451-4c581d06d3fb_6092f1062939e09f524b5d8e9108530f7f516f13.cab#/dl.7z",
+            "hash": "7ea8a03769a05c7bb78718c360b5079be354ed6437623408d51b9c1e8f5a122a"
+        }
+    },
+    "pre_install": [
+        "if (!(is_admin)) { error \"$app installs a driver: run this from an elevated shell.\"; break }",
+        "if (!$global) { error \"$app installs a driver for every user: install it globally, 'scoop install -g gesu/$app'.\"; break }",
+        "if (!(Test-Path \"$dir\\silabser.inf\")) { error \"silabser.inf is missing from the download of $app $version.\"; break }"
+    ],
+    "installer": {
+        "script": [
+            "# Windows keeps a published copy of each third-party INF as %windir%\\INF\\oem<N>.inf. The packages this install adds",
+            "# are the oem<N>.inf names that appear; each is remembered with its catalog, so uninstall removes only those.",
+            "$before = @(Get-ChildItem \"$env:windir\\INF\\oem*.inf\" -ErrorAction SilentlyContinue | ForEach-Object Name)",
+            "& pnputil.exe /add-driver \"$dir\\silabser.inf\" /install | Out-Host",
+            "$rc = $LASTEXITCODE",
+            "# 3010: a reboot is needed; 259: added, but no connected device matched it.",
+            "if ($rc -notin 0, 259, 3010) { error \"pnputil failed with exit code $rc, the CP210x driver was not added.\"; break }",
+            "if ($rc -eq 3010) { warn 'Reboot to finish installing the driver.' }",
+            "$added = @(Get-ChildItem \"$env:windir\\INF\\oem*.inf\" -ErrorAction SilentlyContinue | Where-Object { $_.Name -notin $before } | ForEach-Object {",
+            "  $cat = (Select-String -LiteralPath $_.FullName -Pattern '^\\s*CatalogFile[^=]*=\\s*(\\S+)' | Select-Object -First 1).Matches.Groups[1].Value",
+            "  \"$($_.Name)|$cat\"",
+            "})",
+            "if (!(Test-Path $persist_dir)) { New-Item $persist_dir -ItemType Directory | Out-Null }",
+            "if ($added) { Add-Content \"$persist_dir\\published-inf.txt\" -Value $added }",
+            "else { info 'The CP210x driver was already in the driver store; scoop uninstall will not remove that copy.' }"
+        ]
+    },
+    "uninstaller": {
+        "script": [
+            "if (!(is_admin)) { error \"$app removes a driver: run this from an elevated shell.\"; break }",
+            "# On update the new version adds its own package; only a real uninstall removes drivers.",
+            "if ($cmd -ne 'uninstall') { return }",
+            "$list = \"$persist_dir\\published-inf.txt\"",
+            "if (!(Test-Path $list)) { info 'Scoop added no driver package, so there is nothing to remove.'; return }",
+            "foreach ($line in Get-Content $list) {",
+            "  $inf, $cat = $line -split '\\|', 2",
+            "  $path = \"$env:windir\\INF\\$inf\"",
+            "  # oem<N>.inf names are reused after a delete: remove the file only if it still names the same catalog.",
+            "  if (!(Test-Path $path) -or !(Select-String -LiteralPath $path -Pattern ('^\\s*CatalogFile[^=]*=\\s*' + [regex]::Escape($cat)) -Quiet)) { continue }",
+            "  & pnputil.exe /delete-driver $inf /uninstall | Out-Host",
+            "  if ($LASTEXITCODE -notin 0, 3010) { warn \"pnputil could not remove $inf (exit code $LASTEXITCODE); remove it with DriverStore-Explorer.\" }",
+            "}",
+            "Remove-Item $list -Force"
+        ]
+    }
+}

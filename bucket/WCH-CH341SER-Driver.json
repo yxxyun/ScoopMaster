@@ -1,0 +1,73 @@
+{
+    "version": "3.9.2024.9",
+    "description": "WCH CH340/CH341 USB-serial driver (CH341SER 3.9.2024.9, from Microsoft Update Catalog): COM ports of the CH340 and CH341 chips on most Arduino clones, ESP8266 and ESP32 boards and USB-UART adapters.",
+    "homepage": "https://www.catalog.update.microsoft.com/Search.aspx?q=wch.cn%20Ports%203.9.2024.9",
+    "license": {
+        "identifier": "Proprietary",
+        "url": "https://www.catalog.update.microsoft.com/Search.aspx?q=wch.cn%20Ports%203.9.2024.9"
+    },
+    "notes": [
+        "Global install only, from an elevated shell: scoop install -g gesu/WCH-CH341SER-Driver",
+        "",
+        "Adds WCH's CH341SER.INF (CH341SER 3.9.2024.9, September 2024, signed through WHQL) to the Windows driver store with pnputil:",
+        "USB\\VID_1A86&PID_7523 (CH340), PID_5523 (CH341), PID_7522 (CH340K), PID_E523 (CH330) and VID_4348&PID_5523. x86, x64 and ARM64.",
+        "The CH343, CH9102 and CH342/CH344 chips need WCH's other drivers (CH343SER, CH9344SER), not this one.",
+        "'scoop uninstall -g' removes only the driver packages this install added, also from the devices that use them."
+    ],
+    "architecture": {
+        "64bit": {
+            "url": "https://catalog.s.download.windowsupdate.com/c/msdownload/update/driver/drvs/2024/12/d148221c-a849-4521-adab-75fe4eeaae9f_a88ef9d328c06688d2addaac6e1a501465c88326.cab#/dl.7z",
+            "hash": "e0ad5d1fbca18e20b3a7a6befacabdc7238c95a6adbffa53e1b24614f2674929"
+        },
+        "32bit": {
+            "url": "https://catalog.s.download.windowsupdate.com/c/msdownload/update/driver/drvs/2024/12/d148221c-a849-4521-adab-75fe4eeaae9f_a88ef9d328c06688d2addaac6e1a501465c88326.cab#/dl.7z",
+            "hash": "e0ad5d1fbca18e20b3a7a6befacabdc7238c95a6adbffa53e1b24614f2674929"
+        },
+        "arm64": {
+            "url": "https://catalog.s.download.windowsupdate.com/c/msdownload/update/driver/drvs/2024/12/d148221c-a849-4521-adab-75fe4eeaae9f_a88ef9d328c06688d2addaac6e1a501465c88326.cab#/dl.7z",
+            "hash": "e0ad5d1fbca18e20b3a7a6befacabdc7238c95a6adbffa53e1b24614f2674929"
+        }
+    },
+    "pre_install": [
+        "if (!(is_admin)) { error \"$app installs a driver: run this from an elevated shell.\"; break }",
+        "if (!$global) { error \"$app installs a driver for every user: install it globally, 'scoop install -g gesu/$app'.\"; break }",
+        "if (!(Test-Path \"$dir\\CH341SER.INF\")) { error \"CH341SER.INF is missing from the download of $app $version.\"; break }"
+    ],
+    "installer": {
+        "script": [
+            "# Windows keeps a published copy of each third-party INF as %windir%\\INF\\oem<N>.inf. The packages this install adds",
+            "# are the oem<N>.inf names that appear; each is remembered with its catalog, so uninstall removes only those.",
+            "$before = @(Get-ChildItem \"$env:windir\\INF\\oem*.inf\" -ErrorAction SilentlyContinue | ForEach-Object Name)",
+            "& pnputil.exe /add-driver \"$dir\\CH341SER.INF\" /install | Out-Host",
+            "$rc = $LASTEXITCODE",
+            "# 3010: a reboot is needed; 259: added, but no connected device matched it.",
+            "if ($rc -notin 0, 259, 3010) { error \"pnputil failed with exit code $rc, the CH341SER driver was not added.\"; break }",
+            "if ($rc -eq 3010) { warn 'Reboot to finish installing the driver.' }",
+            "$added = @(Get-ChildItem \"$env:windir\\INF\\oem*.inf\" -ErrorAction SilentlyContinue | Where-Object { $_.Name -notin $before } | ForEach-Object {",
+            "  $cat = (Select-String -LiteralPath $_.FullName -Pattern '^\\s*CatalogFile[^=]*=\\s*(\\S+)' | Select-Object -First 1).Matches.Groups[1].Value",
+            "  \"$($_.Name)|$cat\"",
+            "})",
+            "if (!(Test-Path $persist_dir)) { New-Item $persist_dir -ItemType Directory | Out-Null }",
+            "if ($added) { Add-Content \"$persist_dir\\published-inf.txt\" -Value $added }",
+            "else { info 'The CH341SER driver was already in the driver store; scoop uninstall will not remove that copy.' }"
+        ]
+    },
+    "uninstaller": {
+        "script": [
+            "if (!(is_admin)) { error \"$app removes a driver: run this from an elevated shell.\"; break }",
+            "# On update the new version adds its own package; only a real uninstall removes drivers.",
+            "if ($cmd -ne 'uninstall') { return }",
+            "$list = \"$persist_dir\\published-inf.txt\"",
+            "if (!(Test-Path $list)) { info 'Scoop added no driver package, so there is nothing to remove.'; return }",
+            "foreach ($line in Get-Content $list) {",
+            "  $inf, $cat = $line -split '\\|', 2",
+            "  $path = \"$env:windir\\INF\\$inf\"",
+            "  # oem<N>.inf names are reused after a delete: remove the file only if it still names the same catalog.",
+            "  if (!(Test-Path $path) -or !(Select-String -LiteralPath $path -Pattern ('^\\s*CatalogFile[^=]*=\\s*' + [regex]::Escape($cat)) -Quiet)) { continue }",
+            "  & pnputil.exe /delete-driver $inf /uninstall | Out-Host",
+            "  if ($LASTEXITCODE -notin 0, 3010) { warn \"pnputil could not remove $inf (exit code $LASTEXITCODE); remove it with DriverStore-Explorer.\" }",
+            "}",
+            "Remove-Item $list -Force"
+        ]
+    }
+}

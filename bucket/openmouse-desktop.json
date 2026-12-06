@@ -1,33 +1,84 @@
 {
-  "version": "0.0.29",
-  "description": "Desktop application for configuring supported mice.",
-  "homepage": "https://github.com/OpenMouse-Project/Desktop",
-  "license": "Unknown",
-  "architecture": {
-    "64bit": {
-      "url": "https://github.com/OpenMouse-Project/Desktop/releases/download/v0.0.29/OpenMouse.Desktop_0.0.29_x64-setup.exe#/dl.7z",
-      "hash": "f8852cf17d79ce6ee28f6cfbdfde480797d9cfa8a00819f15c98eee0e6c6c56e"
-    }
-  },
-  "pre_install": [
-    "Remove-Item -LiteralPath \"$dir\\`$PLUGINSDIR\" -Recurse -Force",
-    "Remove-Item -LiteralPath \"$dir\\uninstall.exe\" -Force"
-  ],
-  "bin": "openmouse-desktop.exe",
-  "shortcuts": [
-    [
-      "openmouse-desktop.exe",
-      "OpenMouse Desktop"
-    ]
-  ],
-  "checkver": {
-    "github": "https://github.com/OpenMouse-Project/Desktop"
-  },
-  "autoupdate": {
+    "version": "1.3.1",
+    "description": "Native desktop app for configuring supported gaming mice and keyboards",
+    "homepage": "https://github.com/OpenMouse-Project/Desktop",
+    "license": "AGPL-3.0-or-later",
     "architecture": {
-      "64bit": {
-        "url": "https://github.com/OpenMouse-Project/Desktop/releases/download/v$version/OpenMouse.Desktop_$version_x64-setup.exe#/dl.7z"
-      }
-    }
-  }
+        "64bit": {
+            "url": "https://github.com/OpenMouse-Project/Desktop/releases/download/v1.3.1/OpenMouseDesktopSetup.exe",
+            "hash": "2de4c0888b226e51db38af805a923978c97d3eda61a6e5c3c0e8cf12d1f53e08",
+            "bin": [
+                [
+                    "OpenMouse Desktop.exe",
+                    "openmouse-desktop"
+                ]
+            ]
+        }
+    },
+    "installer": {
+        "script": [
+            "$ErrorActionPreference = 'Stop'",
+            "if ($global) { throw 'OpenMouse Desktop Scoop integration supports per-user installs only; do not use scoop install -g.' }",
+            "$setup = Join-Path $dir 'OpenMouseDesktopSetup.exe'",
+            "$registryPath = 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\OpenMouseDesktop'",
+            "$hadRegistryKey = Test-Path -LiteralPath $registryPath",
+            "$oldInstallLocation = $null",
+            "if ($hadRegistryKey) { $oldInstallLocation = (Get-ItemProperty -LiteralPath $registryPath -Name 'InstallLocation' -ErrorAction SilentlyContinue).InstallLocation }",
+            "$targetDir = [System.IO.Path]::GetFullPath($dir).TrimEnd('\\')",
+            "$appRoot = [System.IO.Path]::GetFullPath((Split-Path -Parent $targetDir)).TrimEnd('\\')",
+            "if ($oldInstallLocation) {",
+            "    $oldDir = [System.IO.Path]::GetFullPath($oldInstallLocation).TrimEnd('\\')",
+            "    $oldDirParent = [System.IO.Path]::GetFullPath((Split-Path -Parent $oldDir)).TrimEnd('\\')",
+            "    if (-not [string]::Equals($oldDirParent, $appRoot, [System.StringComparison]::OrdinalIgnoreCase)) { throw 'OpenMouse Desktop is already installed outside this Scoop package. Uninstall the existing copy first.' }",
+            "}",
+            "try {",
+            "    New-Item -Path $registryPath -Force | Out-Null",
+            "    New-ItemProperty -LiteralPath $registryPath -Name 'InstallLocation' -Value $targetDir -PropertyType String -Force | Out-Null",
+            "    $process = Start-Process -FilePath $setup -ArgumentList '--update' -Wait -PassThru",
+            "    if ($process.ExitCode -ne 0) { throw \"OpenMouse Desktop setup failed with exit code $($process.ExitCode).\" }",
+            "    if (-not (Test-Path -LiteralPath (Join-Path $targetDir 'OpenMouse Desktop.exe') -PathType Leaf)) { throw 'Setup did not create OpenMouse Desktop.exe in the Scoop version directory.' }",
+            "    New-ItemProperty -LiteralPath $registryPath -Name 'NoRemove' -Value 1 -PropertyType DWord -Force | Out-Null",
+            "    New-ItemProperty -LiteralPath $registryPath -Name 'SystemComponent' -Value 1 -PropertyType DWord -Force | Out-Null",
+            "} catch {",
+            "    if ($oldInstallLocation) { Set-ItemProperty -LiteralPath $registryPath -Name 'InstallLocation' -Value $oldInstallLocation }",
+            "    elseif ($hadRegistryKey) { Remove-ItemProperty -LiteralPath $registryPath -Name 'InstallLocation' -ErrorAction SilentlyContinue }",
+            "    else { Remove-Item -LiteralPath $registryPath -Recurse -Force -ErrorAction SilentlyContinue }",
+            "    throw",
+            "} finally {",
+            "    Remove-Item -LiteralPath $setup -Force -ErrorAction SilentlyContinue",
+            "}"
+        ]
+    },
+    "uninstaller": {
+        "script": [
+            "$ErrorActionPreference = 'Stop'",
+            "Get-Process -Name 'OpenMouse Desktop' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue",
+            "Start-Sleep -Milliseconds 500",
+            "if ($cmd -ne 'update') {",
+            "    $runKey = 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run'",
+            "    if (Test-Path -LiteralPath $runKey) { Remove-ItemProperty -LiteralPath $runKey -Name 'OpenMouse Desktop' -ErrorAction SilentlyContinue }",
+            "    $uninstallKey = 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\OpenMouseDesktop'",
+            "    Remove-Item -LiteralPath $uninstallKey -Recurse -Force -ErrorAction SilentlyContinue",
+            "    $startMenuLink = Join-Path $env:APPDATA 'Microsoft\\Windows\\Start Menu\\Programs\\OpenMouse Desktop.lnk'",
+            "    $desktopLink = Join-Path ([Environment]::GetFolderPath('Desktop')) 'OpenMouse Desktop.lnk'",
+            "    Remove-Item -LiteralPath $startMenuLink -Force -ErrorAction SilentlyContinue",
+            "    Remove-Item -LiteralPath $desktopLink -Force -ErrorAction SilentlyContinue",
+            "}"
+        ]
+    },
+    "checkver": "github",
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/OpenMouse-Project/Desktop/releases/download/v$version/OpenMouseDesktopSetup.exe"
+            }
+        }
+    },
+    "notes": [
+        "This is a Scoop integration for the upstream custom Rust installer, not an upstream portable build.",
+        "Install in the current user's Scoop only; global installs are not supported because the upstream installer writes HKCU registry entries.",
+        "The manifest rejects an existing non-Scoop installation rather than replacing it. Uninstall that copy first.",
+        "Use Scoop to update this package. The app's own updater can change files inside the active Scoop version directory.",
+        "Scoop uninstall preserves OpenMouse user data under %APPDATA%\\openmouse and %LOCALAPPDATA%\\openmouse."
+    ]
 }
