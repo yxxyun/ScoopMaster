@@ -1,55 +1,79 @@
 {
     "version": "1.9.4",
-    "description": "🩵 A free, open-source app store for developers' releases on GitHub, Codeberg & Forgejo — browse, discover, and install apps with one click. Formerly GitHub Store.",
-    "homepage": "https://www.github-store.org/",
-    "license": {
-        "identifier": "Apache-2.0 license",
-        "url": "https://github.com/kurikomi-labs/komi-store#Apache-2.0-1-ov-file"
-    },
+    "description": "Open-source app store for GitHub releases: discover, install, and auto-update open-source apps",
+    "homepage": "https://komistore.app/",
+    "license": "Apache-2.0",
+    "notes": [
+        "用户数据在 %APPDATA%\\Komi-Store（Compose Desktop：github_store.db、preferences、window-state.json）。本清单在安装时把该目录接到 persist\\komi-store\\userdata（目录 junction），所以 scoop update 与 scoop uninstall（不带 -p）都不会丢数据；加 -p 才会连数据一起删。",
+        "日志写在 %LOCALAPPDATA%\\Komi-Store\\logs，属于可再生的诊断信息，不持久化。",
+        "首次安装时如果 %APPDATA%\\Komi-Store 已存在真实数据（官网安装版留下的），安装脚本会把整份目录搬进 persist\\komi-store\\userdata 再用链接接上；如果 persist 里已有数据，旧目录会改名为 %APPDATA%\\Komi-Store.old-<时间戳> 保留，由你决定是否合并。"
+    ],
     "architecture": {
         "64bit": {
-            "url": "https://github.com/kurikomi-labs/komi-store/releases/download/v1.9.4/Komi-Store-1.9.4.msi",
-            "hash": "1fae8a17182c3ce0897377c352ea66e61103b6c3a9c4d748aeb208cfd7d556c8"
+            "url": "https://github.com/komi-store/komi-store/releases/download/v1.9.4/Komi-Store-1.9.4-windows-portable.zip",
+            "hash": "ba3249600cd2f4d9fe42225d849386a317b4fe841086fb370983a957d5eee774"
         }
     },
-    "innosetup": true,
-    "pre_install": [
-        "Copy-Item \"$dir\\Komi-Store\\*\" \"$dir\" -Force -Recurse",
-        "Remove-Item \"$dir\\Komi-Store\" -Force -Recurse"
-    ],
-    "installer": {
-        "script": [
-            "# handle runtime cache",
-            "Import-Module $(Join-Path $(Find-BucketDirectory -Root -Name apps) scripts/AppsUtils.psm1)",
-            "Mount-ExternalRuntimeData -Source \"$persist_dir\\appdata\" -Target \"$env:LOCALAPPDATA\\GitHub-Store\"",
-            "Mount-ExternalRuntimeData -Source \"$persist_dir\\userdata\" -Target \"$env:APPDATA\\GitHub-Store\"",
-            "Remove-Module -Name AppsUtils"
-        ]
-    },
-    "uninstaller": {
-        "script": [
-            "Import-Module $(Join-Path $(Find-BucketDirectory -Root -Name apps) scripts/AppsUtils.psm1)",
-            "Dismount-ExternalRuntimeData -Target \"$env:LOCALAPPDATA\\GitHub-Store\"",
-            "Dismount-ExternalRuntimeData -Target \"$env:APPDATA\\GitHub-Store\"",
-            "Remove-Module -Name AppsUtils"
-        ]
-    },
-    "bin": "Komi-Store.exe",
+    "extract_dir": "Komi-Store",
     "shortcuts": [
         [
             "Komi-Store.exe",
             "Komi Store"
         ]
     ],
+    "persist": "userdata",
+    "post_install": [
+        "$ErrorActionPreference = 'Stop'",
+        "# Komi Store 把数据库、偏好与窗口状态写在 %APPDATA%\\Komi-Store；接到 persist 后升级/卸载（不带 -p）不丢数据",
+        "# 链接与安装目录、启动入口无关，快捷方式/直接运行 exe 读的是同一份数据；每次升级重跑本脚本，已接好则跳过",
+        "$target = \"$persist_dir\\userdata\"",
+        "$link = \"$env:APPDATA\\Komi-Store\"",
+        "if (-not (Test-Path $target)) { New-Item $target -ItemType Directory -Force | Out-Null }",
+        "$item = Get-Item $link -Force -ErrorAction SilentlyContinue",
+        "$linked = $null",
+        "if ($item.LinkType) { $linked = (Resolve-Path -Path @($item.Target)[0] -ErrorAction SilentlyContinue).Path }",
+        "if ($linked -eq (Resolve-Path -Path $target).Path) {",
+        "    info '[Link]: %APPDATA%\\Komi-Store 已接到 persist\\komi-store\\userdata，跳过'",
+        "} elseif ($linked) {",
+        "    warn \"[Link]: %APPDATA%\\Komi-Store 已是指向 $linked 的链接，保持不动（数据不落在 persist，本清单的持久化对它不生效）\"",
+        "} else {",
+        "    if ($item.LinkType) {",
+        "        # 断链：链接本身不是数据，摘掉重建",
+        "        Remove-Item -Path $link -Recurse -Force",
+        "    } elseif ($item) {",
+        "        # 真实的旧数据目录（官网安装版留下的）",
+        "        if (Get-ChildItem $target -Force) {",
+        "            Move-Item -Path $link -Destination \"$link.old-$(Get-Date -Format yyyyMMddHHmmss)\" -Force",
+        "            warn '[Link]: %APPDATA%\\Komi-Store 里有旧数据而 persist 中已有数据，旧目录已改名保留，需要的话请手工合并'",
+        "        } else {",
+        "            Remove-Item -Path $target -Recurse -Force",
+        "            Move-Item -Path $link -Destination $target -Force",
+        "        }",
+        "    }",
+        "    New-Item -Path $link -ItemType Junction -Value $target | Out-Null",
+        "    info \"[Link]: %APPDATA%\\Komi-Store -> $target\"",
+        "}"
+    ],
+    "uninstaller": {
+        "script": [
+            "# 只摘掉指向本清单 persist 的链接（数据本身留在 persist\\komi-store\\userdata，重装会重新接上）；指向别处的链接不动",
+            "$link = \"$env:APPDATA\\Komi-Store\"",
+            "$item = Get-Item $link -Force -ErrorAction SilentlyContinue",
+            "$linked = $null",
+            "if ($item.LinkType) { $linked = (Resolve-Path -Path @($item.Target)[0] -ErrorAction SilentlyContinue).Path }",
+            "if ($linked -eq \"$persist_dir\\userdata\") {",
+            "    Remove-Item -Path $link -Recurse -Force",
+            "    info '[Link]: 已摘除 %APPDATA%\\Komi-Store 链接，数据仍在 persist\\komi-store\\userdata'",
+            "}"
+        ]
+    },
     "checkver": {
-        "github": "https://api.github.com/repos/kurikomi-labs/komi-store/releases",
-        "jp": "$[0].assets[*].browser_download_url",
-        "regex": "/releases/download/v([\\d.]+)"
+        "github": "https://github.com/komi-store/komi-store"
     },
     "autoupdate": {
         "architecture": {
             "64bit": {
-                "url": "https://github.com/kurikomi-labs/komi-store/releases/download/v$version/Komi-Store-$version.msi"
+                "url": "https://github.com/komi-store/komi-store/releases/download/v$version/Komi-Store-$version-windows-portable.zip"
             }
         }
     }
