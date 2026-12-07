@@ -1,0 +1,44 @@
+{
+    "version": "5.28.3",
+    "description": "Free, open-source all-in-one PC care for Windows. Keeps RAM free, cleans junk, removes programs completely, checks your security, includes a free VPN, and explains every program in plain words.",
+    "homepage": "https://bmjsoftware.github.io/yumram/",
+    "license": "GPL-3.0-or-later",
+    "notes": [
+        "YUMRAM keeps its settings, undo backups, threat rules, quarantine and ClamAV next to YUMRAM.exe. This bucket moves them to $persist_dir before each update or uninstall, and back after, so they survive 'scoop update'.",
+        "YUMRAM can also update itself from GitHub. Either way works."
+    ],
+    "url": "https://github.com/bmjsoftware/YumRam/releases/download/v5.28.3/YUMRAM-5.28.3.zip",
+    "hash": "f58dc74e168026453bb23d512a98ff8ea2aff0bb85c5f1b26144aee879fb817d",
+    "pre_install": [
+        "$saved = persistdir $app $global",
+        "if (Test-Path $saved) {",
+        "    Get-ChildItem $saved -File | Copy-Item -Destination $dir -Force",
+        "    foreach ($d in 'uninstall-backups', 'threat-db', 'clamav', 'scan-quarantine') {",
+        "        if (Test-Path \"$saved\\$d\") { Move-Item \"$saved\\$d\" \"$dir\\$d\" -Force }",
+        "    }",
+        "}"
+    ],
+    "pre_uninstall": [
+        "$saved = persistdir $app $global",
+        "$data = Get-ChildItem $dir -File | Where-Object { $_.Extension -in '.json', '.txt', '.dat' }",
+        "$dirs = @('uninstall-backups', 'threat-db', 'clamav', 'scan-quarantine') | Where-Object { Test-Path \"$dir\\$_\" }",
+        "if ($data -or $dirs) { New-Item $saved -ItemType Directory -Force | Out-Null }",
+        "if ($data) { $data | Copy-Item -Destination $saved -Force }",
+        "foreach ($d in $dirs) {",
+        "    if (Test-Path \"$saved\\$d\") { Remove-Item \"$saved\\$d\" -Recurse -Force }",
+        "    Move-Item \"$dir\\$d\" \"$saved\\$d\"",
+        "}"
+    ],
+    "shortcuts": [
+        [
+            "YUMRAM.exe",
+            "YUMRAM"
+        ]
+    ],
+    "checkver": {
+        "github": "https://github.com/bmjsoftware/YumRam"
+    },
+    "autoupdate": {
+        "url": "https://github.com/bmjsoftware/YumRam/releases/download/v$version/YUMRAM-$version.zip"
+    }
+}

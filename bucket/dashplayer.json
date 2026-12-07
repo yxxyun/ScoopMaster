@@ -1,26 +1,54 @@
 {
     "version": "6.28.0",
-    "description": "A vedio player just for learning English.",
+    "description": "Video player tailored for English learners",
     "homepage": "https://github.com/solidSpoon/DashPlayer",
     "license": "MIT",
-    "url": "https://github.com/solidSpoon/DashPlayer/releases/download/v6.28.0/DashPlayer-6.28.0.setup.exe",
-    "hash": "72326f13d1949f15f21606747742070e1f2455586b2cfb582b5717fbeac5d1b5",
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/solidSpoon/DashPlayer/releases/download/v6.28.0/DashPlayer-6.28.0.Setup.exe",
+            "hash": "72326f13d1949f15f21606747742070e1f2455586b2cfb582b5717fbeac5d1b5"
+        }
+    },
     "installer": {
         "script": [
             "Expand-7zipArchive -Path \"$dir\\$fname\" -Removal",
-            "Expand-7zipArchive \"$dir\\dashplayer-$version-full.nupkg\" -ExtractDir 'lib\\net45' -Removal | Out-Null"
+            "Expand-7zipArchive -Path \"$dir\\dashplayer-$version-full.nupkg\" -ExtractDir 'lib\\net45' -Removal | Out-Null",
+            ". \"$bucketsdir\\$bucket\\scripts\\utils.ps1\"",
+            "New-PersistDirectory \"$env:AppData\\DashPlayer\" \"$persist_dir\\AppData\" -Migrate"
         ]
     },
-    "bin": "dash-player.exe",
     "shortcuts": [
         [
-            "dash-player.exe",
+            "dashplayer.exe",
             "DashPlayer"
         ]
     ],
-    "checkver": "github",
-    "autoupdate": {
-        "url": "https://github.com/solidSpoon/DashPlayer/releases/download/v$version/DashPlayer-$version.setup.exe"
+    "pre_uninstall": [
+        "$bucket = $install.bucket",
+        ". \"$bucketsdir\\$bucket\\scripts\\utils.ps1\"",
+        "Remove-Junction \"$env:AppData\\DashPlayer\""
+    ],
+    "checkver": {
+        "script": [
+            "$headers = @{ 'User-Agent' = 'Scoop' }",
+            "$token = if (Get-Command Get-GitHubToken -ErrorAction SilentlyContinue) { Get-GitHubToken }",
+            "if ($token) { $headers['Authorization'] = \"Bearer $token\" }",
+            "$releases = Invoke-RestMethod -Headers $headers -Uri 'https://api.github.com/repos/solidSpoon/DashPlayer/releases?per_page=100'",
+            "$release = $releases | Where-Object { -not $_.draft -and -not $_.prerelease -and $_.assets.name -contains \"DashPlayer-$($_.tag_name -replace '^v', '').Setup.exe\" } | Select-Object -First 1",
+            "if (-not $release) { return }",
+            "Write-Output ($release.tag_name -replace '^v', '')"
+        ],
+        "regex": "([\\d.]+)"
     },
-    "notes": "See homepage for how to use it."
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/solidSpoon/DashPlayer/releases/download/v$version/DashPlayer-$version.Setup.exe"
+            }
+        },
+        "hash": {
+            "url": "https://api.github.com/repos/solidSpoon/DashPlayer/releases/tags/v$version",
+            "jsonpath": "$.assets[?(@.name=='DashPlayer-$version.Setup.exe')].digest"
+        }
+    }
 }

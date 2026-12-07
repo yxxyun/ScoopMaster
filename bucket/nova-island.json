@@ -1,16 +1,18 @@
 {
-    "version": "1.11.0",
-    "description": "Windows Dynamic Island overlay with media controls, notifications, downloads, prayer times, and desktop widgets.",
+    "version": "1.12.3",
+    "description": "Native Windows Dynamic Island overlay built from the upstream Rust source; portable Scoop package.",
     "homepage": "https://github.com/NOVA-TECH-KIT/nova-island",
     "license": {
         "identifier": "GPL-3.0-only",
-        "url": "https://github.com/NOVA-TECH-KIT/nova-island/blob/main/LICENSE"
+        "url": "https://github.com/NOVA-TECH-KIT/nova-island/blob/v1.12.3/LICENSE"
     },
-    "url": "https://github.com/NOVA-TECH-KIT/nova-island/releases/download/v1.11.0/Nova-Setup-1.11.0.exe#/dl.7z",
-    "hash": "3244833d05eff0588bc082f2656ede8104fa1c8498dbeae7c119952c50cbd59d",
+    "url": "https://github.com/kiro5678/kirobucket/releases/download/nova-island-v1.12.3-portable/Nova-Island-1.12.3-portable.zip",
+    "hash": "24651f8abf5c6aadc63eed1c811f8b9f24786a34970ebb662578ae53abb93b1e",
     "pre_install": [
-        "if (!(Test-Path \"$dir\\Nova Island.exe\" -PathType Leaf)) { throw 'Nova Island.exe was not extracted into the Scoop version directory.' }",
-        "Remove-Item \"$dir\\`$*\", \"$dir\\Uninstall*\" -Force -Recurse -ErrorAction SilentlyContinue"
+        "$uninstallKey = 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\a9c08701-fc32-5535-8c18-9dda7436a24c'",
+        "if (Test-Path -LiteralPath $uninstallKey) { throw 'A separate Nova Island installation is registered. Remove it first to avoid conflicting installations.' }",
+        "$running = Get-Process -Name 'Nova Island' -ErrorAction SilentlyContinue",
+        "if ($running) { throw 'Nova Island is currently running. Close it before installing or updating the Scoop-managed copy.' }"
     ],
     "post_install": [
         "$settingsDir = Join-Path $env:APPDATA 'dynamic-nova'",
@@ -23,6 +25,17 @@
         "}",
         "$features['autoUpdate'] = $false",
         "[System.IO.File]::WriteAllText($featuresPath, ($features | ConvertTo-Json -Depth 100), [System.Text.UTF8Encoding]::new($false))"
+    ],
+    "pre_uninstall": [
+        "$runKey = 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run'",
+        "$runName = 'electron.app.Nova Island'",
+        "$runKeyItem = Get-Item -LiteralPath $runKey -ErrorAction SilentlyContinue",
+        "$runValue = if ($runKeyItem) { $runKeyItem.GetValue($runName) } else { $null }",
+        "$expected = [System.IO.Path]::GetFullPath((Join-Path $dir 'Nova Island.exe'))",
+        "if ($runValue) {",
+        "    $actual = ([string]$runValue).Trim([char]34)",
+        "    try { if ([System.IO.Path]::GetFullPath($actual) -ieq $expected) { Remove-ItemProperty -Path $runKey -Name $runName -ErrorAction SilentlyContinue } } catch {}",
+        "}"
     ],
     "bin": [
         [
@@ -41,10 +54,11 @@
         "regex": "v(?<version>[\\d.]+)"
     },
     "autoupdate": {
-        "url": "https://github.com/NOVA-TECH-KIT/nova-island/releases/download/v$version/Nova-Setup-$version.exe#/dl.7z",
+        "url": "https://github.com/kiro5678/kirobucket/releases/download/nova-island-v$version-portable/Nova-Island-$version-portable.zip",
         "hash": {
-            "url": "https://api.github.com/repos/NOVA-TECH-KIT/nova-island/releases/tags/v$version",
-            "jsonpath": "$.assets[?(@.name == 'Nova-Setup-$version.exe')].digest"
+            "mode": "json",
+            "url": "https://api.github.com/repos/kiro5678/kirobucket/releases/tags/nova-island-v$version-portable",
+            "jsonpath": "$.assets[?(@.name == 'Nova-Island-$version-portable.zip')].digest"
         }
     }
 }

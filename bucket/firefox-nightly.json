@@ -1,54 +1,125 @@
 {
-    "version": "164.0a1.20261206212759",
-    "description": "Nightly builds of Firefox: the popular open source web browser.",
-    "homepage": "https://www.mozilla.org/en-US/firefox/nightly/",
+    "version": "164.0a1.20261207095226",
+    "description": "Firefox Nightly: Mozilla's web browser, daily builds. English (en-US); profile in Scoop's persist folder.",
+    "homepage": "https://github.com/Gesugao-san/scoop-bucket/blob/HEAD/docs/packages/firefox-nightly.md",
     "license": "MPL-2.0",
     "notes": [
-        "To set profile 'Scoop-Nightly' as *DEFAULT*, or profiles/settings was lost after update:",
-        "  - Run 'Firefox Nightly Profile Manager', choose 'Scoop-Nightly' then click 'Start Nightly'.",
-        "  - Visit 'about:profiles' page in Firefox Nightly to check *DEFAULT* profile.",
-        "For details: https://support.mozilla.org/en-US/kb/profile-manager-create-remove-switch-firefox-profiles"
+        "Firefox Nightly's profile (bookmarks, history, tabs, extensions, passwords, settings) is kept in",
+        "%USERPROFILE%\\scoop\\persist\\Firefox-Nightly\\profile and survives updates; the shortcut and the",
+        "'firefox-nightly' command open it directly. On the first install the profile 'default-nightly' of",
+        "Firefox Nightly installed by Mozilla (%APPDATA%\\Mozilla\\Firefox\\profiles.ini) is copied there; the",
+        "installed Firefox and its profile are not touched.",
+        "Coming from Scoop's Extras or Versions bucket: same app name and persist folder, nothing to move.",
+        "",
+        "Firefox's own updater is off (distribution\\policies.json): update with 'scoop update Firefox-Nightly'.",
+        "",
+        "To open links from other programs in this profile, register it as a browser:",
+        "In cmd:",
+        "  reg import \"%USERPROFILE%\\scoop\\apps\\Firefox-Nightly\\current\\install-default-browser.reg\"",
+        "In PowerShell:",
+        "  reg import \"$env:USERPROFILE\\scoop\\apps\\Firefox-Nightly\\current\\install-default-browser.reg\"",
+        "then pick 'Firefox Nightly (Scoop)' in Settings > Apps > Default apps. Do not use the browser's own",
+        "'Make default' button: it registers the browser without the profile folder."
     ],
     "architecture": {
         "64bit": {
-            "url": "https://archive.mozilla.org/pub/firefox/nightly/2026/12/2026-12-06-21-27-59-mozilla-central/firefox-164.0a1.en-US.win64.installer.exe#/dl.7z",
-            "hash": "sha512:f7e0a47f355dec0be00d304da0b5b662b0b46818a179035e581b2e85c271247fb93eac72690ccea7c141e471f5ca9bc50b73490b8b54d2319a413222a0619745"
+            "url": "https://archive.mozilla.org/pub/firefox/nightly/2026/12/2026-12-07-09-52-26-mozilla-central/firefox-164.0a1.en-US.win64.installer.exe#/dl.7z",
+            "hash": "sha512:50afe1781e6c8c139a0f2403293aae3ab7ae81ed5c8c212a399e6b563b6385722b1ae6f1d2c9363e6219860a9bdbd5a7076b5dd039ab255c8c6725a852e7df77"
         },
         "32bit": {
-            "url": "https://archive.mozilla.org/pub/firefox/nightly/2026/12/2026-12-06-21-27-59-mozilla-central/firefox-164.0a1.en-US.win32.installer.exe#/dl.7z",
-            "hash": "sha512:a1092910399b4e0a1effd825ae96a295aad9fa3a40cae638ea733c6435dc999953941abaa1fadb6237ae62a7e9b7f57150920e42e66fe9cf2cbd7e30b8890ab0"
+            "url": "https://archive.mozilla.org/pub/firefox/nightly/2026/12/2026-12-07-09-52-26-mozilla-central/firefox-164.0a1.en-US.win32.installer.exe#/dl.7z",
+            "hash": "sha512:83ddb49f47d69e4ada317c9a6694fe382643dbb3ba259cefcc897bac4b64e65e140dcec4d052ee29a6ffa5994b396f1aa8b80f09d4a9d22917177b9f409f563f"
+        },
+        "arm64": {
+            "url": "https://archive.mozilla.org/pub/firefox/nightly/2026/12/2026-12-07-09-52-26-mozilla-central/firefox-164.0a1.en-US.win64-aarch64.installer.exe#/dl.7z",
+            "hash": "sha512:99414b17597c3f7bd94dd3cd73c84848bec28ab2b86a66a0c85ce703bc31d41d2360342a650488b973f1f3fab2c76d515eed0d3a01f11bab3f39ec9dc2769f2b"
         }
     },
     "extract_dir": "core",
     "post_install": [
-        "firefox-nightly -CreateProfile \"Scoop-Nightly $persist_dir\\profile\"",
+        "# Write the browser registration files from the bucket's templates, with this install's folder",
+        "$templates = Join-Path (Find-BucketDirectory -Name $bucket -Root) \"scripts\\$($app.ToLowerInvariant())\"",
+        "if (Test-Path -LiteralPath $templates -PathType Container) {",
+        "  $app_dir = $dir -replace '\\\\', '\\\\'",
+        "  Get-ChildItem -Path $templates -Filter '*.reg' -File | ForEach-Object {",
+        "    $content = Get-Content -Path $_.FullName -Encoding utf8",
+        "    if ($global) { $content = $content -replace 'HKEY_CURRENT_USER', 'HKEY_LOCAL_MACHINE' }",
+        "    $content -replace '{{app_dir}}', $app_dir | Set-Content -Path \"$dir\\$($_.Name)\" -Encoding unicode",
+        "  }",
+        "} else {",
+        "  warn \"Registry templates not found in '$($templates -replace [regex]::Escape($env:USERPROFILE), '%USERPROFILE%')', registering Firefox Nightly as a browser is unavailable.\"",
+        "}",
+        "",
+        "# Scoop updates this copy: Firefox's own updater would change files inside the version folder.",
+        "$policies = \"$persist_dir\\distribution\\policies.json\"",
+        "if (!(Test-Path -LiteralPath $policies -PathType Leaf)) {",
+        "  New-Item -ItemType Directory -Force -Path (Split-Path $policies) | Out-Null",
+        "  Set-Content -LiteralPath $policies -Value '{ \"policies\": { \"DisableAppUpdate\": true } }' -Encoding ascii",
+        "}",
+        "",
         "$Addition = \"$persist_dir\\addition\"",
-        "if (Test-Path $Addition) {",
+        "if (Test-Path -LiteralPath $Addition) {",
         "  info 'Copying additional items...'",
-        "  Copy-Item -Path $Addition\\* -Destination $dir -Force -Recurse -ErrorAction SilentlyContinue",
+        "  Copy-Item -Path \"$Addition\\*\" -Destination $dir -Force -Recurse -ErrorAction SilentlyContinue",
+        "}",
+        "",
+        "# Copy the profile of Firefox Nightly installed by Mozilla into the empty persist folder; the original stays.",
+        "$data = \"$persist_dir\\profile\"",
+        "$root = \"$env:APPDATA\\Mozilla\\Firefox\"",
+        "$empty = !(Get-ChildItem -LiteralPath $data -Force -ErrorAction SilentlyContinue | Select-Object -First 1)",
+        "if (!$global -and $empty -and (Test-Path -LiteralPath \"$root\\profiles.ini\" -PathType Leaf)) {",
+        "  $profiles = @(); $section = $null",
+        "  foreach ($line in Get-Content -LiteralPath \"$root\\profiles.ini\") {",
+        "    if ($line -match '^\\[(.+)\\]$') { $section = @{ Section = $Matches[1] }; $profiles += $section }",
+        "    elseif ($section -and $line -match '^([^=]+)=(.*)$') { $section[$Matches[1]] = $Matches[2] }",
+        "  }",
+        "  $profiles = $profiles | Where-Object { $_.Section -like 'Profile*' -and $_.Path }",
+        "  $p = $profiles | Where-Object { $_.Name -eq 'default-nightly' } | Select-Object -First 1",
+        "  if ($p) {",
+        "    $old = if ($p.IsRelative -eq '1') { Join-Path $root ($p.Path -replace '/', '\\') } else { $p.Path }",
+        "    $old_shown = $old -replace [regex]::Escape($env:USERPROFILE), '%USERPROFILE%'",
+        "    if (!(Test-Path -LiteralPath $old -PathType Container)) {",
+        "    } elseif (Get-Process -Name 'firefox' -ErrorAction SilentlyContinue) {",
+        "      warn \"Firefox is running, so the profile in '$old_shown' was not copied. Close every Firefox and run: scoop update $app -f\"",
+        "    } else {",
+        "      info \"Copying the profile '$($p.Name)' from '$old_shown' (the original stays in place)...\"",
+        "      robocopy $old $data /E /XF 'parent.lock' 'lock' /R:1 /W:1 /NFL /NDL /NJH /NJS /NP | Out-Null",
+        "      if ($LASTEXITCODE -ge 8) { warn \"Copying the profile failed (robocopy exit code $LASTEXITCODE); the original is untouched.\" }",
+        "      else { info 'Copied: bookmarks, history, open tabs, extensions, passwords and settings.' }",
+        "    }",
+        "  }",
         "}"
     ],
     "bin": [
         [
             "firefox.exe",
-            "firefox-nightly"
+            "firefox-nightly",
+            "-profile \"$dir\\profile\""
         ]
     ],
     "shortcuts": [
         [
             "firefox.exe",
-            "Firefox Nightly"
+            "Firefox Nightly",
+            "-profile \"$dir\\profile\""
         ],
         [
             "firefox.exe",
             "Firefox Nightly Profile Manager",
-            "-P"
+            "-P -no-remote"
         ]
     ],
     "persist": [
         "distribution",
         "profile"
     ],
+    "uninstaller": {
+        "script": [
+            "if ($cmd -eq 'uninstall') {",
+            "  reg import \"$dir\\uninstall-default-browser.reg\" *> $null",
+            "}"
+        ]
+    },
     "checkver": {
         "url": "https://aus5.mozilla.org/update/6/Firefox/60.0/_/WINNT_x86_64-msvc-x64/en-US/nightly/_/_/_/_/update.xml",
         "regex": "appVersion=\"([\\w.]+)\".*?buildID=\"((?<yyyy>\\d{4})(?<mm>\\d{2})(?<dd>\\d{2})(?<hr>\\d{2})(?<mi>\\d{2})(?<se>\\d{2}))",
@@ -59,13 +130,22 @@
             "64bit": {
                 "url": "https://archive.mozilla.org/pub/firefox/nightly/$matchYyyy/$matchMm/$matchYyyy-$matchMm-$matchDd-$matchHr-$matchMi-$matchSe-mozilla-central/firefox-$majorVersion.$minorVersion.en-US.win64.installer.exe#/dl.7z",
                 "hash": {
-                    "url": "$baseurl/firefox-$majorVersion.$minorVersion.en-US.win64.checksums"
+                    "url": "$baseurl/firefox-$majorVersion.$minorVersion.en-US.win64.checksums",
+                    "regex": "$sha512 sha512 \\d+ $basename"
                 }
             },
             "32bit": {
                 "url": "https://archive.mozilla.org/pub/firefox/nightly/$matchYyyy/$matchMm/$matchYyyy-$matchMm-$matchDd-$matchHr-$matchMi-$matchSe-mozilla-central/firefox-$majorVersion.$minorVersion.en-US.win32.installer.exe#/dl.7z",
                 "hash": {
-                    "url": "$baseurl/firefox-$majorVersion.$minorVersion.en-US.win32.checksums"
+                    "url": "$baseurl/firefox-$majorVersion.$minorVersion.en-US.win32.checksums",
+                    "regex": "$sha512 sha512 \\d+ $basename"
+                }
+            },
+            "arm64": {
+                "url": "https://archive.mozilla.org/pub/firefox/nightly/$matchYyyy/$matchMm/$matchYyyy-$matchMm-$matchDd-$matchHr-$matchMi-$matchSe-mozilla-central/firefox-$majorVersion.$minorVersion.en-US.win64-aarch64.installer.exe#/dl.7z",
+                "hash": {
+                    "url": "$baseurl/firefox-$majorVersion.$minorVersion.en-US.win64-aarch64.checksums",
+                    "regex": "$sha512 sha512 \\d+ $basename"
                 }
             }
         }

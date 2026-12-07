@@ -1,0 +1,122 @@
+{
+    "version": "160.0.8195.7",
+    "description": "Google Chrome Beta: Google's web browser, beta channel. Unpacked from Google's offline installer, profile in Scoop's persist folder.",
+    "homepage": "https://github.com/Gesugao-san/scoop-bucket/blob/HEAD/docs/packages/google-chrome-beta.md",
+    "license": {
+        "identifier": "Freeware",
+        "url": "https://www.google.com/chrome/terms/"
+    },
+    "notes": [
+        "Google Chrome Beta's profile (bookmarks, history, tabs, extensions, settings) is kept in",
+        "%USERPROFILE%\\scoop\\persist\\Google-Chrome-Beta\\User Data and survives updates. On the first install the",
+        "profile of Google Chrome Beta installed by Google (%LOCALAPPDATA%\\Google\\Chrome Beta\\User Data) is copied there;",
+        "saved passwords and cookies may not carry over (Chrome ties their key to its installed copy): sign in",
+        "to Chrome sync to get them back. The installed Chrome and its profile are not touched.",
+        "",
+        "This copy does not update itself: update it with 'scoop update Google-Chrome-Beta'.",
+        "",
+        "To open links from other programs in this profile, register it as a browser:",
+        "In cmd:",
+        "  reg import \"%USERPROFILE%\\scoop\\apps\\Google-Chrome-Beta\\current\\install-default-browser.reg\"",
+        "In PowerShell:",
+        "  reg import \"$env:USERPROFILE\\scoop\\apps\\Google-Chrome-Beta\\current\\install-default-browser.reg\"",
+        "then pick 'Google Chrome Beta (Scoop)' in Settings > Apps > Default apps. Do not use the browser's own",
+        "'Make default' button: it registers the browser without the profile folder."
+    ],
+    "architecture": {
+        "64bit": {
+            "url": "https://dl.google.com/release2/chrome/htrwogh56phvm7h6hgwfts7zxm_160.0.8195.7/160.0.8195.7_chrome_installer_uncompressed.exe#/dl.7z",
+            "hash": "568109f3583f24afa72e19492bc278a98b33664843df2433a22ba267a141a0af"
+        },
+        "32bit": {
+            "url": "https://dl.google.com/release2/chrome/adausajdw5zvqsbjg43ejcu7vhqq_160.0.8195.7/160.0.8195.7_chrome_installer_uncompressed.exe#/dl.7z",
+            "hash": "f54ef5b5f3ad3ef59274827b7eede9da737c87ad299d94acd9ef74c8ebfcdac8"
+        }
+    },
+    "extract_dir": "Chrome-bin",
+    "post_install": [
+        "# Write the browser registration files from the bucket's templates, with this install's folder",
+        "$templates = Join-Path (Find-BucketDirectory -Name $bucket -Root) \"scripts\\$($app.ToLowerInvariant())\"",
+        "if (Test-Path -LiteralPath $templates -PathType Container) {",
+        "  $app_dir = $dir -replace '\\\\', '\\\\'",
+        "  Get-ChildItem -Path $templates -Filter '*.reg' -File | ForEach-Object {",
+        "    $content = Get-Content -Path $_.FullName -Encoding utf8",
+        "    if ($global) { $content = $content -replace 'HKEY_CURRENT_USER', 'HKEY_LOCAL_MACHINE' }",
+        "    $content -replace '{{app_dir}}', $app_dir | Set-Content -Path \"$dir\\$($_.Name)\" -Encoding unicode",
+        "  }",
+        "} else {",
+        "  warn \"Registry templates not found in '$($templates -replace [regex]::Escape($env:USERPROFILE), '%USERPROFILE%')', registering Google Chrome Beta as a browser is unavailable.\"",
+        "}",
+        "",
+        "# Copy the profile of Google Chrome Beta installed by Google into the empty persist folder; the original stays.",
+        "# Caches are left out; the copy can take a while for a large profile.",
+        "$data = \"$persist_dir\\User Data\"",
+        "$old = \"$env:LOCALAPPDATA\\Google\\Chrome Beta\\User Data\"",
+        "$empty = !(Get-ChildItem -LiteralPath $data -Force -ErrorAction SilentlyContinue | Select-Object -First 1)",
+        "if (!$global -and $empty -and (Test-Path -LiteralPath $old -PathType Container)) {",
+        "  $old_shown = $old -replace [regex]::Escape($env:USERPROFILE), '%USERPROFILE%'",
+        "  $running = Get-Process -Name 'chrome' -ErrorAction SilentlyContinue | Where-Object { $_.Path -like \"*\\Google\\Chrome Beta\\Application\\*\" }",
+        "  if ($running) {",
+        "    warn \"Google Chrome Beta is running, so its profile in '$old_shown' was not copied. Close it and run: scoop update $app -f\"",
+        "  } else {",
+        "    info \"Copying the profile of Google Chrome Beta from '$old_shown' (the original stays in place)...\"",
+        "    $skip = 'Cache', 'Code Cache', 'GPUCache', 'GrShaderCache', 'ShaderCache', 'DawnCache', 'DawnGraphiteCache', 'DawnWebGPUCache', 'CacheStorage', 'ScriptCache', 'component_crx_cache', 'Crashpad', 'optimization_guide_model_store'",
+        "    robocopy $old $data /E /XD @skip /XF 'lockfile' 'LOCK' /R:1 /W:1 /NFL /NDL /NJH /NJS /NP | Out-Null",
+        "    if ($LASTEXITCODE -ge 8) { warn \"Copying the profile failed (robocopy exit code $LASTEXITCODE); the original is untouched.\" }",
+        "    else { info 'Copied: bookmarks, history, open tabs, extensions and settings. Saved passwords and cookies may not open in this copy (Chrome ties their key to its installed copy): sign in to sync them.' }",
+        "  }",
+        "}"
+    ],
+    "bin": [
+        [
+            "chrome.exe",
+            "chrome-beta",
+            "--user-data-dir=\"$dir\\User Data\""
+        ]
+    ],
+    "shortcuts": [
+        [
+            "chrome.exe",
+            "Google Chrome Beta",
+            "--user-data-dir=\"$dir\\User Data\""
+        ]
+    ],
+    "persist": "User Data",
+    "uninstaller": {
+        "script": [
+            "if ($cmd -eq 'uninstall') {",
+            "  reg import \"$dir\\uninstall-default-browser.reg\" *> $null",
+            "}"
+        ]
+    },
+    "checkver": {
+        "script": [
+            "# Google's update service gives the build for each architecture; all must be the same version.",
+            "$AppID = '{8A69D345-D564-463C-AFF1-A69D9E530F96}'",
+            "$Archs = @('x64', 'x86')",
+            "$Result = @{}",
+            "foreach ($Arch in $Archs) {",
+            "    $Body = '<?xml version=\"1.0\" encoding=\"utf-8\"?><request protocol=\"3.0\"><os platform=\"win\" version=\"10.0.22000\" arch=\"{0}\"/><app appid=\"{1}\" ap=\"{0}-beta\" version=\"\"><updatecheck/></app></request>' -f $Arch, $AppID",
+            "    $Response = Invoke-RestMethod -Uri 'https://update.googleapis.com/service/update2' -Method Post -Body $Body",
+            "    $Version = $Response.response.app.updatecheck.manifest.version",
+            "    $Codebase = $Response.SelectSingleNode(\"//url[starts-with(@codebase, 'https://dl.google.com/release2/chrome/')]\").GetAttribute('codebase')",
+            "    $Package = $Response.SelectSingleNode('//package')",
+            "    $Result[$Arch] = @{ Version = $Version; Path = ($Codebase -replace '^https://dl\\.google\\.com/release2/chrome/', '') + $Package.GetAttribute('name') }",
+            "}",
+            "$Versions = @($Result.Values.Version | Select-Object -Unique)",
+            "if ($Versions.Count -ne 1) { throw \"Architectures disagree ($($Versions -join ', ')): wait until Google ships one version for all.\" }",
+            "Write-Output (@($Versions[0]) + ($Archs | ForEach-Object { $Result[$_].Path }) -join ',')"
+        ],
+        "regex": "(?<version>[\\d.]+),(?<archx64>[^,]+),(?<archx86>[^,]+)"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://dl.google.com/release2/chrome/$matchArchx64#/dl.7z"
+            },
+            "32bit": {
+                "url": "https://dl.google.com/release2/chrome/$matchArchx86#/dl.7z"
+            }
+        }
+    }
+}

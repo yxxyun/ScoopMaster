@@ -1,0 +1,51 @@
+{
+    "version": "1.0.0-beta",
+    "description": "Native Windows Dynamic Island with media and system notifications, clipboard, file shelf, and quick notes.",
+    "homepage": "https://github.com/paraxyoz/windows-dynamic-island",
+    "license": "MIT",
+    "url": "https://github.com/paraxyoz/windows-dynamic-island/releases/download/v1.0.0-beta/WindowsDynamicIslandSetup.exe",
+    "hash": "016cd1e3ebf2de2c1e4025d7c8b3c7593cdbae4482eac72d2b805167f85b5dd5",
+    "installer": {
+        "script": [
+            "$setupPath = Join-Path $dir $fname",
+            "if (-not (Test-Path -LiteralPath $setupPath -PathType Leaf)) { throw \"Windows Dynamic Island setup file was not found: $setupPath\" }",
+            "$assembly = [System.Reflection.Assembly]::Load([System.IO.File]::ReadAllBytes($setupPath))",
+            "$payload = @{ 'Payload.WindowsDynamicIsland.exe' = 'WindowsDynamicIsland.exe'; 'Payload.app.ico' = 'app.ico'; 'Payload.Sounds.applepay.mp3' = 'Assets\\Sounds\\applepay.mp3'; 'Payload.Sounds.phonk.mp3' = 'Assets\\Sounds\\phonk.mp3'; 'Payload.Sounds.plum.mp3' = 'Assets\\Sounds\\plum.mp3'; 'Payload.Sounds.trum.mp3' = 'Assets\\Sounds\\trum.mp3' }",
+            "foreach ($resource in $payload.GetEnumerator()) {",
+            "    $stream = $assembly.GetManifestResourceStream($resource.Key)",
+            "    if ($null -eq $stream) { throw \"Required embedded installer resource is missing: $($resource.Key)\" }",
+            "    $targetPath = Join-Path $dir $resource.Value",
+            "    New-Item -ItemType Directory -Path (Split-Path -Parent $targetPath) -Force | Out-Null",
+            "    $output = [System.IO.File]::Create($targetPath)",
+            "    try { $stream.CopyTo($output) } finally { $output.Dispose(); $stream.Dispose() }",
+            "}",
+            "Remove-Item -LiteralPath $setupPath -Force"
+        ]
+    },
+    "pre_uninstall": [
+        "$runKey = 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run'",
+        "$registered = Get-ItemPropertyValue -LiteralPath $runKey -Name 'WindowsDynamicIsland' -ErrorAction SilentlyContinue",
+        "$expected = '\"' + (Join-Path $dir 'WindowsDynamicIsland.exe') + '\"'",
+        "if ($registered -and $registered.Trim() -ieq $expected) { Remove-ItemProperty -LiteralPath $runKey -Name 'WindowsDynamicIsland' -ErrorAction SilentlyContinue }"
+    ],
+    "bin": [
+        [
+            "WindowsDynamicIsland.exe",
+            "windows-dynamic-island-paraxyoz"
+        ]
+    ],
+    "shortcuts": [
+        [
+            "WindowsDynamicIsland.exe",
+            "Windows Dynamic Island (paraxyoz)"
+        ]
+    ],
+    "checkver": {
+        "url": "https://api.github.com/repos/paraxyoz/windows-dynamic-island/releases/latest",
+        "jsonpath": "$.tag_name",
+        "regex": "^v(?<version>.+)$"
+    },
+    "autoupdate": {
+        "url": "https://github.com/paraxyoz/windows-dynamic-island/releases/download/v$version/WindowsDynamicIslandSetup.exe"
+    }
+}

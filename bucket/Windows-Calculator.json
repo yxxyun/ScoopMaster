@@ -1,0 +1,66 @@
+{
+    "version": "11.2607.0.0",
+    "description": "Windows Calculator: the calculator that ships with Windows (standard, scientific, programmer, graphing, converters). Installed from Microsoft's own Store delivery service.",
+    "homepage": "https://github.com/Gesugao-san/scoop-bucket/blob/HEAD/docs/packages/windows-calculator.md",
+    "license": {
+        "identifier": "MIT",
+        "url": "https://github.com/microsoft/calculator/blob/HEAD/LICENSE"
+    },
+    "notes": [
+        "Installs the Store package Microsoft.WindowsCalculator for your account, downloaded from the",
+        "Microsoft Store's delivery service (the same files the Store gets), with the frameworks it needs.",
+        "If this version or a newer one is installed already, nothing is downloaded.",
+        "'scoop uninstall' leaves Calculator installed; to remove it, in PowerShell:",
+        "  Get-AppxPackage Microsoft.WindowsCalculator | Remove-AppxPackage",
+        "",
+        "The Store may also update Calculator; Scoop's version then only records what was installed through it."
+    ],
+    "url": "https://raw.githubusercontent.com/Gesugao-san/scoop-bucket/7459aa8a609a302bb7bfbade260a5a944af78d1f/LICENSE",
+    "hash": "6b0382b16279f26ff69014300541967a356a666eb0b91b422f6862f6b7dad17e",
+    "pre_install": [
+        "if ($global) { error \"Store apps are installed per user: install without -g: scoop install $app\"; break }"
+    ],
+    "installer": {
+        "script": [
+            "# The work is in scripts/windows-calculator/StoreApp.ps1: it asks the Store's delivery service (FE3) for this version,",
+            "# checks each file against Microsoft's SHA-256 and installs it with Add-AppxPackage.",
+            "$script = Join-Path (Find-BucketDirectory -Name $bucket -Root) 'scripts\\windows-calculator\\StoreApp.ps1'",
+            "try {",
+            "  & $script -CategoryId 'e632fe90-a5ba-43aa-bf81-9de8413e83d8' -Name 'Microsoft.WindowsCalculator' -Version $version -WorkDir \"$dir\\_download\" | ForEach-Object { info $_ }",
+            "} catch { error $_.Exception.Message; break }",
+            "finally { Remove-Item -LiteralPath \"$dir\\_download\" -Recurse -Force -ErrorAction SilentlyContinue }",
+            "",
+            "# The 'Windows Calculator' shortcut in Scoop Apps opens the Store app through this micro-launcher.",
+            "$lines = @(",
+            "  '@ECHO OFF',",
+            "  ':: Windows Calculator: starts the Store app Microsoft.WindowsCalculator.',",
+            "  ':: Written by the gesu Scoop bucket at install time.',",
+            "  'START \"\" \"shell:AppsFolder\\Microsoft.WindowsCalculator_8wekyb3d8bbwe!App\"',",
+            "  ''",
+            ")",
+            "[IO.File]::WriteAllText(\"$dir\\Windows-Calculator.cmd\", ($lines -join \"`r`n\") + \"`r`n\")"
+        ]
+    },
+    "uninstaller": {
+        "script": [
+            "if ($cmd -ne 'uninstall') { return }",
+            "info 'Calculator stays installed: remove it with Get-AppxPackage Microsoft.WindowsCalculator | Remove-AppxPackage'"
+        ]
+    },
+    "shortcuts": [
+        [
+            "Windows-Calculator.cmd",
+            "Windows Calculator"
+        ]
+    ],
+    "checkver": {
+        "script": [
+            "# $Dir is the bucket folder checkver runs on; the script asks the Store's delivery service for the newest version.",
+            "& (Join-Path $Dir '..\\scripts\\windows-calculator\\StoreApp.ps1') -CategoryId 'e632fe90-a5ba-43aa-bf81-9de8413e83d8' -Name 'Microsoft.WindowsCalculator' -Latest"
+        ],
+        "regex": "^([\\d.]+)$"
+    },
+    "autoupdate": {
+        "url": "https://raw.githubusercontent.com/Gesugao-san/scoop-bucket/7459aa8a609a302bb7bfbade260a5a944af78d1f/LICENSE"
+    }
+}

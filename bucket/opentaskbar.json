@@ -1,44 +1,88 @@
 {
+    "version": "0.3.4",
+    "description": "A customizable Windows desktop dock.",
+    "homepage": "https://github.com/alztrk/opentaskbar",
+    "license": "MIT",
     "architecture": {
         "64bit": {
-            "hash": "d5f3781adfd1dd1bfb04ebc662ed6fd325d25699ce3ae884e38ec73f713d79bb",
-            "url": "https://github.com/alztrk/opentaskbar/releases/download/v0.3.4/OpenTaskbar-v0.3.4-win-x64.zip"
+            "url": "https://github.com/alztrk/opentaskbar/releases/download/v0.3.4/OpenTaskbar-v0.3.4-win-x64.zip",
+            "hash": "d5f3781adfd1dd1bfb04ebc662ed6fd325d25699ce3ae884e38ec73f713d79bb"
+        },
+        "32bit": {
+            "url": "https://github.com/alztrk/opentaskbar/releases/download/v0.3.4/OpenTaskbar-v0.3.4-win-x86.zip",
+            "hash": "17fbfac761015569500989201a8eda09c790b86c971ff7947d110c11bef2d754"
         }
     },
+    "bin": "OpenTaskBar.exe",
+    "shortcuts": [
+        [
+            "OpenTaskBar.exe",
+            "OpenTaskbar"
+        ]
+    ],
+    "persist": "Data",
+    "post_install": [
+        "$ErrorActionPreference = 'Stop'",
+        "$localAppData = [Environment]::GetFolderPath([Environment+SpecialFolder]::LocalApplicationData)",
+        "$appDataPath = Join-Path $localAppData 'OpenTaskbar'",
+        "$persistData = Join-Path $persist_dir 'Data'",
+        "New-Item -ItemType Directory -Path $persist_dir -Force | Out-Null",
+        "New-Item -ItemType Directory -Path $localAppData -Force | Out-Null",
+        "if (Test-Path -LiteralPath $appDataPath) {",
+        "    $current = Get-Item -LiteralPath $appDataPath -Force",
+        "    if ($current.LinkType -eq 'Junction') {",
+        "        $currentTarget = @($current.Target)[0]",
+        "        $actualTarget = [IO.Path]::GetFullPath([string]$currentTarget).TrimEnd('\\')",
+        "        $expectedTarget = [IO.Path]::GetFullPath($persistData).TrimEnd('\\')",
+        "        if ($actualTarget -ine $expectedTarget) { throw 'The existing OpenTaskbar junction points to another location; refusing to replace it.' }",
+        "    } elseif ($current.Attributes -band [IO.FileAttributes]::ReparsePoint) {",
+        "        throw 'The existing OpenTaskbar data path is an unsupported reparse point; refusing to replace it.'",
+        "    } else {",
+        "        if (-not $current.PSIsContainer) { throw 'The existing OpenTaskbar data path is not a directory; refusing to replace it.' }",
+        "        if (Test-Path -LiteralPath $persistData) {",
+        "            $persistEntries = @(Get-ChildItem -LiteralPath $persistData -Force)",
+        "            if ($persistEntries.Count -gt 0) { throw 'Both the existing OpenTaskbar profile and Scoop persist contain data. Resolve the conflict before installing; no files were changed.' }",
+        "            Remove-Item -LiteralPath $persistData -Force",
+        "        }",
+        "        Move-Item -LiteralPath $appDataPath -Destination $persistData",
+        "    }",
+        "}",
+        "if (-not (Test-Path -LiteralPath $persistData -PathType Container)) {",
+        "    New-Item -ItemType Directory -Path $persistData -Force | Out-Null",
+        "}",
+        "if (-not (Test-Path -LiteralPath $appDataPath)) {",
+        "    New-Item -ItemType Junction -Path $appDataPath -Target $persistData | Out-Null",
+        "}",
+        "$junction = Get-Item -LiteralPath $appDataPath -Force",
+        "$junctionTarget = @($junction.Target)[0]",
+        "$actualTarget = [IO.Path]::GetFullPath([string]$junctionTarget).TrimEnd('\\')",
+        "$expectedTarget = [IO.Path]::GetFullPath($persistData).TrimEnd('\\')",
+        "if ($junction.LinkType -ne 'Junction' -or $actualTarget -ine $expectedTarget) { throw 'OpenTaskbar data persistence junction verification failed.' }"
+    ],
+    "pre_uninstall": [
+        "$localAppData = [Environment]::GetFolderPath([Environment+SpecialFolder]::LocalApplicationData)",
+        "$appDataPath = Join-Path $localAppData 'OpenTaskbar'",
+        "$persistData = Join-Path $persist_dir 'Data'",
+        "$current = Get-Item -LiteralPath $appDataPath -Force -ErrorAction SilentlyContinue",
+        "if ($null -ne $current -and $current.LinkType -eq 'Junction') {",
+        "    $currentTarget = @($current.Target)[0]",
+        "    $actualTarget = [IO.Path]::GetFullPath([string]$currentTarget).TrimEnd('\\')",
+        "    $expectedTarget = [IO.Path]::GetFullPath($persistData).TrimEnd('\\')",
+        "    if ($actualTarget -ieq $expectedTarget) {",
+        "        Remove-Item -LiteralPath $appDataPath -Force",
+        "    }",
+        "}"
+    ],
+    "checkver": "github",
     "autoupdate": {
         "architecture": {
             "64bit": {
                 "url": "https://github.com/alztrk/opentaskbar/releases/download/v$version/OpenTaskbar-v$version-win-x64.zip"
+            },
+            "32bit": {
+                "url": "https://github.com/alztrk/opentaskbar/releases/download/v$version/OpenTaskbar-v$version-win-x86.zip"
             }
-        },
-        "hash": {
-            "url": "$baseurl/checksums.txt"
         }
     },
-    "checkver": {
-        "regex": "/releases/tag/v([\\d.]+)\"",
-        "url": "https://github.com/alztrk/opentaskbar/releases"
-    },
-    "description": "Lightweight macOS-inspired floating dock and taskbar replacement for Windows 10 and 11.",
-    "homepage": "https://github.com/alztrk/opentaskbar",
-    "license": "MIT",
-    "notes": [
-        "Turn off \"Check for updates automatically\" in Settings to avoid conflicts with Scoop updates.",
-        "Themes and settings live in %LOCALAPPDATA%\\OpenTaskbar and survive uninstall."
-    ],
-    "pre_install": [
-        "Stop-Process -Name OpenTaskbar -Force -ErrorAction SilentlyContinue"
-    ],
-    "shortcuts": [
-        [
-            "OpenTaskbar.exe",
-            "OpenTaskbar"
-        ]
-    ],
-    "uninstaller": {
-        "script": [
-            "Stop-Process -Name OpenTaskbar -Force -ErrorAction SilentlyContinue"
-        ]
-    },
-    "version": "0.3.4"
+    "notes": "Keep the in-app automatic updater disabled when managed by Scoop; update with scoop update opentaskbar."
 }

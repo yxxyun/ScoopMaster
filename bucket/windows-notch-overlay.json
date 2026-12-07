@@ -8,14 +8,25 @@
     },
     "architecture": {
         "64bit": {
-            "url": "https://github.com/Taxperia/windows-notch-overlay/releases/download/v0.4.0/Windows.Notch.Overlay.0.4.0.exe",
-            "hash": "8c7d66cb2114a0fc184185c0fa4dcddd298c0627af474a34b6c75ee792339f99"
+            "url": "https://github.com/Taxperia/windows-notch-overlay/releases/download/v0.4.0/Windows.Notch.Overlay.Setup.0.4.0.exe#/dl.7z",
+            "hash": "463b40d39751346e953b5875fb85d88e6d5a84fb5b3df3c8f8202e532c7fea0f",
+            "pre_install": [
+                "$payload = Join-Path $dir '$PLUGINSDIR\\app-64.7z'",
+                "if (-not (Test-Path -LiteralPath $payload -PathType Leaf)) { throw 'Windows Notch Overlay NSIS app-64.7z payload was not found.' }",
+                "Expand-7zipArchive -Path $payload -DestinationPath $dir -Removal",
+                "$requiredFiles = @('Windows Notch Overlay.exe', 'resources\\app.asar', 'resources\\app.asar.unpacked\\src\\helpers\\media-session\\publish\\MediaSessionHelper.exe', 'resources\\app.asar.unpacked\\src\\helpers\\notifications\\publish\\NotificationHelper.exe')",
+                "foreach ($relative in $requiredFiles) {",
+                "    if (-not (Test-Path -LiteralPath (Join-Path $dir $relative) -PathType Leaf)) { throw \"Windows Notch Overlay payload is missing required file: $relative\" }",
+                "}",
+                "Remove-Item -LiteralPath (Join-Path $dir '$PLUGINSDIR'), (Join-Path $dir '$R0') -Recurse -Force -ErrorAction SilentlyContinue",
+                "Remove-Item -Path (Join-Path $dir 'Uninstall*'), (Join-Path $dir 'uninstall*') -Force -Recurse -ErrorAction SilentlyContinue"
+            ]
         }
     },
-    "bin": "Windows.Notch.Overlay.0.4.0.exe",
+    "bin": "Windows Notch Overlay.exe",
     "shortcuts": [
         [
-            "Windows.Notch.Overlay.0.4.0.exe",
+            "Windows Notch Overlay.exe",
             "Windows Notch Overlay"
         ]
     ],
@@ -28,12 +39,19 @@
     "autoupdate": {
         "architecture": {
             "64bit": {
-                "url": "https://github.com/Taxperia/windows-notch-overlay/releases/download/v$version/Windows.Notch.Overlay.$version.exe"
+                "url": "https://github.com/Taxperia/windows-notch-overlay/releases/download/v$version/Windows.Notch.Overlay.Setup.$version.exe#/dl.7z",
+                "hash": {
+                    "mode": "json",
+                    "url": "https://api.github.com/repos/Taxperia/windows-notch-overlay/releases/tags/v$version",
+                    "jsonpath": "$.assets[?(@.name == '$basename')].digest",
+                    "regex": "^sha256:([a-fA-F0-9]{64})$"
+                }
             }
         }
     },
     "notes": [
-        "The portable app bundles framework-dependent .NET 8 media-session and notification helpers. Install the .NET 8 Runtime separately if those helper-powered features do not start; Scoop does not run a vendor setup.",
-        "The upstream project notes that release binaries are not commercially code-signed, so Windows SmartScreen may show a warning. Verify the SHA-256 before running the file."
+        "Scoop extracts the official NSIS Setup payload into its version directory; the vendor installer is not run.",
+        "Media-session and notification helpers require the .NET 8 Runtime.",
+        "The release binaries are not commercially code-signed; Windows SmartScreen may display a warning."
     ]
 }

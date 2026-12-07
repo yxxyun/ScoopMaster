@@ -5,11 +5,53 @@
     "license": "Proprietary",
     "architecture": {
         "64bit": {
-            "url": "https://github.com/DeskRipple/deskripple/releases/download/v1.1.3/DeskRipple-beta-Portable.zip",
+            "url": "https://github.com/DeskRipple/deskripple/releases/download/v1.1.3/DeskRipple-Portable.zip",
             "hash": "46831d6fea4341f602f6bb648141d30c32e0c63cbf7e22a1ed384b33c739b1a7"
         }
     },
     "bin": "DeskRipple.exe",
+    "persist": "data",
+    "post_install": [
+        "$ErrorActionPreference = 'Stop'",
+        "$appDataPath = Join-Path $env:APPDATA 'DeskRipple'",
+        "$persistDataPath = Join-Path $persist_dir 'data'",
+        "New-Item -ItemType Directory -Path (Split-Path -Parent $appDataPath) -Force | Out-Null",
+        "New-Item -ItemType Directory -Path $persistDataPath -Force | Out-Null",
+        "$existing = Get-Item -LiteralPath $appDataPath -Force -ErrorAction SilentlyContinue",
+        "$alreadyLinked = $false",
+        "if ($null -ne $existing) {",
+        "    if (-not $existing.PSIsContainer) { throw ('Refusing to replace a non-directory DeskRipple data path: ' + $appDataPath) }",
+        "    if (($existing.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) {",
+        "        if ($existing.LinkType -eq 'Junction' -and [IO.Path]::GetFullPath([string]$existing.Target) -ieq [IO.Path]::GetFullPath($persistDataPath)) {",
+        "            $alreadyLinked = $true",
+        "        } else {",
+        "            throw ('Refusing to replace an unexpected reparse point at ' + $appDataPath)",
+        "        }",
+        "    } else {",
+        "        $appItems = @(Get-ChildItem -LiteralPath $appDataPath -Force)",
+        "        $persistItems = @(Get-ChildItem -LiteralPath $persistDataPath -Force)",
+        "        if ($appItems.Count -gt 0 -and $persistItems.Count -gt 0) {",
+        "            throw ('Both ' + $appDataPath + ' and ' + $persistDataPath + ' contain data; refusing to overwrite either location.')",
+        "        }",
+        "        if ($appItems.Count -gt 0) { $appItems | Move-Item -Destination $persistDataPath }",
+        "        Remove-Item -LiteralPath $appDataPath -Force",
+        "    }",
+        "}",
+        "if (-not $alreadyLinked) { New-Item -ItemType Junction -Path $appDataPath -Target $persistDataPath | Out-Null }"
+    ],
+    "pre_uninstall": [
+        "$appDataPath = Join-Path $env:APPDATA 'DeskRipple'",
+        "$persistDataPath = Join-Path $persist_dir 'data'",
+        "$existing = Get-Item -LiteralPath $appDataPath -Force -ErrorAction SilentlyContinue",
+        "if ($null -ne $existing -and",
+        "    ($existing.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0 -and",
+        "    $existing.LinkType -eq 'Junction' -and",
+        "    [IO.Path]::GetFullPath([string]$existing.Target) -ieq [IO.Path]::GetFullPath($persistDataPath)) {",
+        "    $removeCommand = 'rmdir \"' + $appDataPath + '\"'",
+        "    & $env:ComSpec /d /c $removeCommand",
+        "    if ($LASTEXITCODE -ne 0) { throw ('Failed to remove the DeskRipple AppData junction; cmd exit code: ' + $LASTEXITCODE) }",
+        "}"
+    ],
     "shortcuts": [
         [
             "DeskRipple.exe",
@@ -22,9 +64,9 @@
     "autoupdate": {
         "architecture": {
             "64bit": {
-                "url": "https://github.com/DeskRipple/deskripple/releases/download/v$version/DeskRipple-beta-Portable.zip"
+                "url": "https://github.com/DeskRipple/deskripple/releases/download/v$version/DeskRipple-Portable.zip"
             }
         }
     },
-    "notes": "DeskRipple is proprietary software and requires a license key after the trial period."
+    "notes": "Disable the in-app updater so Scoop remains the update manager."
 }
