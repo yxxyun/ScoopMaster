@@ -1,54 +1,29 @@
 {
     "version": "2.0.16",
-    "description": "流氓软件克星 RogueCleaner - 扫描和清理 Windows 右键菜单、自启动、计划任务、服务、浏览器插件和文件关联残留的小工具 | A tool that finds and cleans up Windows context menu, startup, scheduled task, service, browser extension and file association leftovers",
+    "description": "流氓软件克星是一个专门揪 Windows 右键菜单、自启动、计划任务、服务、浏览器插件和文件关联残留的小工具",
     "homepage": "https://github.com/aakk007/RogueCleaner",
-    "license": {
-        "identifier": "MIT",
-        "url": "https://github.com/aakk007/RogueCleaner/blob/main/LICENSE"
-    },
+    "license": "MIT",
     "architecture": {
         "64bit": {
             "url": "https://github.com/aakk007/RogueCleaner/releases/download/v2.0.16/RogueCleaner-v2.0.16-20260813-085854.exe#/RogueCleaner.exe",
             "hash": "e57b9c2eb085bf6201b32ca7c2692e7e313ac3d44a97d42866090045ee5b7e52"
         }
     },
-    "pre_install": [
-        "# 预创建数据目录，确保 persist 将其视为目录而非文件（程序会在 exe 同目录创建「流氓软件克星数据」）",
-        "if (!(Test-Path \"$dir\\流氓软件克星数据\")) { New-Item -ItemType Directory -Force -Path \"$dir\\流氓软件克星数据\" | Out-Null }"
-    ],
-    "uninstaller": {
-        "script": [
-            "# 结束进程（终止后等待文件句柄释放，避免文件锁定导致卸载失败）",
-            "Stop-Process -Name RogueCleaner -Force -ErrorAction SilentlyContinue",
-            "Start-Sleep -Milliseconds 1500"
-        ]
-    },
     "shortcuts": [
         [
             "RogueCleaner.exe",
-            "..\\流氓软件克星"
+            "流氓软件克星"
         ]
     ],
     "persist": "流氓软件克星数据",
     "checkver": {
-        "script": [
-            "$headers = @{ Accept = 'application/vnd.github+json' }",
-            "# 注入 SCOOP_GH_TOKEN 时走认证请求（5000 次/小时）；未注入时退回匿名请求（60 次/小时，CI 共享出口 IP 易撞限额）",
-            "if ($env:SCOOP_GH_TOKEN) { $headers['Authorization'] = \"Bearer $($env:SCOOP_GH_TOKEN)\" }",
-            "$releases = Invoke-RestMethod 'https://api.github.com/repos/aakk007/RogueCleaner/releases' -Headers $headers",
-            "# 跳过草稿，取最新发布（资产名含构建时间戳，无法用版本号直接构造 URL）",
-            "$release = $releases | Where-Object { -not $_.draft } | Select-Object -First 1",
-            "$version = $release.tag_name -replace '^v'",
-            "$exe = $release.assets | Where-Object { $_.name -like '*.exe' } | Select-Object -First 1",
-            "# 输出 版本|releases下载路径（tag/资产名），autoupdate 与固定前缀拼接（纯 $match 变量不符合 schema 的 uri 格式校验）",
-            "Write-Output \"$version|$($exe.browser_download_url.Split('/')[-2,-1] -join '/')\""
-        ],
-        "regex": "([^|]+)\\|([^|]+)"
+        "url": "https://api.github.com/repos/aakk007/RogueCleaner/releases/latest",
+        "regex": "/download/(?<tag>[^/]+)/RogueCleaner-v([\\d.]+)-(?<stamp>[\\d-]+)\\.exe"
     },
     "autoupdate": {
         "architecture": {
             "64bit": {
-                "url": "https://github.com/aakk007/RogueCleaner/releases/download/$match2#/RogueCleaner.exe"
+                "url": "https://github.com/aakk007/RogueCleaner/releases/download/$matchTag/RogueCleaner-v$version-$matchStamp.exe#/RogueCleaner.exe"
             }
         }
     }

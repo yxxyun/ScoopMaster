@@ -1,0 +1,92 @@
+{
+    "version": "2.7.6",
+    "description": "AirDrop for Windows, served by the laptop's built-in Wi-Fi card",
+    "homepage": "https://github.com/zheznanohana/nekodrop",
+    "license": "GPL-2.0-only",
+    "notes": [
+        "nekodrop takes the built-in Wi-Fi card over while AirDrop is on. It needs Windows 10 2004 or newer; create a System Restore point before the first install.",
+        "Installing and uninstalling replace a Wi-Fi driver, a Windows service, a TAP adapter and firewall rules, so Scoop has to run elevated: use an administrator PowerShell, or install with --global.",
+        "Wi-Fi gone after an install or an update? Run \"$dir\\restore.cmd\" as administrator to hand the card back to the vendor driver.",
+        "nekodrop owns its install folder, so \"scoop update\" and \"scoop cleanup\" need the same elevated shell.",
+        "The Explorer menu, the sign-in autostart and the shell extension are per-user and re-register themselves the next time nekodrop starts after an update."
+    ],
+    "innosetup": true,
+    "extract_to": "stage",
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/zheznanohana/nekodrop/releases/download/v2.7.6/nekodrop-2.7.6-setup.exe",
+            "hash": "b31d8c2c5257812f373903d2f1e11b0e35747bcf5cc6e59906848d0afe68200b",
+            "extract_dir": "{tmp}\\nekodrop-stage"
+        }
+    },
+    "pre_install": [
+        "$isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)",
+        "if (!$isAdmin) { abort 'nekodrop takes the Wi-Fi card over and registers a Windows service with a kernel driver, so Scoop must run elevated: retry from an administrator PowerShell or with --global. Nothing was changed.' }",
+        "# Scoop makes the shims and shortcuts before post_install, so the entry points have to be in place already.",
+        "Copy-Item \"$dir\\stage\\nekodrop.exe\", \"$dir\\stage\\restore.cmd\", \"$dir\\stage\\report.cmd\" $dir -Force"
+    ],
+    "post_install": [
+        "# install.ps1 copies its own folder into the target, so the payload has to stay in a subfolder.",
+        "$target = $original_dir",
+        "$stage = \"$target\\stage\"",
+        "$logdir = \"$env:ProgramData\\nekodrop\"",
+        "$pwsh = \"$env:SystemRoot\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\"",
+        "& $pwsh -NoProfile -ExecutionPolicy Bypass -File \"$stage\\install.ps1\" -Target $target -Modules auto",
+        "if ($LASTEXITCODE -ne 0) {",
+        "    $why = \"see $logdir\\install.log\"",
+        "    if (Test-Path \"$logdir\\install-error.txt\") { $why = (Get-Content \"$logdir\\install-error.txt\" -Raw).Trim() }",
+        "    if (Test-Path \"$target\\uninstall.ps1\") { $null = & $pwsh -NoProfile -ExecutionPolicy Bypass -File \"$target\\uninstall.ps1\" -Target $target -Inno }",
+        "    Remove-Item $stage -Recurse -Force -ErrorAction SilentlyContinue",
+        "    abort \"nekodrop's own installer stopped: $why\"",
+        "}",
+        "Remove-Item $stage -Recurse -Force -ErrorAction SilentlyContinue",
+        "# The vendor uninstaller deletes the per-user settings on every update, so pre_uninstall parks them.",
+        "$data = \"$env:LOCALAPPDATA\\nekodrop\"",
+        "$stash = \"$env:LOCALAPPDATA\\nekodrop.scoop-old\"",
+        "if (Test-Path $stash) { if (Test-Path $data) { Remove-Item $data -Recurse -Force -ErrorAction SilentlyContinue }; Move-Item $stash $data -Force }",
+        "# Setup restarts the Clash TUN watcher itself when the plugin was on; --enable does not return, so it cannot be waited on.",
+        "$watcher = \"$target\\nekodrop-flclash-link.exe\"",
+        "if ((Test-Path $watcher) -and ((Get-Content \"$target\\modules.json\" -Raw -ErrorAction SilentlyContinue) -match '\"clash\"')) { Start-Process -FilePath $watcher -ArgumentList '--enable' -WindowStyle Hidden }",
+        "Write-Host 'nekodrop is ready. Start it once from the Start Menu so it registers its Explorer menu and sign-in autostart.'"
+    ],
+    "pre_uninstall": [
+        "$isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)",
+        "if (!$isAdmin) { abort 'nekodrop can only hand the Wi-Fi card back and remove its service, driver and firewall rules with administrator rights: retry from an administrator PowerShell. Nothing was changed.' }",
+        "$pwsh = \"$env:SystemRoot\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\"",
+        "# The vendor uninstaller removes the per-user settings below, so they are parked across the update.",
+        "$data = \"$env:LOCALAPPDATA\\nekodrop\"",
+        "$stash = \"$env:LOCALAPPDATA\\nekodrop.scoop-old\"",
+        "if (Test-Path $data) { Remove-Item $stash -Recurse -Force -ErrorAction SilentlyContinue; try { Move-Item $data $stash -Force } catch { Copy-Item $data $stash -Recurse -Force } }",
+        "# -Inno leaves everything per-user to the caller, and the uninstaller then deletes the two helpers it needs.",
+        "if (Test-Path \"$dir\\nekodrop-flclash-link.exe\") { $null = & \"$dir\\nekodrop-flclash-link.exe\" --disable }",
+        "if (Test-Path \"$dir\\nekodrop.exe\") { $null = & \"$dir\\nekodrop.exe\" --unregister }",
+        "& $pwsh -NoProfile -ExecutionPolicy Bypass -File \"$dir\\uninstall.ps1\" -Target $dir -Inno",
+        "if ($LASTEXITCODE -ne 0) { Write-Host \"nekodrop's uninstall script reported a problem, see $env:ProgramData\\nekodrop-uninstall.log; Scoop removes the leftover files.\" -ForegroundColor Yellow }"
+    ],
+    "bin": "nekodrop.exe",
+    "shortcuts": [
+        [
+            "nekodrop.exe",
+            "nekodrop"
+        ],
+        [
+            "restore.cmd",
+            "nekodrop - restore Windows Wi-Fi"
+        ],
+        [
+            "report.cmd",
+            "nekodrop - diagnostic report"
+        ]
+    ],
+    "checkver": {
+        "github": "https://github.com/zheznanohana/nekodrop",
+        "regex": "v([\\d.]+)$"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/zheznanohana/nekodrop/releases/download/v$version/nekodrop-$version-setup.exe"
+            }
+        }
+    }
+}
