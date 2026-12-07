@@ -1,0 +1,80 @@
+{
+    "version": "5.2",
+    "description": "Paint.NET: image and photo editor with layers, unlimited undo, effects and plugins. Freeware. Portable.",
+    "homepage": "https://www.getpaint.net",
+    "license": {
+        "identifier": "Freeware",
+        "url": "https://www.getpaint.net/license.html"
+    },
+    "notes": [
+        "Needs Windows 10 or later. For Windows XP and Vista: gesu/Paint.NET-3 (3.5.11).",
+        "Settings (PaintDotNet.AppSettings.json), your palettes and plugins (Effects, FileTypes, Shapes, UserFiles) are persisted in",
+        "%USERPROFILE%\\scoop\\persist\\Paint.NET-5. Update with 'scoop update Paint.NET-5'; the built-in updater is off in portable mode.",
+        "",
+        "Before 7 Dec 2026 this package was Paint.NET: see CHANGELOG.md to move over."
+    ],
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/paintdotnet/release/releases/download/v5.2/paint.net.5.2.portable.x64.zip",
+            "hash": "2689a4fe58f91605d210c4481f16fb503b6f6ad4edd7f397251c8d9e7de8928b"
+        },
+        "arm64": {
+            "url": "https://github.com/paintdotnet/release/releases/download/v5.2/paint.net.5.2.portable.arm64.zip",
+            "hash": "23f77e3340f4220c90834709e324dbb60cc6061d97726c87a07d2b9cdfe89696"
+        }
+    },
+    "pre_install": [
+        "# Scoop would create a folder for a missing persisted file.",
+        "if (!(Test-Path -LiteralPath \"$persist_dir\\PaintDotNet.AppSettings.json\")) { New-Item -Path \"$dir\\PaintDotNet.AppSettings.json\" -ItemType File | Out-Null }",
+        "# A running copy from this package locks its files.",
+        "$running = Get-Process -Name 'paintdotnet' -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith((Split-Path -Parent $dir) + '\\', [StringComparison]::OrdinalIgnoreCase) }",
+        "if ($running -and $cmd -eq 'update') { error \"Close Paint.NET first, then run 'scoop update $app' again.\"; break }",
+        "# Other copies of the same commands (scripts/common/Find-CommandConflict.ps1): another Scoop app with the same shims",
+        "# stops a fresh install, since installing or removing either one breaks the other; a copy installed without",
+        "# Scoop only gets a warning: both work, and whichever comes first on the PATH answers.",
+        "if ($cmd -eq 'install') {",
+        "  $bucketDir = if ($bucket) { Find-BucketDirectory -Name $bucket -Root } else { $null }",
+        "  $finder = if ($bucketDir) { Join-Path $bucketDir 'scripts\\common\\Find-CommandConflict.ps1' } else { $null }",
+        "  if ($finder -and (Test-Path -LiteralPath $finder)) {",
+        "    $found = @(& $finder -App $app -Command 'paintdotnet' -ShimDir \"$scoopdir\\shims\", \"$globaldir\\shims\")",
+        "    $owners = @($found | Where-Object Kind -eq 'Scoop' | ForEach-Object Owner | Select-Object -Unique)",
+        "    if ($owners) {",
+        "      $list = $owners -join ', '",
+        "      error \"$app conflicts with $list, which is installed and owns the same commands (paintdotnet). Run 'scoop uninstall $list' first. Scoop has already downloaded and unpacked ${app}: run 'scoop uninstall $app' or simply install again, which cleans that up.\"",
+        "      break",
+        "    }",
+        "    foreach ($copy in @($found | Where-Object Kind -eq 'Outside')) {",
+        "      $where = $copy.Path -replace [regex]::Escape($env:USERPROFILE), '%USERPROFILE%'",
+        "      warn \"Another $($copy.Command) is on the PATH, installed without Scoop: $where. Both work; whichever comes first on the PATH answers '$($copy.Command)'. Remove that copy if you want this one to answer.\"",
+        "    }",
+        "  }",
+        "}"
+    ],
+    "bin": "paintdotnet.exe",
+    "shortcuts": [
+        [
+            "paintdotnet.exe",
+            "Paint.NET"
+        ]
+    ],
+    "persist": [
+        "Effects",
+        "FileTypes",
+        "Shapes",
+        "UserFiles",
+        "PaintDotNet.AppSettings.json"
+    ],
+    "checkver": {
+        "github": "https://github.com/paintdotnet/release"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/paintdotnet/release/releases/download/v$version/paint.net.$version.portable.x64.zip"
+            },
+            "arm64": {
+                "url": "https://github.com/paintdotnet/release/releases/download/v$version/paint.net.$version.portable.arm64.zip"
+            }
+        }
+    }
+}

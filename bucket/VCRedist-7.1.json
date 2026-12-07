@@ -1,0 +1,72 @@
+{
+    "version": "7.10.6119.0",
+    "description": "Microsoft Visual C++ .NET 2003 runtime (MSVC 7.1): msvc?71.dll, MFC and ATL, for old programs that expect them in the system folder. Unpacked from Microsoft-signed installers; x86 only.",
+    "homepage": "https://github.com/Gesugao-san/scoop-bucket/blob/HEAD/docs/packages/vcredist-7.1.md",
+    "license": {
+        "identifier": "Proprietary",
+        "url": "https://visualstudio.microsoft.com/license-terms/"
+    },
+    "notes": [
+        "Global install only, from an elevated shell: scoop install -g gesu/VCRedist-7.1",
+        "",
+        "Microsoft never shipped a standalone redistributable for Visual C++ 7.1: programs carried these DLLs themselves.",
+        "This package unpacks them from installers Microsoft signed:",
+        "  msvcr71.dll 7.10.3052.4 and msvcp71.dll 7.10.3077 from the .NET Framework 1.1 SDK (from archive.org: Microsoft removed it);",
+        "  MFC and ATL 7.10.6119 from security update KB2465373 (download.microsoft.com).",
+        "It checks each installer's Microsoft signature and each DLL's SHA256, then copies the DLLs into",
+        "%WINDIR%\\SysWOW64 (%WINDIR%\\System32 on 32-bit Windows) where the same or a newer version is not there yet.",
+        "",
+        "'scoop uninstall' leaves the DLLs in place: other programs may use them."
+    ],
+    "url": [
+        "https://archive.org/download/Microsoft.NET.Framework.SDK.Version.1.1/setup.exe#/NetFx-1.1-SDK.exe",
+        "https://download.microsoft.com/download/9/7/C/97CABE46-5FB8-4240-A54E-4C83B99116D9/VS7.1sp1-KB2465373-X86.exe"
+    ],
+    "hash": [
+        "ebcc8af65b21e7d736797a03b1fbf2fc7f929955cf57f6488c3f52e902d0f7dc",
+        "95d6a0d1a5bcc19b2714da5df86c8b693cb608f578f2594e42617dff4fa2846d"
+    ],
+    "pre_install": [
+        "if (!(is_admin)) { error \"$app copies files into the Windows folder: run this from an elevated shell.\"; break }",
+        "if (!$global) { error \"The runtime is installed for the whole machine; install it globally: scoop install -g $app\"; break }"
+    ],
+    "installer": {
+        "script": [
+            "# The work is in scripts/vcredist-7/Install-VCRedist7.ps1; VCRedist-7.1.psd1 lists the installers and the DLLs.",
+            "$scripts = Join-Path (Find-BucketDirectory -Name $bucket -Root) 'scripts\\vcredist-7'",
+            "try {",
+            "  & \"$scripts\\Install-VCRedist7.ps1\" -Dir $dir -Spec \"$scripts\\VCRedist-7.1.psd1\" | ForEach-Object { info $_ }",
+            "} catch { error $_.Exception.Message; break }",
+            "# The installers are not needed any more; Scoop's cache keeps a copy.",
+            "Get-ChildItem -LiteralPath $dir -Filter '*.exe' -File | Remove-Item -Force",
+            "",
+            "# The 'VCRedist 2003' shortcut opens this micro-launcher, which shows the installed DLLs.",
+            "$sys = if ([Environment]::Is64BitOperatingSystem) { '%WINDIR%\\SysWOW64' } else { '%WINDIR%\\System32' }",
+            "$lines = @(",
+            "  '@ECHO OFF',",
+            "  ':: VCRedist 2003: shows which Visual C++ 7.1 DLLs are in the system folder, then waits for a key.',",
+            "  ':: Written by the gesu Scoop bucket at install time.',",
+            "  'ECHO The Visual C++ 2003 runtime (gesu/VCRedist-7.1) is a set of DLLs that old programs load:',",
+            "  'ECHO there is nothing to start. In the system folder:',",
+            "  'ECHO.',",
+            "  ('DIR /B \"{0}\\msvc?71.dll\" \"{0}\\mfc71*.dll\" \"{0}\\atl71.dll\" 2>NUL' -f $sys),",
+            "  'ECHO.',",
+            "  'PAUSE',",
+            "  ''",
+            ")",
+            "[IO.File]::WriteAllText(\"$dir\\VCRedist-7.1.cmd\", ($lines -join \"`r`n\") + \"`r`n\")"
+        ]
+    },
+    "shortcuts": [
+        [
+            "VCRedist-7.1.cmd",
+            "VCRedist 2003"
+        ]
+    ],
+    "uninstaller": {
+        "script": [
+            "if ($cmd -ne 'uninstall') { return }",
+            "info 'The Visual C++ runtime DLLs stay in the system folder: other programs may use them.'"
+        ]
+    }
+}

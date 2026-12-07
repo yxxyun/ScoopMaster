@@ -1,0 +1,114 @@
+{
+    "version": "11.0.61030.0",
+    "description": "Microsoft Visual C++ 2012 Redistributable, its last standalone installer: the C and C++ runtime (MSVC 11.0) for programs built with Visual Studio 2012 (msvcr110.dll). Installs only what Windows does not have yet.",
+    "homepage": "https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist",
+    "license": {
+        "identifier": "Proprietary",
+        "url": "https://visualstudio.microsoft.com/license-terms/"
+    },
+    "notes": [
+        "Global install only, from an elevated shell: scoop install -g gesu/VCRedist-11",
+        "",
+        "Microsoft no longer supports this runtime; this is its last standalone installer, for programs that still need it.",
+        "Windows Update can bring a newer build of it; this package then leaves that one alone.",
+        "If the same or a newer version is already installed, Scoop installs nothing and only records the package;",
+        "otherwise it runs Microsoft's installers silently (x64 and x86 on 64-bit and ARM64 Windows).",
+        "",
+        "'scoop uninstall' leaves the runtime in place: other programs use it. It can be removed in",
+        "Settings > Apps > Installed apps ('Microsoft Visual C++ 2012 Redistributable').",
+        "",
+        "Before 7 Dec 2026 this package was VCRedist-2012: see CHANGELOG.md to move over."
+    ],
+    "architecture": {
+        "64bit": {
+            "url": [
+                "https://download.microsoft.com/download/1/6/B/16B06F60-3B20-4FF2-B699-5E9B7962F9AE/VSU_4/vcredist_x64.exe",
+                "https://download.microsoft.com/download/1/6/B/16B06F60-3B20-4FF2-B699-5E9B7962F9AE/VSU_4/vcredist_x86.exe"
+            ],
+            "hash": [
+                "681be3e5ba9fd3da02c09d7e565adfa078640ed66a0d58583efad2c1e3cc4064",
+                "b924ad8062eaf4e70437c8be50fa612162795ff0839479546ce907ffa8d6e386"
+            ]
+        },
+        "32bit": {
+            "url": "https://download.microsoft.com/download/1/6/B/16B06F60-3B20-4FF2-B699-5E9B7962F9AE/VSU_4/vcredist_x86.exe",
+            "hash": "b924ad8062eaf4e70437c8be50fa612162795ff0839479546ce907ffa8d6e386"
+        },
+        "arm64": {
+            "url": [
+                "https://download.microsoft.com/download/1/6/B/16B06F60-3B20-4FF2-B699-5E9B7962F9AE/VSU_4/vcredist_x64.exe",
+                "https://download.microsoft.com/download/1/6/B/16B06F60-3B20-4FF2-B699-5E9B7962F9AE/VSU_4/vcredist_x86.exe"
+            ],
+            "hash": [
+                "681be3e5ba9fd3da02c09d7e565adfa078640ed66a0d58583efad2c1e3cc4064",
+                "b924ad8062eaf4e70437c8be50fa612162795ff0839479546ce907ffa8d6e386"
+            ]
+        }
+    },
+    "pre_install": [
+        "if (!(is_admin)) { error \"$app installs a Windows component: run this from an elevated shell.\"; break }",
+        "if (!$global) { error \"The Visual C++ runtime is installed for the whole machine; install it globally: scoop install -g $app\"; break }"
+    ],
+    "installer": {
+        "script": [
+            "# The runtime's C library, msvcr110.dll, in System32 (x64, or x86 on 32-bit Windows) or SysWOW64 (x86 on 64-bit Windows) gives the",
+            "# installed build directly: registry keys are not written by every installer (Windows Update, repacks), and the",
+            "# x64 keys of these older runtimes sit in a different registry view than VCRedist-14's.",
+            "function Get-VCRuntimeVersion([string] $arch) {",
+            "  $folder = if ($arch -eq 'x86' -and [Environment]::Is64BitOperatingSystem) { 'SysWOW64' } else { 'System32' }",
+            "  $file = Join-Path $env:windir \"$folder\\msvcr110.dll\"",
+            "  if (!(Test-Path -LiteralPath $file)) { return $null }",
+            "  $info = (Get-Item -LiteralPath $file).VersionInfo",
+            "  [version]('{0}.{1}.{2}.{3}' -f $info.FileMajorPart, $info.FileMinorPart, $info.FileBuildPart, $info.FilePrivatePart)",
+            "}",
+            "$restart = $false",
+            "Get-ChildItem -LiteralPath $dir -Filter 'vcredist_*.exe' -File | ForEach-Object {",
+            "  $arch = $_.BaseName.Split('_')[-1].ToLowerInvariant()",
+            "  $installed = Get-VCRuntimeVersion $arch",
+            "  if ($installed -and $installed -ge [version]$version) {",
+            "    info \"Visual C++ 2012 runtime ($arch) $installed is already installed: nothing to do.\"",
+            "  } else {",
+            "    info \"Installing the Visual C++ 2012 runtime ($arch) $version silently...\"",
+            "    $rc = (Start-Process -FilePath $_.FullName -ArgumentList '/install', '/quiet', '/norestart' -Wait -PassThru).ExitCode",
+            "    # 0: done; 3010 and 1641: done, a restart is needed; 1638: a newer version is installed; 1618: another install is running.",
+            "    if ($rc -eq 1618) { error 'Another installation is running (Windows Installer is busy). Wait for it to finish and try again.'; break }",
+            "    if ($rc -notin 0, 1638, 1641, 3010) { error \"The Visual C++ 2012 runtime ($arch) setup failed with exit code $rc. Its log is in %TEMP%.\"; break }",
+            "    if ($rc -in 1641, 3010) { $restart = $true }",
+            "  }",
+            "  # The installer is not needed any more; Scoop's cache keeps a copy.",
+            "  Remove-Item -LiteralPath $_.FullName -Force",
+            "}",
+            "if ($restart) { warn 'Restart Windows to finish installing the Visual C++ runtime.' }",
+            "",
+            "# The 'VCRedist 2012' shortcut opens this micro-launcher, which shows the installed versions.",
+            "$lines = @(",
+            "  '@ECHO OFF',",
+            "  ':: VCRedist 2012: shows which Visual C++ 2012 runtimes are installed, then waits for a key.',",
+            "  ':: Written by the gesu Scoop bucket at install time.',",
+            "  'ECHO The Visual C++ 2012 runtime (gesu/VCRedist-11) is part of Windows: programs built with',",
+            "  'ECHO Visual Studio 2012 use it, there is nothing to start. Installed runtimes:',",
+            "  'ECHO.',",
+            "  'REG QUERY \"HKLM\\SOFTWARE\\Microsoft\\VisualStudio\\11.0\\VC\\Runtimes\\x64\" /v Version /reg:64 2>NUL',",
+            "  'REG QUERY \"HKLM\\SOFTWARE\\Microsoft\\VisualStudio\\11.0\\VC\\Runtimes\\x86\" /v Version /reg:32 2>NUL',",
+            "  'ECHO.',",
+            "  ('ECHO This package installs {0}.' -f $version),",
+            "  'ECHO.',",
+            "  'PAUSE',",
+            "  ''",
+            ")",
+            "[IO.File]::WriteAllText(\"$dir\\VCRedist-11.cmd\", ($lines -join \"`r`n\") + \"`r`n\")"
+        ]
+    },
+    "shortcuts": [
+        [
+            "VCRedist-11.cmd",
+            "VCRedist 2012"
+        ]
+    ],
+    "uninstaller": {
+        "script": [
+            "if ($cmd -ne 'uninstall') { return }",
+            "info 'The Visual C++ runtime stays installed: other programs use it.'"
+        ]
+    }
+}

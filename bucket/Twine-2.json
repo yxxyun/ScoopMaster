@@ -1,0 +1,56 @@
+{
+    "version": "2.12.1",
+    "description": "Twine 2: tool for telling interactive, nonlinear stories, edited as a map of linked passages and published as a single HTML file.",
+    "homepage": "https://twinery.org",
+    "license": {
+        "identifier": "GPL-3.0-only",
+        "url": "https://github.com/klembot/twinejs/blob/HEAD/LICENSE"
+    },
+    "notes": [
+        "Stories: Documents\\Twine\\Stories by default (Twine > Set Story Library Folder changes it), backups in Documents\\Twine\\Backups;",
+        "preferences and added story formats: %APPDATA%\\Twine.",
+        "Both are outside the Scoop folder: they survive updates, and 'scoop uninstall --purge' leaves them.",
+        "",
+        "Twine > Check for Updates only opens the download page: update with 'scoop update Twine-2' instead.",
+        "",
+        "The alias gesu/Twine and extras/twine cannot both be installed: Scoop treats them as the same app.",
+        "",
+        "Before 7 Dec 2026 this package was Twine: see CHANGELOG.md to move over."
+    ],
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/klembot/twinejs/releases/download/2.12.1/Twine-2.12.1-Windows.exe#/dl.7z",
+            "hash": "0e6f772064f40af5514db78b0384d317491bf068291769252566c3dfda8094f5"
+        }
+    },
+    "pre_install": [
+        "# Twine's own installer (electron-builder NSIS, per user or for all users) would make a second copy that shares",
+        "# Documents\\Twine and %APPDATA%\\Twine with this one. Scoop cannot take it over, so there is no GESU_ALLOW_EXISTING override.",
+        "$roots = 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall', 'HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall', 'HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall'",
+        "# 'Twine 2.12.1'; Twine 1's installer registers 'Twine 1.4.3 (remove only)', which is not a conflict.",
+        "$standalone = Get-ChildItem $roots -ErrorAction SilentlyContinue | Get-ItemProperty -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -match '^Twine 2(\\.\\d+)*$' } | Select-Object -First 1",
+        "if ($standalone) {",
+        "    $where = if ($standalone.InstallLocation) { \" in $($standalone.InstallLocation -replace [regex]::Escape($env:USERPROFILE), '%USERPROFILE%')\" } else { '' }",
+        "    error \"Twine is already installed with its own installer$where. Remove '$($standalone.DisplayName)' in Settings > Apps first: the stories in Documents\\Twine and the settings in %APPDATA%\\Twine stay, and this copy uses them. This failed install left its files behind; the next 'scoop install' or 'scoop uninstall $app' removes them.\"",
+        "    break",
+        "}",
+        "Expand-7zipArchive \"$dir\\`$PLUGINSDIR\\app-64.7z\" \"$dir\"",
+        "Remove-Item \"$dir\\`$*\", \"$dir\\Unins*\" -Force -Recurse"
+    ],
+    "shortcuts": [
+        [
+            "Twine.exe",
+            "Twine"
+        ]
+    ],
+    "checkver": {
+        "github": "https://github.com/klembot/twinejs"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/klembot/twinejs/releases/download/$version/Twine-$version-Windows.exe#/dl.7z"
+            }
+        }
+    }
+}

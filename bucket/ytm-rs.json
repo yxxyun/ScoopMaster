@@ -1,40 +1,43 @@
 {
     "version": "0.4.1",
-    "description": "ytm-rs: Fast, native YouTube Music desktop app for Windows, macOS and Linux, built in Rust. No Electron, synced karaoke lyrics, 30 themes.",
+    "description": "Native YouTube Music desktop client with synchronized lyrics, downloads, and system media controls.",
     "homepage": "https://github.com/grapedjuice/ytm-rs",
     "license": "GPL-3.0-only",
-    "notes": [
-        "ytm-rs updates itself in place, which fights with scoop. Turn it off in Settings > Updates and use 'scoop update ytm-rs' instead",
-        "Settings and sign-in data live in the persisted 'data' folder (portable mode)"
-    ],
     "architecture": {
         "64bit": {
             "url": "https://github.com/grapedjuice/ytm-rs/releases/download/v0.4.1/ytm-rs-portable-0.4.1.zip",
-            "hash": "d9037360a31173259c5f64288aeef622b579d9f9fa2dc930a5b1ecdb55d830b2"
-        },
-        "arm64": {
-            "url": "https://github.com/grapedjuice/ytm-rs/releases/download/v0.4.1/ytm-rs-portable-0.4.1-arm64.zip",
-            "hash": "d3b592545fed4f77bf592dbce8c392aa07889c4268bfe37c35937dec14717669"
+            "hash": "d9037360a31173259c5f64288aeef622b579d9f9fa2dc930a5b1ecdb55d830b2",
+            "shortcuts": [
+                [
+                    "ytm-rs.exe",
+                    "ytm-rs"
+                ]
+            ]
         }
     },
     "persist": "data",
-    "shortcuts": [
-        [
-            "ytm-rs.exe",
-            "ytm-rs"
-        ]
-    ],
     "checkver": {
-        "github": "https://github.com/grapedjuice/ytm-rs"
+        "script": [
+            "$headers = @{ 'Accept' = 'application/vnd.github+json'; 'User-Agent' = 'Scoop-KiroBucket' }",
+            "if (-not [string]::IsNullOrWhiteSpace($env:GITHUB_TOKEN)) { $headers.Authorization = \"Bearer $env:GITHUB_TOKEN\" }",
+            "$releases = Invoke-RestMethod -Uri 'https://api.github.com/repos/grapedjuice/ytm-rs/releases?per_page=100' -Headers $headers -TimeoutSec 30 -ErrorAction Stop",
+            "$stable = $releases | Where-Object { -not $_.draft -and -not $_.prerelease -and $_.tag_name -match '^v[0-9.]+$' } | Sort-Object { [datetime]$_.published_at } -Descending | Select-Object -First 1",
+            "if ($stable) { $stable.tag_name }"
+        ],
+        "regex": "^v(?<version>[\\d.]+)$"
     },
     "autoupdate": {
         "architecture": {
             "64bit": {
-                "url": "https://github.com/grapedjuice/ytm-rs/releases/download/v$version/ytm-rs-portable-$version.zip"
-            },
-            "arm64": {
-                "url": "https://github.com/grapedjuice/ytm-rs/releases/download/v$version/ytm-rs-portable-$version-arm64.zip"
+                "url": "https://github.com/grapedjuice/ytm-rs/releases/download/v$version/ytm-rs-portable-$version.zip",
+                "hash": {
+                    "mode": "json",
+                    "url": "https://api.github.com/repos/grapedjuice/ytm-rs/releases/tags/v$version",
+                    "jsonpath": "$.assets[?(@.name == 'ytm-rs-portable-$version.zip')].digest",
+                    "regex": "^sha256:([a-fA-F0-9]{64})$"
+                }
             }
         }
-    }
+    },
+    "notes": "Automatic updates are enabled by default in the app. Disable them in Settings > About > Updates to keep Scoop in control of application updates."
 }

@@ -8,7 +8,7 @@
     },
     "notes": [
         "官方安装包是 Inno Setup 6.7.0，Scoop 自带的 innounp 还不支持这个版本，所以清单直接静默安装到 apps\\dida365\\current，而不是解包。",
-        "安装器请求管理员权限（要写 HKLM 卸载项），安装和卸载时可能弹出 UAC。安装器默认添加的「开机自动启动」快捷方式会被删除；需要开机启动请在应用设置里自行开启。",
+        "安装器请求管理员权限（要写 HKLM 卸载项），安装和卸载时可能弹出 UAC。首次安装会删除安装器默认添加的「开机自动启动」快捷方式；之后在应用设置里开启的开关会被记录，升级时自动保留并重建为指向 current 的快捷方式。",
         "用户数据在 %APPDATA%\\Tick_Tick（TickTick.db、图片等）。本清单在安装时把这个目录接到 persist\\dida365\\Tick_Tick，所以 scoop update 和 scoop uninstall（不带 -p）都不会丢数据；加 -p 才会连数据一起删。",
         "首次安装时如果 %APPDATA%\\Tick_Tick 已有真实数据（官网安装版留下的），会整份搬进 persist\\dida365\\Tick_Tick；如果 persist 里已有数据，旧目录会改名为 Tick_Tick.old-<时间戳> 保留，由你决定是否合并。"
     ],
@@ -26,6 +26,13 @@
             "hash": "8108781004a86f08f9db45487ba7f80ddcc6a5da045ad72b8718d711df0444e3"
         }
     },
+    "pre_install": [
+        "# App 的「开机自动启动」开关就是 Startup 文件夹里的快捷方式；安装器会覆盖它，先在升级前记下用户的选择",
+        "$startup = [Environment]::GetFolderPath('Startup')",
+        "$on = (Test-Path (Join-Path $startup '滴答清单.lnk')) -or (Test-Path (Join-Path $startup 'TickTick.lnk'))",
+        "if (-not (Test-Path $persist_dir)) { New-Item $persist_dir -ItemType Directory -Force | Out-Null }",
+        "[System.IO.File]::WriteAllText((Join-Path $persist_dir 'autostart'), $(if ($on) { '1' } else { '0' }), [System.Text.Encoding]::ASCII)"
+    ],
     "installer": {
         "args": [
             "/VERYSILENT",
@@ -36,9 +43,29 @@
             "/DIR=\"$dir\""
         ],
         "script": [
-            "# 安装器会写一个指向版本目录的开机启动快捷方式，升级后立刻失效；自启动交给应用内设置管理",
+            "# 安装器静默安装时会新建开机启动快捷方式。按 pre_install 记下的用户选择处理：开着就重建为指向 current 的快捷方式（与 App 内开关一致），关着就删掉安装器新建的",
             "$startup = [Environment]::GetFolderPath('Startup')",
-            "Remove-Item (Join-Path $startup '滴答清单.lnk') -Force -ErrorAction SilentlyContinue",
+            "$names = @('滴答清单.lnk', 'TickTick.lnk')",
+            "$marker = Join-Path $persist_dir 'autostart'",
+            "$wasOn = (Test-Path $marker) -and ((Get-Content $marker -Raw -ErrorAction SilentlyContinue).Trim() -eq '1')",
+            "if ($wasOn) {",
+            "    $current = Join-Path (Split-Path $dir) 'current'",
+            "    $exe = Join-Path $current 'TickTick.exe'",
+            "    $lnk = $names | ForEach-Object { Join-Path $startup $_ } | Where-Object { Test-Path $_ } | Select-Object -First 1",
+            "    if (-not $lnk) { $lnk = Join-Path $startup '滴答清单.lnk' }",
+            "    $shell = New-Object -ComObject WScript.Shell",
+            "    $shortcut = $shell.CreateShortcut($lnk)",
+            "    $shortcut.TargetPath = $exe",
+            "    $shortcut.Arguments = '-hide'",
+            "    $shortcut.WorkingDirectory = $current",
+            "    $shortcut.Description = '滴答清单'",
+            "    $shortcut.IconLocation = \"$exe,0\"",
+            "    $shortcut.WindowStyle = 1",
+            "    $shortcut.Save()",
+            "    info \"[AutoStart]: 保留开机启动，$lnk -> $exe -hide\"",
+            "} else {",
+            "    foreach ($name in $names) { Remove-Item (Join-Path $startup $name) -Force -ErrorAction SilentlyContinue }",
+            "}",
             "",
             "# 把 %APPDATA%\\Tick_Tick 接到 persist；每次安装/升级都会执行，已接好则跳过",
             "$target = \"$persist_dir\\Tick_Tick\"",
@@ -82,6 +109,7 @@
         "# 应用内开启过开机启动的话会留下快捷方式",
         "$startup = [Environment]::GetFolderPath('Startup')",
         "Remove-Item (Join-Path $startup '滴答清单.lnk') -Force -ErrorAction SilentlyContinue",
+        "Remove-Item (Join-Path $startup 'TickTick.lnk') -Force -ErrorAction SilentlyContinue",
         "",
         "# 只摘掉指向本清单 persist 的链接（数据本身留在 persist\\dida365\\Tick_Tick，重装会重新接上）；指向别处的链接不动",
         "$link = \"$env:APPDATA\\Tick_Tick\"",

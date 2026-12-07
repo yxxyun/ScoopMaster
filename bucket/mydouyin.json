@@ -1,50 +1,49 @@
 {
-    "version": "0.2.90",
-    "description": "Open-source native 7-in-1 video desktop client: Douyin, Hongguo short dramas, TikTok, Bilibili, YouTube, Renren and TVBox",
-    "homepage": "https://mydouyin.pages.dev/",
+    "version": "0.2.93",
+    "description": "开源原生抖音桌面客户端与红果短剧电脑版（Go + MyGo 非 Electron，免安卓模拟器，原生硬解，支持 TikTok、哔哩哔哩、YouTube、人人视频与 TVBox 影视模式）",
+    "homepage": "https://github.com/margbug01/MyDouyin",
     "license": "Apache-2.0",
-    "url": "https://github.com/margbug01/MyDouyin/releases/download/v0.2.90/mydouyin-0.2.90-windows-amd64.tar.gz",
-    "hash": "d16ef7aa4b20235e7ebf14323d5cac58d4f1b2cde503fa7acc4df8fc4237ccfb",
+    "notes": [
+        "用户数据不在安装目录：设置与登录状态写在 %APPDATA%\\Douyin，视频、封面与日志等缓存写在 %LOCALAPPDATA%\\Douyin；Scoop 升级与卸载（不带 -p）都不会动它们，因此本清单不使用 persist。",
+        "应用内置更新会就地替换安装目录的文件，与 Scoop 的版本管理冲突；本清单已在安装时将设置文件中的 autoUpdate 固定为 false，请改用 scoop update mydouyin 升级。",
+        "部分登录流程按需拉起隐藏 WebView2（Windows 11 自带；Windows 10 未装时请先运行 scoop install extras/webview2），未安装时仅影响对应登录方式，主界面与播放不受影响。"
+    ],
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/margbug01/MyDouyin/releases/download/v0.2.93/mydouyin-0.2.93-windows-amd64.tar.gz",
+            "hash": "e4e025b92b0343c6a33893ed0a2145e1232bbee74508907a6288dc3f41b31d5c"
+        }
+    },
+    "post_install": [
+        "$settingsFile = \"$env:APPDATA\\Douyin\\settings.json\"",
+        "$settings = $null",
+        "if (Test-Path -LiteralPath $settingsFile -PathType Leaf) {",
+        "    try { $settings = Get-Content -LiteralPath $settingsFile -Raw | ConvertFrom-Json }",
+        "    catch { warn \"无法解析 $settingsFile，请手动把 autoUpdate 改为 false\" }",
+        "}",
+        "if (-not $settings) { $settings = [pscustomobject]@{} }",
+        "$settings | Add-Member -NotePropertyName autoUpdate -NotePropertyValue $false -Force",
+        "New-Item -ItemType Directory -Force -Path (Split-Path $settingsFile) | Out-Null",
+        "try { $settings | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $settingsFile -Encoding ASCII }",
+        "catch { warn \"写入 $settingsFile 失败，请手动把 autoUpdate 改为 false\" }"
+    ],
     "shortcuts": [
         [
             "MyDouyin.exe",
             "MyDouyin"
         ]
     ],
-    "persist_external": [
-        [
-            "$env:APPDATA\\Douyin",
-            "data",
-            "directory"
-        ],
-        [
-            "$env:APPDATA\\TikTok",
-            "tiktok",
-            "directory"
-        ]
-    ],
-    "post_install": [
-        "$helper = (Resolve-Path \"$bucketsdir/*/scripts/persist-external.ps1\" -ErrorAction SilentlyContinue | Select-Object -First 1).Path",
-        "if (!$helper) { throw 'persist_external: persist-external.ps1 not found under scripts/ in any bucket' }",
-        ". $helper",
-        "Invoke-PersistExternalInstall"
-    ],
-    "pre_uninstall": [
-        "$helper = (Resolve-Path \"$bucketsdir/*/scripts/persist-external.ps1\" -ErrorAction SilentlyContinue | Select-Object -First 1).Path",
-        "if (!$helper) { throw 'persist_external: persist-external.ps1 not found under scripts/ in any bucket' }",
-        ". $helper",
-        "Invoke-PersistExternalUninstall"
-    ],
     "checkver": {
-        "url": "https://api.github.com/repos/margbug01/MyDouyin/releases/latest",
-        "jsonpath": "$.tag_name",
-        "regex": "v([\\d.]+)"
+        "github": "https://github.com/margbug01/MyDouyin"
     },
     "autoupdate": {
-        "url": "https://github.com/margbug01/MyDouyin/releases/download/v$version/mydouyin-$version-windows-amd64.tar.gz",
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/margbug01/MyDouyin/releases/download/v$version/mydouyin-$version-windows-amd64.tar.gz"
+            }
+        },
         "hash": {
-            "url": "https://api.github.com/repos/margbug01/MyDouyin/releases/latest",
-            "jsonpath": "$.assets[?(@.name=='mydouyin-$version-windows-amd64.tar.gz')].digest"
+            "url": "$baseurl/SHA256SUMS"
         }
     }
 }

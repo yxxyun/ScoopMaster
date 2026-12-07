@@ -1,0 +1,65 @@
+{
+    "version": "2020.3.14.0",
+    "description": "MiFlash (Xiaomi Flash Tool): Xiaomi's official tool to flash fastboot ROMs on Xiaomi, Redmi and POCO phones, also over EDL (Qualcomm 9008) and MediaTek. Last build on Xiaomi's own server.",
+    "homepage": "https://xiaomirom.com/en/download-xiaomi-flash-tool-miflash/",
+    "license": "Freeware",
+    "notes": [
+        "This is MiFlash 2020.3.14, the last build Xiaomi published on its own CDN. Newer builds (up to 20220507)",
+        "exist only on third-party sites: see gesu/MiFlash-2022. Both can be installed side by side.",
+        "",
+        "Check the option at the bottom right before every flash. MiFlash starts with 'clean all and lock',",
+        "which also relocks the bootloader: relocking with a ROM for another region can brick the phone.",
+        "'clean all' keeps the bootloader unlocked; 'save user data' keeps the data. Flashing needs an unlocked",
+        "bootloader (gesu/Mi-Unlock). The path of the unpacked fastboot ROM must not contain spaces.",
+        "",
+        "On first start MiFlash offers to install its USB drivers (Google WinUSB, Qualcomm serial for EDL).",
+        "That and the Driver menu need administrator rights: start it once with right-click > Run as administrator.",
+        "Needs .NET Framework 4.5 or later (built into Windows 8 and later; on Windows 7 see gesu/NetFx-4).",
+        "",
+        "Flash logs go to the persisted log folder: %USERPROFILE%\\scoop\\persist\\MiFlash-2020\\log",
+        "Settings (XiaoMiFlash.exe.Config) are copied to the persist folder on update and uninstall.",
+        "MiFlash also appends Xiaomi's USB vendor ID to %USERPROFILE%\\.android\\adb_usb.ini; uninstall leaves it.",
+        "Its self-updater is turned off (AutoUpdater.config): it points at a Xiaomi intranet host over HTTP.",
+        "",
+        "Before 7 Dec 2026 this package was MiFlash: see CHANGELOG.md to move over."
+    ],
+    "url": "https://cdn.alsgp0.fds.api.mi-img.com/micomm/MiFlash2020-3-14-0.rar",
+    "hash": "a3d924293e1dfa40163ac76241b16f176025cff6e8c9dbfa3b5e16e9969391a5",
+    "pre_install": [
+        "# XiaoMiFlash saves its settings (ROM folder, flash option, first-start flag) into XiaoMiFlash.exe.Config next",
+        "# to the exe. The file is copied in here and back out in pre_uninstall (which also runs on update) instead of",
+        "# persisted: a hardlink would break if the file is replaced.",
+        "if (Test-Path \"$persist_dir\\XiaoMiFlash.exe.Config\") { Copy-Item \"$persist_dir\\XiaoMiFlash.exe.Config\" \"$dir\\XiaoMiFlash.exe.Config\" -Force }",
+        "",
+        "# The self-updater fetches unsigned files over plain HTTP from phonetest.mioffice.cn, a Xiaomi intranet host",
+        "# that does not resolve outside Xiaomi, and would write them into the app folder. Turn it off.",
+        "$upd = \"$dir\\AutoUpdater.config\"",
+        "if (Test-Path $upd) {",
+        "  (Get-Content $upd -Raw) -replace '<Enabled>true</Enabled>', '<Enabled>false</Enabled>' | Set-Content $upd -Encoding Ascii -NoNewline",
+        "}",
+        "",
+        "# Old MiFlash builds came as MSI installers (MiFlashSetup*.msi). Such a copy is separate: Scoop neither",
+        "# touches nor removes it, but both share the drivers, so say it is there.",
+        "if ($cmd -eq 'install') {",
+        "  $roots = 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall', 'HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall', 'HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall'",
+        "  $other = Get-ChildItem $roots -ErrorAction SilentlyContinue | Get-ItemProperty -ErrorAction SilentlyContinue | Where-Object { $_.PSObject.Properties['DisplayName'] -and $_.DisplayName -match 'MiFlash|XiaoMiFlash' } | Select-Object -First 1",
+        "  if ($other) {",
+        "    $where = if ($other.PSObject.Properties['InstallLocation'] -and $other.InstallLocation) { $other.InstallLocation } else { $other.DisplayName }",
+        "    warn \"MiFlash is also installed with an upstream installer ($($where -replace [regex]::Escape($env:USERPROFILE), '%USERPROFILE%')). The two copies do not share settings; uninstall that one in Settings > Apps if you no longer need it.\"",
+        "  }",
+        "}"
+    ],
+    "pre_uninstall": [
+        "if (Test-Path \"$dir\\XiaoMiFlash.exe.Config\") {",
+        "  New-Item -ItemType Directory -Path $persist_dir -Force | Out-Null",
+        "  Copy-Item \"$dir\\XiaoMiFlash.exe.Config\" \"$persist_dir\\XiaoMiFlash.exe.Config\" -Force",
+        "}"
+    ],
+    "shortcuts": [
+        [
+            "XiaoMiFlash.exe",
+            "MiFlash"
+        ]
+    ],
+    "persist": "log"
+}

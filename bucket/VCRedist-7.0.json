@@ -1,0 +1,72 @@
+{
+    "version": "7.0.9975.0",
+    "description": "Microsoft Visual C++ .NET 2002 runtime (MSVC 7.0): msvc?70.dll, MFC and ATL, for old programs that expect them in the system folder. Unpacked from Microsoft-signed installers; x86 only.",
+    "homepage": "https://github.com/Gesugao-san/scoop-bucket/blob/HEAD/docs/packages/vcredist-7.0.md",
+    "license": {
+        "identifier": "Proprietary",
+        "url": "https://visualstudio.microsoft.com/license-terms/"
+    },
+    "notes": [
+        "Global install only, from an elevated shell: scoop install -g gesu/VCRedist-7.0",
+        "",
+        "Microsoft never shipped a standalone redistributable for Visual C++ 7.0: programs carried these DLLs themselves.",
+        "This package unpacks them from installers Microsoft signed:",
+        "  msvcr70.dll and msvcp70.dll 7.00.9466 from the .NET Framework 1.0 redistributable (from archive.org: Microsoft removed it);",
+        "  MFC and ATL 7.0.9975 from security update KB924642 (download.microsoft.com).",
+        "It checks each installer's Microsoft signature and each DLL's SHA256, then copies the DLLs into",
+        "%WINDIR%\\SysWOW64 (%WINDIR%\\System32 on 32-bit Windows) where the same or a newer version is not there yet.",
+        "",
+        "'scoop uninstall' leaves the DLLs in place: other programs may use them."
+    ],
+    "url": [
+        "https://archive.org/download/NETFramework10/NET_Framework10.exe#/NetFx-1.0.exe",
+        "https://download.microsoft.com/download/6/b/e/6be11d8a-e0c7-429c-ac8c-9860e313ced9/VS7.0sp1-KB924642-X86.exe"
+    ],
+    "hash": [
+        "47ef88ff28e70c63e4d8ce7ca8b2316ddcc64329d0ab9f8f3b979519f91df456",
+        "7173a950169a58c56d7174811a7cd50e6092046f1f083db9d2b03315347fc0f4"
+    ],
+    "pre_install": [
+        "if (!(is_admin)) { error \"$app copies files into the Windows folder: run this from an elevated shell.\"; break }",
+        "if (!$global) { error \"The runtime is installed for the whole machine; install it globally: scoop install -g $app\"; break }"
+    ],
+    "installer": {
+        "script": [
+            "# The work is in scripts/vcredist-7/Install-VCRedist7.ps1; VCRedist-7.0.psd1 lists the installers and the DLLs.",
+            "$scripts = Join-Path (Find-BucketDirectory -Name $bucket -Root) 'scripts\\vcredist-7'",
+            "try {",
+            "  & \"$scripts\\Install-VCRedist7.ps1\" -Dir $dir -Spec \"$scripts\\VCRedist-7.0.psd1\" | ForEach-Object { info $_ }",
+            "} catch { error $_.Exception.Message; break }",
+            "# The installers are not needed any more; Scoop's cache keeps a copy.",
+            "Get-ChildItem -LiteralPath $dir -Filter '*.exe' -File | Remove-Item -Force",
+            "",
+            "# The 'VCRedist 2002' shortcut opens this micro-launcher, which shows the installed DLLs.",
+            "$sys = if ([Environment]::Is64BitOperatingSystem) { '%WINDIR%\\SysWOW64' } else { '%WINDIR%\\System32' }",
+            "$lines = @(",
+            "  '@ECHO OFF',",
+            "  ':: VCRedist 2002: shows which Visual C++ 7.0 DLLs are in the system folder, then waits for a key.',",
+            "  ':: Written by the gesu Scoop bucket at install time.',",
+            "  'ECHO The Visual C++ 2002 runtime (gesu/VCRedist-7.0) is a set of DLLs that old programs load:',",
+            "  'ECHO there is nothing to start. In the system folder:',",
+            "  'ECHO.',",
+            "  ('DIR /B \"{0}\\msvc?70.dll\" \"{0}\\mfc70*.dll\" \"{0}\\atl70.dll\" 2>NUL' -f $sys),",
+            "  'ECHO.',",
+            "  'PAUSE',",
+            "  ''",
+            ")",
+            "[IO.File]::WriteAllText(\"$dir\\VCRedist-7.0.cmd\", ($lines -join \"`r`n\") + \"`r`n\")"
+        ]
+    },
+    "shortcuts": [
+        [
+            "VCRedist-7.0.cmd",
+            "VCRedist 2002"
+        ]
+    ],
+    "uninstaller": {
+        "script": [
+            "if ($cmd -ne 'uninstall') { return }",
+            "info 'The Visual C++ runtime DLLs stay in the system folder: other programs may use them.'"
+        ]
+    }
+}
