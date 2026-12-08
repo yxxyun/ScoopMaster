@@ -1,0 +1,52 @@
+{
+    "version": "1.3.0",
+    "description": "Frame generation, HDR, sharpening and in-game settings for PC games.",
+    "homepage": "https://github.com/DosukaSOL/PushFPS-Native",
+    "license": "GPL-3.0-or-later",
+    "url": "https://github.com/DosukaSOL/PushFPS-Native/releases/download/v1.3.0/PushFPS-Native-1.3.0-win64.zip",
+    "hash": "4f57a47b867a04c4d763074589139f703fa073dd8da4509ceb547e2f820ba455",
+    "persist": "userdata",
+    "shortcuts": [
+        [
+            "PushFPS Native.exe",
+            "PushFPS Native"
+        ]
+    ],
+    "notes": "Single-player games without anti-cheat only; remove it from a game before playing online.",
+    "post_install": [
+        "$dataPath = Join-Path $env:LOCALAPPDATA 'PushFPS Native'",
+        "$persistPath = Join-Path $persist_dir 'userdata'",
+        "New-Item -ItemType Directory -Path $persistPath -Force | Out-Null",
+        "if (Test-Path -LiteralPath $dataPath) {",
+        "    $item = Get-Item -LiteralPath $dataPath -Force",
+        "    $sameTarget = $false",
+        "    if ($item.LinkType -eq 'Junction') {",
+        "        $sameTarget = [IO.Path]::GetFullPath([string]$item.Target).TrimEnd('\\') -eq [IO.Path]::GetFullPath($persistPath).TrimEnd('\\')",
+        "    }",
+        "    if (-not $sameTarget) {",
+        "        $existing = @(Get-ChildItem -LiteralPath $dataPath -Force -ErrorAction SilentlyContinue)",
+        "        if ($existing.Count -gt 0) { $existing | Copy-Item -Destination $persistPath -Recurse -Force }",
+        "        if ($item.LinkType -in @('Junction', 'SymbolicLink')) { [IO.Directory]::Delete($dataPath) }",
+        "        else { [IO.Directory]::Delete($dataPath, $true) }",
+        "    }",
+        "}",
+        "if (-not (Test-Path -LiteralPath $dataPath)) { New-Item -ItemType Junction -Path $dataPath -Target $persistPath | Out-Null }"
+    ],
+    "pre_uninstall": [
+        "$dataPath = Join-Path $env:LOCALAPPDATA 'PushFPS Native'",
+        "$persistPath = Join-Path $persist_dir 'userdata'",
+        "if (Test-Path -LiteralPath $dataPath) {",
+        "    $item = Get-Item -LiteralPath $dataPath -Force",
+        "    if ($item.LinkType -eq 'Junction' -and [IO.Path]::GetFullPath([string]$item.Target).TrimEnd('\\') -eq [IO.Path]::GetFullPath($persistPath).TrimEnd('\\')) {",
+        "        [IO.Directory]::Delete($dataPath)",
+        "    }",
+        "}"
+    ],
+    "checkver": {
+        "github": "https://github.com/DosukaSOL/PushFPS-Native",
+        "regex": "v(?<version>[\\d.]+)"
+    },
+    "autoupdate": {
+        "url": "https://github.com/DosukaSOL/PushFPS-Native/releases/download/v$version/PushFPS-Native-$version-win64.zip"
+    }
+}

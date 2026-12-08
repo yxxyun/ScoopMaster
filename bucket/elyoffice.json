@@ -1,31 +1,21 @@
 {
     "version": "0.1.20",
-    "description": "Offline-first desktop office suite: documents, sheets, slides, PDF, mail, Git and Markdown in one installer.",
-    "homepage": "https://github.com/ELY-Open-Source/ElyOffice",
+    "description": "Seven offline-first desktop apps for documents, slides, sheets, PDF, mail, git and notes",
+    "homepage": "https://office.elygpui.com",
     "license": "MIT",
-    "notes": [
-        "一个安装器包含 7 个应用，全部装在 $dir 下的各自子目录（ElyDoc、ElyTable 等）。",
-        "安装器是 per-user NSIS（RequestExecutionLevel user），不需要管理员权限。",
-        "它会在 HKCU\\Software\\Ely Office 与卸载项里写注册表，卸载脚本会跑它自带的 uninstall.exe 清理。",
-        "与官方安装器、WinGet 版共用同一份注册表标记，混装前先卸载其中一个。",
-        "安装器会预热并常驻若干 ely-lok-worker 进程（LibreOfficeKit worker）；scoop uninstall 前会先杀掉再调卸载器。"
-    ],
-    "architecture": {
-        "64bit": {
-            "url": "https://github.com/ELY-Open-Source/ElyOffice/releases/download/v0.1.20/ElyOffice-0.1.20-windows-x86_64-setup.exe",
-            "hash": "dab09f442eb7515ddc4ee49b4fbdb3de5afc8c70f3e57463deddd0ece67e1e43"
-        }
-    },
-    "pre_install": [
-        "$key = 'HKCU:\\Software\\Ely Office'",
-        "if ((Get-ItemProperty -LiteralPath $key -ErrorAction SilentlyContinue).Root) { throw '检测到已有的 Ely Office 安装（HKCU\\Software\\Ely Office\\Root），请先从控制面板卸载再装 Scoop 版。' }"
-    ],
+    "url": "https://github.com/ELY-Open-Source/ElyOffice/releases/download/v0.1.20/ElyOffice-0.1.20-windows-x86_64-setup.exe#/dl.7z",
+    "hash": "dab09f442eb7515ddc4ee49b4fbdb3de5afc8c70f3e57463deddd0ece67e1e43",
     "installer": {
-        "args": [
-            "/S",
-            "/D=$dir"
+        "script": [
+            "Get-ChildItem $original_dir/PLUGINSDIR -Filter '*-setup.exe' | ForEach-Object {",
+            "    $app = $_.Name -replace '-setup\\.exe$', ''",
+            "    Expand-7zipArchive -Path $_.FullName -DestinationPath (Join-Path $dir $app) -Switches '-xr!$PLUGINSDIR -xr!uninstall.exe'",
+            "}"
         ]
     },
+    "extract_dir": "$PLUGINSDIR",
+    "extract_to": "PLUGINSDIR",
+    "post_install": "Remove-Item -RECURSE $original_dir/PLUGINSDIR",
     "shortcuts": [
         [
             "ElyDoc\\ely-doc.exe",
@@ -56,22 +46,10 @@
             "ElyMark"
         ]
     ],
-    "pre_uninstall": [
-        "Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path -like '*\\apps\\elyoffice\\*' } | Stop-Process -Force -ErrorAction SilentlyContinue",
-        "Start-Sleep -Milliseconds 800",
-        "if (Test-Path \"$dir\\uninstall.exe\") { Copy-Item \"$dir\\uninstall.exe\" \"$dir\\scoop-uninstall.exe\" -Force }"
-    ],
-    "uninstaller": {
-        "script": "if (Test-Path \"$dir\\scoop-uninstall.exe\") { Start-Process -FilePath \"$dir\\scoop-uninstall.exe\" -ArgumentList '/S', \"_?=$dir\" -Wait }"
-    },
     "checkver": {
         "github": "https://github.com/ELY-Open-Source/ElyOffice"
     },
     "autoupdate": {
-        "architecture": {
-            "64bit": {
-                "url": "https://github.com/ELY-Open-Source/ElyOffice/releases/download/v$version/ElyOffice-$version-windows-x86_64-setup.exe"
-            }
-        }
+        "url": "https://github.com/ELY-Open-Source/ElyOffice/releases/download/v$version/ElyOffice-$version-windows-x86_64-setup.exe#/dl.7z"
     }
 }

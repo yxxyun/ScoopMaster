@@ -8,15 +8,18 @@
     },
     "notes": [
         "Installs the official cross-platform npm/WASM package; upstream GitHub release binaries are Linux-only.",
-        "Node.js LTS is installed as a Scoop dependency. Upstream requires Node.js 18 or newer.",
+        "Requires Node.js 18 or newer. Install Node.js separately before installing or running Sculta; this manifest does not install Node.js.",
         "Commands: sculta, sculta-3d, sculta-mcp, sculta-3d-mcp."
     ],
-    "depends": "nodejs-lts",
     "url": "https://registry.npmjs.org/sculta-3d/-/sculta-3d-0.4.6.tgz",
     "hash": "sha512:457ec2455ce6dd82406949074c8eda4452c0f83c0afe60402438ae3ba7e6f6f5134ff53b628b1be03ed349cd012e5db2b45fe50eb43e3278b99d305e3340444f",
     "extract_dir": "package",
     "pre_install": [
-        "if (-not (Get-Command node.exe -ErrorAction SilentlyContinue)) { throw 'Node.js 18 or newer is required; the nodejs-lts dependency was not available on PATH.' }",
+        "$node = Get-Command node.exe -ErrorAction SilentlyContinue",
+        "if (-not $node) { throw 'Node.js 18 or newer is required. Install Node.js separately before installing Sculta.' }",
+        "$nodeVersion = (& $node.Source --version).Trim()",
+        "if ($LASTEXITCODE -ne 0 -or $nodeVersion -notmatch '^v(?<major>\\d+)\\.') { throw \"Could not read Node.js version: $nodeVersion\" }",
+        "if ([int]$Matches.major -lt 18) { throw \"Sculta requires Node.js 18 or newer; found $nodeVersion.\" }",
         "$cli = Join-Path $dir 'bin\\sculta.mjs'",
         "$mcp = Join-Path $dir 'bin\\sculta-mcp.mjs'",
         "if (-not (Test-Path -LiteralPath $cli -PathType Leaf)) { throw \"Sculta CLI entry point was not found: $cli\" }",
