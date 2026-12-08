@@ -1,32 +1,87 @@
 {
     "version": "1.0.30",
-    "description": "A cross-platform library to access USB devices",
-    "homepage": "https://github.com/libusb/libusb",
-    "license": "LGPL-2.1-only",
+    "description": "libusb: C library that gives programs user-mode access to USB devices. Windows binaries (header, DLL, import and static libraries for Visual Studio and MinGW) and its command-line tools listdevs, testlibusb, xusb, hotplugtest and fxload.",
+    "homepage": "https://libusb.info",
+    "license": "LGPL-2.1-or-later",
+    "notes": [
+        "Tools on the PATH (static, no DLL needed): listdevs, testlibusb, xusb, hotplugtest, fxload.",
+        "'libusb' in Scoop Apps shows how to use them and lists the connected USB devices.",
+        "libusb lists every USB device, but opens only those with a WinUSB, libusbK or libusb0 driver (gesu/Zadig)",
+        "or through UsbDk (gesu/UsbDk).",
+        "",
+        "For your own builds: libusb.h is in %USERPROFILE%\\scoop\\apps\\libusb\\current\\include; the DLL, import and static",
+        "libraries are in ...\\current\\VS2025\\MS64 (also MS32, ARM64, the *-hotplug builds, VS2013 to VS2022, MinGW64, MinGW32)."
+    ],
+    "suggest": {
+        "USB driver": [
+            "gesu/Zadig",
+            "gesu/UsbDk"
+        ]
+    },
     "url": "https://github.com/libusb/libusb/releases/download/v1.0.30/libusb-1.0.30.7z",
     "hash": "7fb1dfec805b97983763d7d0ae244320da12add1003d4249c96cc4d586398c79",
     "architecture": {
         "64bit": {
-            "env_set": {
-                "LIBUSB_LIBRARIES": "$dir\\VS2022\\MS64\\static",
-                "LibUSB_LIBDIR": "$dir\\VS2022\\MS64\\static",
-                "LibUSB_INCDIR": "$dir\\include",
-                "LIBUSB_INCLUDE_DIRS": "$dir\\include"
-            }
+            "bin": [
+                "VS2025\\MS64-hotplug\\examples\\listdevs.exe",
+                "VS2025\\MS64-hotplug\\examples\\testlibusb.exe",
+                "VS2025\\MS64-hotplug\\examples\\xusb.exe",
+                "VS2025\\MS64-hotplug\\examples\\hotplugtest.exe",
+                "VS2025\\MS64-hotplug\\examples\\fxload.exe"
+            ]
         },
         "32bit": {
-            "env_set": {
-                "LIBUSB_LIBRARIES": "$dir\\VS2022\\MS32\\static",
-                "LibUSB_LIBDIR": "$dir\\VS2022\\MS32\\static",
-                "LibUSB_INCDIR": "$dir\\include",
-                "LIBUSB_INCLUDE_DIRS": "$dir\\include"
-            }
+            "bin": [
+                "VS2025\\MS32-hotplug\\examples\\listdevs.exe",
+                "VS2025\\MS32-hotplug\\examples\\testlibusb.exe",
+                "VS2025\\MS32-hotplug\\examples\\xusb.exe",
+                "VS2025\\MS32-hotplug\\examples\\hotplugtest.exe",
+                "VS2025\\MS32-hotplug\\examples\\fxload.exe"
+            ]
+        },
+        "arm64": {
+            "bin": [
+                "VS2025\\ARM64-hotplug\\examples\\listdevs.exe",
+                "VS2025\\ARM64-hotplug\\examples\\testlibusb.exe",
+                "VS2025\\ARM64-hotplug\\examples\\xusb.exe",
+                "VS2025\\ARM64-hotplug\\examples\\hotplugtest.exe",
+                "VS2025\\ARM64-hotplug\\examples\\fxload.exe"
+            ]
         }
     },
+    "pre_install": [
+        "# The tools come from the Windows hotplug build (VS2025\\<arch>-hotplug): the only one in which hotplugtest sees devices come and go.",
+        "$folders = @{ '64bit' = 'MS64-hotplug'; '32bit' = 'MS32-hotplug'; 'arm64' = 'ARM64-hotplug' }",
+        "$examples = \"VS2025\\$($folders[$architecture])\\examples\"",
+        "# Micro-launcher for the Scoop Apps shortcut: what the tools are, the devices libusb sees now, and the window stays open.",
+        "$lines = @(",
+        "    '@ECHO OFF',",
+        "    ':: libusb example tools: shows how to use them, lists the connected USB devices and leaves the window open.',",
+        "    \"ECHO libusb $version example tools, on the PATH:\",",
+        "    'ECHO.',",
+        "    'ECHO   listdevs [--verbose]             USB devices: VID:PID, bus, device, port path',",
+        "    'ECHO   testlibusb [-v]                  descriptors of every device',",
+        "    'ECHO   xusb [-i] [-k] [-w] vid:pid      opens a device and runs a test (xusb -h lists the options)',",
+        "    'ECHO   hotplugtest [vid [pid [class]]]  reports devices being plugged in and out',",
+        "    'ECHO   fxload -t fx2 -d vid:pid -i file loads firmware into a Cypress EZ-USB chip',",
+        "    'ECHO.',",
+        "    'ECHO libusb opens only devices with a WinUSB, libusbK or libusb0 driver (gesu/Zadig) or through UsbDk (gesu/UsbDk).',",
+        "    'ECHO.',",
+        "    'ECHO Connected devices (listdevs --verbose):',",
+        "    \"CALL \"\"%~dp0$examples\\listdevs.exe\"\" --verbose\",",
+        "    'ECHO.',",
+        "    'PAUSE'",
+        ")",
+        "[IO.File]::WriteAllText(\"$dir\\libusb.cmd\", ($lines -join \"`r`n\") + \"`r`n\")"
+    ],
+    "shortcuts": [
+        [
+            "libusb.cmd",
+            "libusb"
+        ]
+    ],
     "checkver": {
-        "url": "https://api.github.com/repositories/15120676/releases?per_page=1",
-        "jsonpath": "$[0].tag_name",
-        "regex": "\\Av([\\d.]+(?:-rc\\d+)?)\\Z"
+        "github": "https://github.com/libusb/libusb"
     },
     "autoupdate": {
         "url": "https://github.com/libusb/libusb/releases/download/v$version/libusb-$version.7z"

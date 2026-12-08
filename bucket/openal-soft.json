@@ -1,24 +1,142 @@
 {
     "version": "1.25.2",
-    "description": "A software implementation of the OpenAL 3D audio API",
-    "homepage": "https://www.openal-soft.org",
-    "license": "LGPL-2.0-only",
+    "description": "OpenAL Soft: software implementation of the OpenAL 3D audio API, with HRTF for headphones and surround output. Adds its devices to the system OpenAL router (gesu/OpenAL); with openal-info and the alsoft-config settings app.",
+    "homepage": "https://openal-soft.org",
+    "license": {
+        "identifier": "LGPL-2.0-or-later",
+        "url": "https://github.com/kcat/openal-soft/blob/HEAD/COPYING"
+    },
     "notes": [
-        "For installation, copy the corresponding DLL file found in /bin depending on the architecture that is used by the app, to the directory where the app loads them from.",
-        "Refer to the included readme.txt for more details."
+        "Global install only, from an elevated shell: scoop install -g gesu/OpenAL-Soft",
+        "",
+        "soft_oal.dll is copied into %SystemRoot%\\System32 (and the 32-bit one into %SystemRoot%\\SysWOW64), next to the",
+        "OpenAL32.dll router from gesu/OpenAL, so every OpenAL program can pick 'OpenAL Soft' devices; 'scoop uninstall' removes them.",
+        "Check with: openal-info",
+        "",
+        "Settings: 'OpenAL Soft Configuration' in Scoop Apps (alsoft-config, 64-bit Windows) edits %APPDATA%\\alsoft.ini,",
+        "which is per user and stays when the package is removed.",
+        "For a single game, copy router\\Win32\\OpenAL32.dll and bin\\Win32\\soft_oal.dll (or Win64) from",
+        "%ProgramData%\\scoop\\apps\\OpenAL-Soft\\current next to the game's exe."
     ],
+    "depends": "gesu/OpenAL",
     "url": "https://github.com/kcat/openal-soft/releases/download/1.25.2/openal-soft-1.25.2-bin.zip",
     "hash": "67a0c4b800bd860c93c04f38caf8cbe4875f9c84700ac430efc451f70e265434",
     "extract_dir": "openal-soft-1.25.2-bin",
-    "bin": [
-        "openal-info32.exe",
-        "openal-info64.exe"
+    "architecture": {
+        "64bit": {
+            "bin": [
+                [
+                    "openal-info64.exe",
+                    "openal-info"
+                ]
+            ],
+            "shortcuts": [
+                [
+                    "OpenAL-Soft.cmd",
+                    "OpenAL Soft"
+                ],
+                [
+                    "alsoft-config\\alsoft-config.exe",
+                    "OpenAL Soft Configuration"
+                ]
+            ]
+        },
+        "32bit": {
+            "bin": [
+                [
+                    "openal-info32.exe",
+                    "openal-info"
+                ]
+            ],
+            "shortcuts": [
+                [
+                    "OpenAL-Soft.cmd",
+                    "OpenAL Soft"
+                ]
+            ]
+        }
+    },
+    "pre_install": [
+        "if (!(is_admin)) { error \"$app copies soft_oal.dll into the Windows system folders: run this from an elevated shell.\"; break }",
+        "if (!$global) { error \"$app is installed for the whole machine; install it globally: scoop install -g $app\"; break }",
+        "# Upstream's readme: soft_oal.dll goes next to the system OpenAL32.dll router (gesu/OpenAL),",
+        "# which then offers OpenAL Soft's devices to every program. 64-bit DLL into System32, 32-bit into SysWOW64;",
+        "# on 32-bit Windows only the 32-bit one, into System32.",
+        "function Get-SoftOalCopy {",
+        "  $sys = [Environment]::GetFolderPath('System')",
+        "  if ([Environment]::Is64BitOperatingSystem) {",
+        "    @(@{ From = 'bin\\Win64\\soft_oal.dll'; To = \"$sys\\soft_oal.dll\" }, @{ From = 'bin\\Win32\\soft_oal.dll'; To = \"$([Environment]::GetFolderPath('SystemX86'))\\soft_oal.dll\" })",
+        "  } else {",
+        "    @(@{ From = 'bin\\Win32\\soft_oal.dll'; To = \"$sys\\soft_oal.dll\" })",
+        "  }",
+        "}",
+        "# On 'scoop update' the old version's uninstaller has already removed its copies, so any soft_oal.dll found now",
+        "# comes from somewhere else (a game's installer, a manual copy).",
+        "$found = @(Get-SoftOalCopy | Where-Object { Test-Path -LiteralPath $_.To } | ForEach-Object { $_.To })",
+        "if ($found -and $env:GESU_ALLOW_EXISTING -ne '1') {",
+        "  error \"soft_oal.dll is already in the system folder ($($found -join ', ')), not from Scoop. Remove it (or uninstall the program that put it there), or run `$env:GESU_ALLOW_EXISTING = '1' to let $app replace it and remove it on uninstall. Scoop now counts $app as not installed correctly: the next 'scoop install' cleans it up, or run 'scoop uninstall $app'.\"",
+        "  break",
+        "}"
     ],
-    "shortcuts": [
-        [
-            "alsoft-config\\alsoft-config.exe",
-            "OpenAL Soft Config"
+    "post_install": [
+        "# Upstream's readme: soft_oal.dll goes next to the system OpenAL32.dll router (gesu/OpenAL),",
+        "# which then offers OpenAL Soft's devices to every program. 64-bit DLL into System32, 32-bit into SysWOW64;",
+        "# on 32-bit Windows only the 32-bit one, into System32.",
+        "function Get-SoftOalCopy {",
+        "  $sys = [Environment]::GetFolderPath('System')",
+        "  if ([Environment]::Is64BitOperatingSystem) {",
+        "    @(@{ From = 'bin\\Win64\\soft_oal.dll'; To = \"$sys\\soft_oal.dll\" }, @{ From = 'bin\\Win32\\soft_oal.dll'; To = \"$([Environment]::GetFolderPath('SystemX86'))\\soft_oal.dll\" })",
+        "  } else {",
+        "    @(@{ From = 'bin\\Win32\\soft_oal.dll'; To = \"$sys\\soft_oal.dll\" })",
+        "  }",
+        "}",
+        "foreach ($t in Get-SoftOalCopy) {",
+        "  Copy-Item -LiteralPath \"$dir\\$($t.From)\" -Destination $t.To -Force",
+        "  info \"Copied $($t.From) to $($t.To).\"",
+        "}"
+    ],
+    "installer": {
+        "script": [
+            "# The 'OpenAL Soft' shortcut opens this micro-launcher: what the package is, then openal-info's device list.",
+            "$info = if ($architecture -eq '64bit') { 'openal-info64.exe' } else { 'openal-info32.exe' }",
+            "$lines = @(",
+            "  '@ECHO OFF',",
+            "  ':: OpenAL Soft: lists the OpenAL devices with openal-info, then waits for a key.',",
+            "  ':: Written by the gesu Scoop bucket at install time.',",
+            "  \"ECHO OpenAL Soft $version (gesu/OpenAL-Soft) adds its devices to the system OpenAL router.\",",
+            "  'ECHO   openal-info               lists devices, extensions and HRTFs (on the PATH)',",
+            "  'ECHO   alsoft-config             settings in %%APPDATA%%\\alsoft.ini (OpenAL Soft Configuration in Scoop Apps)',",
+            "  'ECHO.',",
+            "  \"CALL \"\"%~dp0$info\"\"\",",
+            "  'ECHO.',",
+            "  'PAUSE',",
+            "  ''",
+            ")",
+            "[IO.File]::WriteAllText(\"$dir\\OpenAL-Soft.cmd\", ($lines -join \"`r`n\") + \"`r`n\")"
         ]
+    },
+    "pre_uninstall": [
+        "# Upstream's readme: soft_oal.dll goes next to the system OpenAL32.dll router (gesu/OpenAL),",
+        "# which then offers OpenAL Soft's devices to every program. 64-bit DLL into System32, 32-bit into SysWOW64;",
+        "# on 32-bit Windows only the 32-bit one, into System32.",
+        "function Get-SoftOalCopy {",
+        "  $sys = [Environment]::GetFolderPath('System')",
+        "  if ([Environment]::Is64BitOperatingSystem) {",
+        "    @(@{ From = 'bin\\Win64\\soft_oal.dll'; To = \"$sys\\soft_oal.dll\" }, @{ From = 'bin\\Win32\\soft_oal.dll'; To = \"$([Environment]::GetFolderPath('SystemX86'))\\soft_oal.dll\" })",
+        "  } else {",
+        "    @(@{ From = 'bin\\Win32\\soft_oal.dll'; To = \"$sys\\soft_oal.dll\" })",
+        "  }",
+        "}",
+        "# Remove only the copies that are still this package's files, so a soft_oal.dll put there later by something else stays.",
+        "$locked = @()",
+        "foreach ($t in Get-SoftOalCopy) {",
+        "  $src = \"$dir\\$($t.From)\"",
+        "  if (!(Test-Path -LiteralPath $t.To) -or !(Test-Path -LiteralPath $src)) { continue }",
+        "  if ((Get-FileHash -LiteralPath $t.To).Hash -ne (Get-FileHash -LiteralPath $src).Hash) { warn \"$($t.To) is not this package's copy any more: left in place.\"; continue }",
+        "  try { Remove-Item -LiteralPath $t.To -Force -ErrorAction Stop; info \"Removed $($t.To).\" }",
+        "  catch { $locked += $t.To }",
+        "}",
+        "if ($locked) { error \"Could not remove $($locked -join ', '): a running program has it loaded. Close the games and programs that use OpenAL and try again.\"; break }"
     ],
     "checkver": {
         "github": "https://github.com/kcat/openal-soft"

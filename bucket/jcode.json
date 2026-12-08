@@ -1,24 +1,57 @@
 {
-    "version": "1.4.0",
-    "description": "Coding Agent Harness.",
-    "homepage": "https://jcode.sh",
+    "version": "1.5.0",
+    "description": "High-performance AI coding agent harness written in Rust for multi-agent development workflows.",
+    "homepage": "https://github.com/1jehuang/jcode",
     "license": "MIT",
+    "notes": [
+        "Automatic self-update checks are disabled with JCODE_NO_AUTO_UPDATE=1. Use 'scoop update jcode' instead of 'jcode update'.",
+        "Credentials and configuration remain in the upstream default ~/.jcode directory, or your JCODE_HOME override.",
+        "Provider authentication and model access must be configured separately. This package does not run the upstream installer."
+    ],
     "architecture": {
         "64bit": {
-            "url": "https://github.com/1jehuang/jcode/releases/download/v1.4.0/jcode-windows-x86_64.tar.gz",
-            "hash": "dc493cbed292ba740c63baaa3a82df6460a7fedc92c9fa865ad9354a7b948dc3"
+            "url": "https://github.com/1jehuang/jcode/releases/download/v1.5.0/jcode-windows-x86_64.tar.gz",
+            "hash": "a59b57805fe81ed37a0cb366b2c9b885d6617a1464ca95df2ebcb07cc5c0128d",
+            "bin": [
+                [
+                    "jcode-windows-x86_64.exe",
+                    "jcode"
+                ]
+            ]
         },
         "arm64": {
-            "url": "https://github.com/1jehuang/jcode/releases/download/v1.4.0/jcode-windows-aarch64.tar.gz",
-            "hash": "639fa52c54c7c67bd27945d4d0f75f6aced516c258633a79efaa87375c417b49"
+            "url": "https://github.com/1jehuang/jcode/releases/download/v1.5.0/jcode-windows-aarch64.tar.gz",
+            "hash": "2e01c0422e3fefbb1bc890292615bde5b74b300b39fbe6107bf714f5af55d85e",
+            "bin": [
+                [
+                    "jcode-windows-aarch64.exe",
+                    "jcode"
+                ]
+            ]
         }
     },
-    "pre_install": "Get-ChildItem -Path \"$dir\\jcode-windows-*.exe\" | Select-Object -First 1 | Rename-Item -NewName 'jcode.exe'",
-    "bin": "jcode.exe",
+    "env_set": {
+        "JCODE_NO_AUTO_UPDATE": "1"
+    },
     "checkver": {
-        "github": "https://api.github.com/repos/1jehuang/jcode/releases",
-        "jsonpath": "$[?(@.prerelease == false)].assets[?(@.name =~ /Windows/i)].browser_download_url",
-        "regex": "(?i)download/v?([\\d.]+)/"
+        "github": "https://api.github.com/repos/1jehuang/jcode/releases?per_page=100",
+        "script": [
+            "if (!$page -or !$page.TrimStart().StartsWith('[')) { throw 'Expected a Jcode release list.' }",
+            "$releases = $page | ConvertFrom-Json -ErrorAction Stop",
+            "$required = @('jcode-windows-x86_64.tar.gz', 'jcode-windows-aarch64.tar.gz', 'SHA256SUMS')",
+            "$best = $json.version",
+            "foreach ($release in $releases) {",
+            "    if ($release.draft -ne $false -or $release.prerelease -ne $false -or !$release.published_at) { continue }",
+            "    $tag = [regex]::Match([string]$release.tag_name, '^v([0-9]+\\.[0-9]+\\.[0-9]+)$')",
+            "    if (!$tag.Success) { continue }",
+            "    $version = $tag.Groups[1].Value",
+            "    if ([version]$version -le [version]$best) { continue }",
+            "    $ready = @($release.assets | Where-Object { $_.state -ceq 'uploaded' -and $_.size -gt 0 } | ForEach-Object { $_.name })",
+            "    if (@($required | Where-Object { $ready -cnotcontains $_ }).Count -eq 0) { $best = $version }",
+            "}",
+            "return $best"
+        ],
+        "regex": "^([0-9]+\\.[0-9]+\\.[0-9]+)$"
     },
     "autoupdate": {
         "architecture": {
@@ -28,6 +61,9 @@
             "arm64": {
                 "url": "https://github.com/1jehuang/jcode/releases/download/v$version/jcode-windows-aarch64.tar.gz"
             }
+        },
+        "hash": {
+            "url": "$baseurl/SHA256SUMS"
         }
     }
 }

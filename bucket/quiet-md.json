@@ -1,35 +1,80 @@
 {
+    "$schema": "https://raw.githubusercontent.com/ScoopInstaller/Scoop/master/schema.json",
     "version": "0.2.3",
-    "description": "Native notes app and rich-text editor built with Rust + GPUI: local folders, self-formatting Markdown and notes with an embedded whiteboard.",
+    "description": "Native local-first notes app with Markdown editing, rich documents, databases and an embedded whiteboard.",
     "homepage": "https://quiet.md",
     "license": "MIT",
-    "notes": "Inno Setup installer extracted by Scoop. The 'quiet' CLI is bundled when present in the release; notes are stored in your chosen library folder, not under the app directory.",
+    "url": "https://github.com/s1dashu/quiet-md/releases/download/v0.2.3/quiet-md-0.2.3-windows-x64-setup.exe",
+    "hash": "66498865b63715f204d30af25c3a5edc719502133cd2a7ba99c442a500739e47",
     "innosetup": true,
-    "architecture": {
-        "64bit": {
-            "url": "https://github.com/s1dashu/quiet-md/releases/download/v0.2.3/quiet-md-0.2.3-windows-x64-setup.exe",
-            "hash": "66498865b63715f204d30af25c3a5edc719502133cd2a7ba99c442a500739e47"
-        }
-    },
-    "bin": "quiet_md.exe",
+    "bin": "quiet.exe",
     "shortcuts": [
         [
             "quiet_md.exe",
-            "Quiet.md"
+            "Quiet"
         ]
+    ],
+    "persist": [
+        "local-quiet-md",
+        "local-quiet-md-data"
+    ],
+    "post_install": [
+        "$links = @(",
+        "  @{ Path = (Join-Path $env:LOCALAPPDATA 'quiet.md'); Target = (Join-Path $persist_dir 'local-quiet-md') },",
+        "  @{ Path = (Join-Path $env:LOCALAPPDATA 'quiet-md'); Target = (Join-Path $persist_dir 'local-quiet-md-data') }",
+        ")",
+        "foreach ($link in $links) {",
+        "  New-Item -ItemType Directory -Path (Split-Path -Parent $link.Path) -Force | Out-Null",
+        "  New-Item -ItemType Directory -Path $link.Target -Force | Out-Null",
+        "  if (Test-Path -LiteralPath $link.Path) {",
+        "    $existing = Get-Item -LiteralPath $link.Path -Force",
+        "    if (($existing.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) {",
+        "      if ($existing.LinkType -ne 'Junction' -or [IO.Path]::GetFullPath([string]$existing.Target) -ine [IO.Path]::GetFullPath($link.Target)) {",
+        "        throw ('Refusing to replace an unexpected reparse point: ' + $link.Path)",
+        "      }",
+        "      continue",
+        "    }",
+        "    $sourceItems = @(Get-ChildItem -LiteralPath $link.Path -Force)",
+        "    $targetItems = @(Get-ChildItem -LiteralPath $link.Target -Force)",
+        "    if ($sourceItems.Count -gt 0 -and $targetItems.Count -gt 0) {",
+        "      throw ('Both the existing data folder and Scoop persist folder contain files; neither was overwritten: ' + $link.Path)",
+        "    }",
+        "    foreach ($entry in $sourceItems) { Move-Item -LiteralPath $entry.FullName -Destination $link.Target }",
+        "    Remove-Item -LiteralPath $link.Path -Force",
+        "  }",
+        "  New-Item -ItemType Junction -Path $link.Path -Target $link.Target | Out-Null",
+        "}"
+    ],
+    "post_uninstall": [
+        "$links = @(",
+        "  @{ Path = (Join-Path $env:LOCALAPPDATA 'quiet.md'); Target = (Join-Path $persist_dir 'local-quiet-md') },",
+        "  @{ Path = (Join-Path $env:LOCALAPPDATA 'quiet-md'); Target = (Join-Path $persist_dir 'local-quiet-md-data') }",
+        ")",
+        "foreach ($link in $links) {",
+        "  if (-not (Test-Path -LiteralPath $link.Path)) { continue }",
+        "  $existing = Get-Item -LiteralPath $link.Path -Force",
+        "  if (($existing.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0 -and $existing.LinkType -eq 'Junction' -and [IO.Path]::GetFullPath([string]$existing.Target) -ieq [IO.Path]::GetFullPath($link.Target)) {",
+        "    & $env:ComSpec /d /c ('rmdir \"' + $link.Path + '\"')",
+        "    if ($LASTEXITCODE -ne 0) { throw ('Failed to remove the Scoop-owned junction: ' + $link.Path) }",
+        "  }",
+        "}"
     ],
     "checkver": {
         "github": "https://github.com/s1dashu/quiet-md"
     },
     "autoupdate": {
-        "architecture": {
-            "64bit": {
-                "url": "https://github.com/s1dashu/quiet-md/releases/download/v$version/quiet-md-$version-windows-x64-setup.exe",
-                "hash": {
-                    "url": "https://github.com/s1dashu/quiet-md/releases/download/v$version/SHA256SUMS",
-                    "regex": "(?m)^([a-f0-9]{64})\\s+quiet-md-$version-windows-x64-setup\\.exe$"
-                }
-            }
+        "url": "https://github.com/s1dashu/quiet-md/releases/download/v$version/quiet-md-$version-windows-x64-setup.exe",
+        "hash": {
+            "url": "https://github.com/s1dashu/quiet-md/releases/download/v$version/SHA256SUMS",
+            "regex": "(?m)^([a-f0-9]{64})\\s+quiet-md-$version-windows-x64-setup\\.exe$"
         }
-    }
+    },
+    "notes": [
+        "Copied and adapted from the existing community Scoop manifest for Quiet; the download URL now points directly to the official GitHub release.",
+        "Uses Scoop's native innosetup:true extraction to unpack the Inno Setup {app} payload without running the vendor installer or applying its registry, PATH and shortcut changes.",
+        "The quiet CLI is exposed as the quiet shim; quiet_md.exe is launched by the Start Menu shortcut.",
+        "The app-specific %LOCALAPPDATA%\\quiet.md and %LOCALAPPDATA%\\quiet-md folders are redirected to Scoop persist. Existing content is migrated only when the persist destination is empty.",
+        "The default Quiet Notes library remains in the user's Documents folder; it is user content and is not removed by Scoop.",
+        "Disable Quiet's in-app automatic updates when using Scoop as the update manager, to avoid an update being applied outside Scoop."
+    ]
 }

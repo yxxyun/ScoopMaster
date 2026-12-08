@@ -1,0 +1,63 @@
+{
+    "version": "5.0.0.5363",
+    "description": "Desktop customization tool (Rainmeter 5.0 RC2)",
+    "homepage": "https://www.rainmeter.net",
+    "license": "GPL-2.0-only",
+    "url": "https://github.com/rainmeter/rainmeter/releases/download/v5.0.0.5363/Rainmeter-5.0.0.5363-RC2.exe",
+    "hash": "bf55ff96b8b57c60b9b6459d0ad9040e57d95ff162043afbc6c1bc40cb86257c",
+    "architecture": {
+        "64bit": {
+            "installer": {
+                "script": "Expand-7zipArchive -Overwrite 'All' \"$dir\\$fname\" -Removal"
+            }
+        }
+    },
+    "pre_install": [
+        "@('Rainmeter.ini', 'Rainmeter.data', 'Rainmeter.stats') | ForEach-Object {",
+        "    if (!(Test-Path \"$persist_dir\\$_\")) { New-Item \"$dir\\$_\" -Type 'File' | Out-Null }",
+        "}"
+    ],
+    "post_install": [
+        "# Preserve the default welcome layout on a new installation.",
+        "if (!(Get-Content \"$dir\\Rainmeter.ini\")) {",
+        "    if (Test-Path \"$env:AppData\\Rainmeter\") {",
+        "        Copy-Item \"$env:AppData\\Rainmeter\\*\" \"$persist_dir\" -Recurse",
+        "    } else {",
+        "        @('Layouts\\illustro default\\Rainmeter.ini', 'Skins', 'Layouts') | ForEach-Object {",
+        "            Copy-Item \"$dir\\Defaults\\$_\" \"$persist_dir\" -Force -Recurse | Out-Null",
+        "        }",
+        "    }",
+        "}",
+        "# Restore the bundled plugins after Scoop has linked persistent data.",
+        "if (Test-Path \"$dir\\Plugins.original\") {",
+        "    Copy-Item \"$dir\\Plugins.original\\*\" \"$persist_dir\\Plugins\" -Force -Recurse",
+        "    Remove-Item \"$dir\\Plugins.original\" -Force -Recurse | Out-Null",
+        "}",
+        "Remove-Item \"$dir\\`$*\", \"$dir\\uninst*\" -Recurse"
+    ],
+    "persist": [
+        "Rainmeter.ini",
+        "Rainmeter.data",
+        "Rainmeter.stats",
+        "Layouts",
+        "Skins",
+        "Plugins"
+    ],
+    "bin": [
+        "Rainmeter.exe",
+        "SkinInstaller.exe"
+    ],
+    "shortcuts": [
+        [
+            "Rainmeter.exe",
+            "Rainmeter 5"
+        ]
+    ],
+    "checkver": {
+        "url": "https://api.github.com/repos/rainmeter/rainmeter/releases?per_page=1",
+        "regex": "(?s)\"tag_name\"\\s*:\\s*\"v(?<version>[0-9.]+)\".*?\"browser_download_url\"\\s*:\\s*\"https://github\\.com/rainmeter/rainmeter/releases/download/v(?<tag>[0-9.]+)/(?<filename>Rainmeter-[^\"]+\\.exe)\""
+    },
+    "autoupdate": {
+        "url": "https://github.com/rainmeter/rainmeter/releases/download/v$matchTag/$matchFilename"
+    }
+}

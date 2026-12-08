@@ -1,39 +1,56 @@
 {
-    "version": "0.1.929-beta",
-    "description": "Local UI to run and train LLMs and diffusion models",
+    "$schema": "https://raw.githubusercontent.com/ScoopInstaller/Scoop/master/schema.json",
+    "version": "0.1.930-beta",
+    "description": "Desktop app for running, fine-tuning, and serving local LLMs and diffusion models, including GGUF and MLX.",
     "homepage": "https://unsloth.ai/",
     "license": "AGPL-3.0-only",
-    "notes": "First launch sets up the Unsloth environment (Python, uv, PyTorch, models) under $env:USERPROFILE\\.unsloth\\studio and may download several GB.",
     "architecture": {
         "64bit": {
-            "url": "https://github.com/unslothai/unsloth/releases/download/v0.1.929-beta/Unsloth-Desktop-Windows-x64.exe#/dl.7z",
-            "hash": "ec749b94bff7329525c7af9995d981bfde4a02c5e24bba6c6647970e05f1f0ac"
+            "url": "https://github.com/unslothai/unsloth/releases/download/v0.1.930-beta/Unsloth-Desktop-Windows.exe",
+            "hash": "b61d89839df51c14eb53d39337a2c5c79e1cfd6d4aeedbf7174638b5b382fc90"
         },
         "arm64": {
-            "url": "https://github.com/unslothai/unsloth/releases/download/v0.1.929-beta/Unsloth-Desktop-Windows-ARM64.exe#/dl.7z",
-            "hash": "df5a7c4a50c6f9b3c8715ab34eda88ff297190fa841f08a5fecd9a8b2716f105"
+            "url": "https://github.com/unslothai/unsloth/releases/download/v0.1.930-beta/Unsloth-Desktop-Windows-ARM64.exe",
+            "hash": "705be95f97c03025e61e593768ef046ab11ad5de0200f91108d4a3a3b4651525"
         }
     },
-    "post_install": "Remove-Item \"$dir\\`$PLUGINSDIR\", \"$dir\\`$TEMP\", \"$dir\\uninstall.exe\" -Force -Recurse -ErrorAction SilentlyContinue",
-    "bin": "unsloth-studio.exe",
-    "shortcuts": [
-        [
-            "unsloth-studio.exe",
-            "Unsloth Studio"
+    "installer": {
+        "args": [
+            "/S",
+            "/D=$dir"
         ]
-    ],
+    },
+    "uninstaller": {
+        "script": [
+            "$uninstaller = Join-Path $dir 'uninstall.exe'",
+            "if (-not (Test-Path -LiteralPath $uninstaller -PathType Leaf)) { throw 'Unsloth Tauri NSIS uninstaller was not found in the Scoop version directory.' }",
+            "$process = Start-Process -FilePath $uninstaller -ArgumentList '/S' -WorkingDirectory $dir -Wait -PassThru",
+            "if ($process.ExitCode -ne 0) { throw ('Unsloth uninstaller exited with code {0}.' -f $process.ExitCode) }"
+        ]
+    },
     "checkver": {
-        "url": "https://api.github.com/repos/unslothai/unsloth/releases?per_page=10",
-        "regex": "\"tag_name\"\\s*:\\s*\"v(\\d+(?:\\.\\d+)*(?:-[\\w.]+)?)\""
+        "url": "https://api.github.com/repos/unslothai/unsloth/releases/latest",
+        "jsonpath": "$.tag_name",
+        "regex": "^v(?<version>[\\d.]+(?:-[A-Za-z0-9.]+)?)$"
     },
     "autoupdate": {
         "architecture": {
             "64bit": {
-                "url": "https://github.com/unslothai/unsloth/releases/download/v$version/Unsloth-Desktop-Windows-x64.exe#/dl.7z"
+                "url": "https://github.com/unslothai/unsloth/releases/download/v$version/Unsloth-Desktop-Windows.exe"
             },
             "arm64": {
-                "url": "https://github.com/unslothai/unsloth/releases/download/v$version/Unsloth-Desktop-Windows-ARM64.exe#/dl.7z"
+                "url": "https://github.com/unslothai/unsloth/releases/download/v$version/Unsloth-Desktop-Windows-ARM64.exe"
             }
+        },
+        "hash": {
+            "mode": "json",
+            "url": "https://api.github.com/repos/unslothai/unsloth/releases/tags/v$version",
+            "jp": "$.assets[?(@.name == '$basename')].digest"
         }
-    }
+    },
+    "##": "Installer Type: NSIS",
+    "notes": [
+        "Nonportable: runs the official Tauri NSIS current-user installer silently, registers the unsloth:// protocol and Windows shortcuts, and silently bootstraps Microsoft Edge WebView2 Runtime when it is missing.",
+        "The official uninstaller preserves shared models, environments, outputs, and settings under %USERPROFILE%\\.unsloth."
+    ]
 }

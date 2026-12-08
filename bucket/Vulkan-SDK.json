@@ -1,0 +1,111 @@
+{
+    "version": "1.4.363.1",
+    "description": "LunarG Vulkan SDK: validation layers, Vulkan Configurator, glslang, SPIRV-Tools, shader compilers, headers and libraries for Vulkan development.",
+    "homepage": "https://vulkan.lunarg.com/sdk/home",
+    "license": {
+        "identifier": "Apache-2.0,MIT,BSD-3-Clause,...",
+        "url": "https://vulkan.lunarg.com/license/"
+    },
+    "notes": [
+        "The Vulkan runtime (loader) comes with your GPU driver; this SDK is for developing and debugging Vulkan programs.",
+        "",
+        "Sets VULKAN_SDK and VK_SDK_PATH to %USERPROFILE%\\scoop\\apps\\Vulkan-SDK\\current (%ProgramData%\\scoop\\... with -g),",
+        "puts Bin on the PATH and registers the SDK's layers (validation and others) under",
+        "HKCU\\SOFTWARE\\Khronos\\Vulkan\\ExplicitLayers (HKLM with -g), so programs can enable them. Open a new console after install.",
+        "'scoop uninstall Vulkan-SDK' removes those registry values again.",
+        "",
+        "Vulkan Configurator (vkconfig) keeps its settings in %APPDATA%\\LunarG, outside Scoop."
+    ],
+    "architecture": {
+        "64bit": {
+            "url": "https://sdk.lunarg.com/sdk/download/1.4.363.1/windows/vulkansdk-windows-X64-1.4.363.1.exe#/vulkansdk-setup.exe",
+            "hash": "c02932bd9a968b22d404536108adaacac908c081cd6b0113f5bfefc523dd0a6a"
+        },
+        "arm64": {
+            "url": "https://sdk.lunarg.com/sdk/download/1.4.363.1/warm/vulkansdk-windows-ARM64-1.4.363.1.exe#/vulkansdk-setup.exe",
+            "hash": "29d925e3ee4793f9c3977f34389ccb0273c0347bfacf2f08dd70104d6d096ceb"
+        }
+    },
+    "pre_install": [
+        "# A copy from LunarG's own installer would register the same layers and set VULKAN_SDK machine-wide.",
+        "if ($env:GESU_ALLOW_EXISTING -ne '1') {",
+        "  $roots = 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall', 'HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall'",
+        "  $other = Get-ChildItem $roots -ErrorAction SilentlyContinue | Get-ItemProperty -ErrorAction SilentlyContinue |",
+        "    Where-Object { $_.DisplayName -like 'Vulkan SDK*' -and \"$($_.InstallLocation)$($_.UninstallString)\" -notlike '*\\scoop\\*' } | Select-Object -First 1",
+        "  if ($other) {",
+        "    error \"$($other.DisplayName) is already installed with LunarG's installer ($($other.InstallLocation -replace [regex]::Escape($env:USERPROFILE), '%USERPROFILE%')). Uninstall it first (Settings > Apps), then install again; or set `$env:GESU_ALLOW_EXISTING = '1' to keep both side by side (this package's VULKAN_SDK and layers then win for your account). This failed install is cleaned up by the next 'scoop install', or by 'scoop uninstall Vulkan-SDK'.\"",
+        "    break",
+        "  }",
+        "}"
+    ],
+    "installer": {
+        "script": [
+            "# Qt Installer Framework, unattended; copy_only=1 only copies files and leaves the system alone.",
+            "$setup = \"$dir\\vulkansdk-setup.exe\"",
+            "$target = \"$dir\\sdk\"",
+            "info 'Unpacking the Vulkan SDK (a few minutes)...'",
+            "$rc = (Start-Process -FilePath $setup -ArgumentList '--root', \"`\"$target`\"\", '--accept-licenses', '--default-answer', '--confirm-command', 'install', 'copy_only=1' -Wait -PassThru -WindowStyle Hidden).ExitCode",
+            "if ($rc -ne 0) { error \"Vulkan SDK setup failed with exit code $rc.\"; break }",
+            "Get-ChildItem -LiteralPath $target -Force | Move-Item -Destination $dir -Force",
+            "Remove-Item -LiteralPath $target, $setup -Recurse -Force",
+            "# The maintenance tool and its uninstall entry are of no use under Scoop.",
+            "Remove-Item \"$dir\\maintenancetool*\", \"$dir\\components.xml\", \"$dir\\installer.dat\", \"$dir\\network.xml\" -Force -ErrorAction SilentlyContinue",
+            "$roots = 'HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall', 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall'",
+            "Get-ChildItem $roots -ErrorAction SilentlyContinue | Where-Object { (Get-ItemProperty $_.PSPath -ErrorAction SilentlyContinue).InstallLocation -like \"$dir*\" } |",
+            "  ForEach-Object { Remove-Item $_.PSPath -Recurse -Force -ErrorAction SilentlyContinue }"
+        ]
+    },
+    "post_install": [
+        "# Register the layer manifests through 'current', so updates keep them valid.",
+        "$current = Join-Path (Split-Path $dir) 'current\\Bin'",
+        "$key = if ($global) { 'HKLM:\\SOFTWARE\\Khronos\\Vulkan\\ExplicitLayers' } else { 'HKCU:\\SOFTWARE\\Khronos\\Vulkan\\ExplicitLayers' }",
+        "New-Item $key -Force | Out-Null",
+        "Get-ChildItem \"$dir\\Bin\" -Filter '*.json' | ForEach-Object {",
+        "  New-ItemProperty -Path $key -Name (Join-Path $current $_.Name) -Value 0 -PropertyType DWord -Force | Out-Null",
+        "}"
+    ],
+    "env_add_path": "Bin",
+    "env_set": {
+        "VULKAN_SDK": "$dir",
+        "VK_SDK_PATH": "$dir"
+    },
+    "shortcuts": [
+        [
+            "Bin\\vkconfig-gui.exe",
+            "Vulkan Configurator"
+        ],
+        [
+            "Bin\\vulkanCapsViewer.exe",
+            "Vulkan Hardware Capability Viewer"
+        ]
+    ],
+    "pre_uninstall": [
+        "if ($cmd -ne 'uninstall') { return }",
+        "$current = Join-Path (Split-Path $dir) 'current\\Bin'",
+        "$key = if ($global) { 'HKLM:\\SOFTWARE\\Khronos\\Vulkan\\ExplicitLayers' } else { 'HKCU:\\SOFTWARE\\Khronos\\Vulkan\\ExplicitLayers' }",
+        "if (!(Test-Path $key)) { return }",
+        "(Get-Item $key).Property | Where-Object { $_ -like \"$current\\*\" } | ForEach-Object { Remove-ItemProperty -Path $key -Name $_ -Force }"
+    ],
+    "checkver": {
+        "url": "https://vulkan.lunarg.com/sdk/latest/windows.json",
+        "jsonpath": "$.windows"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://sdk.lunarg.com/sdk/download/$version/windows/vulkansdk-windows-X64-$version.exe#/vulkansdk-setup.exe",
+                "hash": {
+                    "url": "https://vulkan.lunarg.com/sdk/files.json",
+                    "jsonpath": "$.windows['$version'].files[?(@.file_name == 'vulkansdk-windows-X64-$version.exe')].sha"
+                }
+            },
+            "arm64": {
+                "url": "https://sdk.lunarg.com/sdk/download/$version/warm/vulkansdk-windows-ARM64-$version.exe#/vulkansdk-setup.exe",
+                "hash": {
+                    "url": "https://vulkan.lunarg.com/sdk/files.json",
+                    "jsonpath": "$.warm['$version'].files[?(@.file_name == 'vulkansdk-windows-ARM64-$version.exe')].sha"
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,117 @@
+{
+    "version": "10.0.404",
+    "description": ".NET SDK 10.0 (LTS): dotnet build, run, publish, test and dotnet tool, with the .NET, ASP.NET Core and Desktop runtimes. Official installer, for the whole machine.",
+    "homepage": "https://github.com/Gesugao-san/scoop-bucket/blob/HEAD/docs/packages/dotnet-sdk-10.md",
+    "license": {
+        "identifier": "MIT",
+        "url": "https://github.com/dotnet/sdk/blob/HEAD/LICENSE.TXT"
+    },
+    "notes": [
+        "Global install only, from an elevated shell: scoop install -g gesu/DotNet-SDK-10",
+        "",
+        "Installs into %ProgramFiles%\\dotnet next to the runtimes from gesu/DotNet-Desktop-*, so one 'dotnet' sees them all.",
+        "If this SDK or a newer one of the same line is already there, Scoop installs nothing and only records the package.",
+        "'scoop uninstall' leaves the SDK in place; remove it in Settings > Apps > Installed apps ('Microsoft .NET SDK').",
+        "",
+        "Tools from 'dotnet tool install -g' go to %USERPROFILE%\\.dotnet\\tools, which the SDK puts on your PATH."
+    ],
+    "architecture": {
+        "64bit": {
+            "url": "https://builds.dotnet.microsoft.com/dotnet/Sdk/10.0.404/dotnet-sdk-10.0.404-win-x64.exe#/dotnet-sdk.exe",
+            "hash": "f7fdaf56ff976c3450e6e984ddea3f01790b45ecec848bcfa5dc32f62b6aa93a"
+        },
+        "32bit": {
+            "url": "https://builds.dotnet.microsoft.com/dotnet/Sdk/10.0.404/dotnet-sdk-10.0.404-win-x86.exe#/dotnet-sdk.exe",
+            "hash": "6f1a452909d8ae6be1e92bbcad509cfac3545219f5232d11a12fe716cee6644b"
+        },
+        "arm64": {
+            "url": "https://builds.dotnet.microsoft.com/dotnet/Sdk/10.0.404/dotnet-sdk-10.0.404-win-arm64.exe#/dotnet-sdk.exe",
+            "hash": "ca8aeec89ab6c559b4e13b7732352c8688e63ee2cf780af84639e5ff4090abb3"
+        }
+    },
+    "pre_install": [
+        "if (!(is_admin)) { error \"$app installs a Windows component: run this from an elevated shell.\"; break }",
+        "if (!$global) { error \"The .NET SDK is installed for the whole machine; install it globally: scoop install -g $app\"; break }"
+    ],
+    "installer": {
+        "script": [
+            "# Each installed SDK is a folder named after its version in %ProgramFiles%\\dotnet\\sdk (x86 Windows: the same path).",
+            "$line = (($version -split '\\.')[0..1] -join '.') + '.'",
+            "$installed = Get-ChildItem -LiteralPath \"$env:ProgramFiles\\dotnet\\sdk\" -Directory -ErrorAction SilentlyContinue |",
+            "  Where-Object { $_.Name.StartsWith($line) -and $_.Name -match '^[\\d.]+$' } | ForEach-Object { [version]$_.Name } |",
+            "  Sort-Object -Descending | Select-Object -First 1",
+            "if ($installed -and $installed -ge [version]$version) {",
+            "  info \".NET SDK $installed is already installed: nothing to do.\"",
+            "} else {",
+            "  info \"Installing .NET SDK $version silently (a few minutes)...\"",
+            "  $rc = (Start-Process -FilePath \"$dir\\dotnet-sdk.exe\" -ArgumentList '/install', '/quiet', '/norestart' -Wait -PassThru).ExitCode",
+            "  # 0: done; 3010 and 1641: done, a restart is needed; 1638: a newer version is installed; 1618: another install is running.",
+            "  if ($rc -eq 1618) { error 'Another installation is running (Windows Installer is busy). Wait for it to finish and try again.'; break }",
+            "  if ($rc -notin 0, 1638, 1641, 3010) { error \".NET SDK setup failed with exit code $rc. Its log is in %TEMP% (a file named 'Microsoft_.NET_SDK_*').\"; break }",
+            "  if ($rc -in 1641, 3010) { warn 'Restart Windows to finish installing the .NET SDK.' }",
+            "}",
+            "# The installer is not needed any more; Scoop's cache keeps a copy.",
+            "Remove-Item -LiteralPath \"$dir\\dotnet-sdk.exe\" -Force",
+            "# The shortcut opens this micro-launcher: the .NET SDK is a console tool.",
+            "$lines = @(",
+            "  '@ECHO OFF',",
+            "  ':: DotNet-SDK-10: shows the version and common commands, then waits for a key.',",
+            "  ':: Written by the gesu Scoop bucket at install time.',",
+            "  'ECHO The .NET SDK builds, runs and publishes .NET programs and installs .NET tools.',",
+            "  'ECHO Run it from any console as dotnet.',",
+            "  'ECHO.',",
+            "  'CALL dotnet --version',",
+            "  'ECHO.',",
+            "  'ECHO Examples:',",
+            "  'ECHO   dotnet new console -o Hello',",
+            "  'ECHO       Creates a console program in the folder Hello',",
+            "  'ECHO   dotnet run --project Hello',",
+            "  'ECHO       Builds and runs it',",
+            "  'ECHO   dotnet tool install -g dotnet-ef',",
+            "  'ECHO       Installs a .NET tool for your account',",
+            "  'ECHO   dotnet --info',",
+            "  'ECHO       Lists the installed SDKs and runtimes',",
+            "  'ECHO.',",
+            "  'ECHO Run dotnet --help for every command.',",
+            "  'ECHO.',",
+            "  'PAUSE',",
+            "  ''",
+            ")",
+            "[IO.File]::WriteAllText(\"$dir\\DotNet-SDK-10.cmd\", ($lines -join \"`r`n\") + \"`r`n\")"
+        ]
+    },
+    "uninstaller": {
+        "script": [
+            "if ($cmd -ne 'uninstall') { return }",
+            "info 'The .NET SDK stays installed: remove it in Settings > Apps if you do not need it.'"
+        ]
+    },
+    "shortcuts": [
+        [
+            "DotNet-SDK-10.cmd",
+            ".NET SDK 10"
+        ]
+    ],
+    "checkver": {
+        "url": "https://builds.dotnet.microsoft.com/dotnet/release-metadata/releases-index.json",
+        "jsonpath": "$['releases-index'][?(@.channel-version == '10.0')].latest-sdk",
+        "regex": "^([\\d.]+)"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://builds.dotnet.microsoft.com/dotnet/Sdk/$version/dotnet-sdk-$version-win-x64.exe#/dotnet-sdk.exe"
+            },
+            "32bit": {
+                "url": "https://builds.dotnet.microsoft.com/dotnet/Sdk/$version/dotnet-sdk-$version-win-x86.exe#/dotnet-sdk.exe"
+            },
+            "arm64": {
+                "url": "https://builds.dotnet.microsoft.com/dotnet/Sdk/$version/dotnet-sdk-$version-win-arm64.exe#/dotnet-sdk.exe"
+            }
+        },
+        "hash": {
+            "url": "https://builds.dotnet.microsoft.com/dotnet/release-metadata/$majorVersion.$minorVersion/releases.json",
+            "jsonpath": "$..files[?(@.url == '$url')].hash"
+        }
+    }
+}
