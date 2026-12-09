@@ -1,0 +1,45 @@
+{
+    "version": "1.1.0",
+    "description": "GPU-accelerated Windows file explorer with disk analysis and encrypted file transfers.",
+    "homepage": "https://github.com/Textic/TExplorer",
+    "license": "MIT",
+    "url": "https://github.com/Textic/TExplorer/releases/download/v1.1.0/texplorer-v1.1.0-windows-x86_64.exe",
+    "hash": "72a821df42743292b23158a5ab4954d9b9d410b7ced46dc191987de24055c020",
+    "pre_install": "Move-Item -LiteralPath \"$dir\\texplorer-v$version-windows-x86_64.exe\" -Destination (Join-Path $dir 'texplorer.exe')",
+    "bin": "texplorer.exe",
+    "shortcuts": [
+        [
+            "texplorer.exe",
+            "TExplorer"
+        ]
+    ],
+    "persist": "TExplorer-Data",
+    "post_install": [
+        "$appData = Join-Path ([Environment]::GetFolderPath('ApplicationData')) 'TExplorer'",
+        "$persistData = Join-Path $persist_dir 'TExplorer-Data'",
+        "if (Test-Path -LiteralPath $appData -PathType Container) {",
+        "    $appDataItem = Get-Item -LiteralPath $appData -Force",
+        "    if (($appDataItem.Attributes -band [IO.FileAttributes]::ReparsePoint) -eq 0) {",
+        "        $appDataItems = @(Get-ChildItem -LiteralPath $appData -Force)",
+        "        $persistItems = @(Get-ChildItem -LiteralPath $persistData -Force)",
+        "        if ($appDataItems.Count -gt 0 -and $persistItems.Count -gt 0) {",
+        "            throw 'TExplorer AppData and Scoop persist both contain data; refusing to overwrite either.'",
+        "        }",
+        "        if ($appDataItems.Count -gt 0) {",
+        "            $appDataItems | Move-Item -Destination $persistData",
+        "        }",
+        "        Remove-Item -LiteralPath $appData -Force",
+        "        New-Item -ItemType Junction -Path $appData -Target $persistData | Out-Null",
+        "    }",
+        "} else {",
+        "    New-Item -ItemType Junction -Path $appData -Target $persistData | Out-Null",
+        "}"
+    ],
+    "checkver": {
+        "github": "https://github.com/Textic/TExplorer",
+        "regex": "v(?<version>[\\d.]+)"
+    },
+    "autoupdate": {
+        "url": "https://github.com/Textic/TExplorer/releases/download/v$version/texplorer-v$version-windows-x86_64.exe"
+    }
+}

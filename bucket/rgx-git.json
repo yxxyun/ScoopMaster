@@ -1,0 +1,78 @@
+{
+  "version": "0.1.15+r20261208.1dfbc6f",
+  "description": "High-performance full-text search across PDFs, Office documents, ZIP archives, email, media metadata and GGUF/LLM model files (built from source for x86_64 or ARM64, SIMD detected)",
+  "homepage": "https://github.com/danalec/rgx",
+  "license": "Apache-2.0",
+  "changelog": "https://github.com/danalec/rgx/releases",
+  "url": "https://github.com/danalec/rgx/archive/refs/heads/main.tar.gz",
+  "hash": "sha256:ab1a3e667c91bf9822ac8f5b578135c6195990c81169fae6d6afa045cbd4e3f7",
+  "installer": {
+    "script": [
+      "$ErrorActionPreference = 'Stop'",
+      "$src = Join-Path $dir 'rgx-main'",
+      "if (-not (Test-Path -LiteralPath $src)) { throw ('the source tree is missing: ' + $src) }",
+      "if (-not (Get-Command cargo -ErrorAction SilentlyContinue)) { throw 'cargo is not on the PATH. This package builds the tree from source: install Rust with rustup (https://rustup.rs) and the Microsoft C++ build tools, then install this package again.' }",
+      "$hostArch = [Environment]::GetEnvironmentVariable('PROCESSOR_ARCHITEW6432')",
+      "if (-not $hostArch) { $hostArch = [Environment]::GetEnvironmentVariable('PROCESSOR_ARCHITECTURE') }",
+      "$isArm64 = ($architecture -eq 'arm64') -or ($hostArch -eq 'ARM64')",
+      "$triple = if ($isArm64) { 'aarch64-pc-windows-msvc' } else { 'x86_64-pc-windows-msvc' }",
+      "$rustflagsVar = if ($isArm64) { 'CARGO_TARGET_AARCH64_PC_WINDOWS_MSVC_RUSTFLAGS' } else { 'CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS' }",
+      "$override = if ($env:RGX_BUILD) { ([string]$env:RGX_BUILD).Trim().ToLowerInvariant() } else { '' }",
+      "$target = ''",
+      "if ($isArm64) {",
+      "    if ($override -ne 'portable') { $target = 'native' }",
+      "} elseif ($override -and $override -ne 'auto') {",
+      "    switch ($override) {",
+      "        'portable' { $target = '' }",
+      "        'v2' { $target = 'x86-64-v2' }",
+      "        'avx2' { $target = 'x86-64-v3' }",
+      "        'v3' { $target = 'x86-64-v3' }",
+      "        'avx512' { $target = 'x86-64-v4' }",
+      "        'v4' { $target = 'x86-64-v4' }",
+      "        'znver4' { $target = 'znver4' }",
+      "        'native' { $target = 'native' }",
+      "        default { Write-Host ('unknown RGX_BUILD ' + $override + '; using portable'); $target = '' }",
+      "    }",
+      "} else {",
+      "    $cfg = & rustc --print cfg -C target-cpu=native 2>&1",
+      "    if ($LASTEXITCODE -ne 0) { throw 'rustc could not read the CPU it is running on.' }",
+      "    $has = { param($f) [bool]($cfg | Select-String -SimpleMatch ('target_feature=\"' + $f + '\"')) }",
+      "    $v2 = (& $has 'sse4.2') -and (& $has 'popcnt') -and (& $has 'ssse3') -and (& $has 'sse4.1')",
+      "    $v3 = (& $has 'avx2') -and (& $has 'fma') -and (& $has 'bmi1') -and (& $has 'bmi2') -and (& $has 'lzcnt') -and (& $has 'movbe') -and (& $has 'f16c')",
+      "    $v4 = $v3 -and (& $has 'avx512f') -and (& $has 'avx512bw') -and (& $has 'avx512cd') -and (& $has 'avx512dq') -and (& $has 'avx512vl')",
+      "    $zen512 = (& $has 'avx512f') -and (& $has 'avx512bw') -and (& $has 'avx512vl') -and (& $has 'avx512bf16')",
+      "    $vendor = ''",
+      "    try { $vendor = (Get-CimInstance -ClassName Win32_Processor -ErrorAction Stop | Select-Object -First 1).Manufacturer } catch { try { $vendor = (Get-WmiObject -Class Win32_Processor -ErrorAction Stop | Select-Object -First 1).Manufacturer } catch { $vendor = '' } }",
+      "    if ($vendor -eq 'AuthenticAMD' -and $zen512) { $target = 'znver4' } elseif ($v4) { $target = 'x86-64-v4' } elseif ($v3) { $target = 'x86-64-v3' } elseif ($v2) { $target = 'x86-64-v2' }",
+      "}",
+      "$cargoCfg = Join-Path $src '.cargo\\config.toml'",
+      "if ((Test-Path -LiteralPath $cargoCfg) -and -not (Get-Command lld-link -ErrorAction SilentlyContinue)) { Remove-Item -LiteralPath $cargoCfg -Force; Write-Host 'lld-link not on PATH; removed .cargo/config.toml to use default MSVC linker' }",
+      "if ($target) { Write-Host ('building for ' + $triple + ' with target-cpu=' + $target) } else { Write-Host ('building for ' + $triple + ' (portable)') }",
+      "$prevFlags = [Environment]::GetEnvironmentVariable($rustflagsVar, 'Process')",
+      "if ($target) { [Environment]::SetEnvironmentVariable($rustflagsVar, ('-C target-cpu=' + $target), 'Process') }",
+      "Push-Location $src",
+      "try { & cargo build --release --locked --target $triple; if ($LASTEXITCODE -ne 0) { throw ('the build failed with exit ' + $LASTEXITCODE) } } finally { Pop-Location; [Environment]::SetEnvironmentVariable($rustflagsVar, $prevFlags, 'Process') }",
+      "$bin = Join-Path $src ('target\\' + $triple + '\\release')",
+      "$here = $dir",
+      "$exe = Join-Path $bin 'rgx.exe'",
+      "if (-not (Test-Path -LiteralPath $exe)) { throw 'the build did not produce rgx.exe' }",
+      "Copy-Item -LiteralPath $exe -Destination (Join-Path $here 'rgx.exe') -Force",
+      "foreach ($doc in @('README.md', 'MANUAL.md', 'FORMATS.md', 'LICENSE-APACHE', 'COPYING', 'NOTICE')) { $from = Join-Path $src $doc; if (Test-Path -LiteralPath $from) { Copy-Item -LiteralPath $from -Destination (Join-Path $here $doc) -Force } }",
+      "Remove-Item -LiteralPath $src -Recurse -Force",
+      "Write-Host 'the source tree and the build directory are gone: what is left is rgx.exe'"
+    ]
+  },
+  "bin": [
+    [
+      "rgx.exe",
+      "rgx-git"
+    ]
+  ],
+  "checkver": {
+    "url": "https://api.github.com/repos/danalec/rgx/commits/main",
+    "regex": "\"sha\":\\s*\"([0-9a-f]{7,40})\""
+  },
+  "autoupdate": {
+    "url": "https://github.com/danalec/rgx/archive/refs/heads/main.tar.gz"
+  }
+}
