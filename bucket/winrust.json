@@ -1,0 +1,77 @@
+{
+    "version": "0.8.1",
+    "description": "Your Windows, minus the bloat. Taskbar, file search and Task Manager rebuilt in Rust.",
+    "homepage": "https://github.com/Lemxy/WinRust",
+    "license": "MIT OR Apache-2.0",
+    "notes": [
+        "WinRust changes Windows shell settings and installs components system-wide; installing and uninstalling both prompt for UAC.",
+        "On first install the recommended components are added: topbar, search, task manager, settings, disk analysis and photo viewer. Windows Explorer is left in place.",
+        "Use the 'WinRust Setup' shortcut or \"$dir\\WinRust.exe\" from an elevated shell to add or remove components.",
+        "WinRust keeps its settings in %ProgramData%\\WinRust and auto-updates itself with a scheduled task, outside Scoop.",
+        "Uninstalling runs the WinRust rollback, which removes every installed component and restores Windows."
+    ],
+    "url": "https://github.com/Lemxy/WinRust/releases/download/v0.8.1/WinRust.exe",
+    "hash": "7f86c86d815710c50339ea9b109aead21d2244cd3436d179437ed21329edf3e3",
+    "installer": {
+        "script": [
+            "$exe = \"$dir\\WinRust.exe\"",
+            "# Already installed components are skipped, so this is safe to repeat and never downgrades them.",
+            "try {",
+            "    $p = Start-Process -FilePath $exe -ArgumentList 'install', 'all', '--yes' -WorkingDirectory $dir -Verb RunAs -PassThru -ErrorAction Stop",
+            "} catch {",
+            "    abort \"WinRust setup was cancelled or could not start: $_\"",
+            "}",
+            "# Wait for the launcher only: -Wait would also wait for the topbar and search processes it starts, which never exit.",
+            "$deadline = [DateTime]::UtcNow.AddMinutes(30)",
+            "while (-not $p.HasExited) {",
+            "    if ([DateTime]::UtcNow -gt $deadline) {",
+            "        abort \"WinRust setup is still running after 30 minutes. Check %ProgramData%\\plugin-launcher\\install.log.\"",
+            "    }",
+            "    Start-Sleep -Milliseconds 200",
+            "}",
+            "if ($p.ExitCode -ne 0) {",
+            "    abort \"WinRust setup failed (exit code $($p.ExitCode)). See %ProgramData%\\plugin-launcher\\install.log.\"",
+            "}"
+        ]
+    },
+    "uninstaller": {
+        "script": [
+            "$exe = \"$dir\\WinRust.exe\"",
+            "if (!(Test-Path -LiteralPath $exe)) {",
+            "    warn \"$exe is missing; WinRust components were not removed.\"",
+            "    return",
+            "}",
+            "try {",
+            "    $p = Start-Process -FilePath $exe -ArgumentList 'rollback', '--yes' -WorkingDirectory $dir -Verb RunAs -PassThru -ErrorAction Stop",
+            "} catch {",
+            "    abort \"WinRust rollback was cancelled or could not start: $_\"",
+            "}",
+            "# Poll the launcher only; -Wait would also wait for any process it starts (for example explorer.exe).",
+            "$deadline = [DateTime]::UtcNow.AddMinutes(30)",
+            "while (-not $p.HasExited) {",
+            "    if ([DateTime]::UtcNow -gt $deadline) {",
+            "        abort \"WinRust rollback is still running after 30 minutes. Check %ProgramData%\\plugin-launcher\\install.log.\"",
+            "    }",
+            "    Start-Sleep -Milliseconds 200",
+            "}",
+            "if ($p.ExitCode -ne 0) {",
+            "    abort \"WinRust rollback failed (exit code $($p.ExitCode)). See %ProgramData%\\plugin-launcher\\install.log.\"",
+            "}"
+        ]
+    },
+    "shortcuts": [
+        [
+            "WinRust.exe",
+            "WinRust Setup"
+        ]
+    ],
+    "checkver": {
+        "github": "https://github.com/Lemxy/WinRust"
+    },
+    "autoupdate": {
+        "url": "https://github.com/Lemxy/WinRust/releases/download/v$version/WinRust.exe",
+        "hash": {
+            "mode": "github"
+        }
+    }
+}

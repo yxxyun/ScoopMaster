@@ -1,6 +1,6 @@
 {
     "version": "7.6.0.1089",
-    "description": "夸克浏览器，学习、工作、生活的高效拍档。",
+    "description": "夸克浏览器学习、工作、生活的高效拍档",
     "homepage": "https://www.quark.cn/",
     "license": {
         "identifier": "Proprietary",
@@ -20,34 +20,34 @@
             "Move-Item -Path \"$dir\\{code_GetAppExeDestName}\" -Destination \"$dir\\quark.exe\" -Force",
             "Move-Item -Path \"$dir\\{code_GetAppProxyExeDestName}\" -Destination \"$dir\\quark_proxy.exe\" -Force",
             ". \"$bucketsdir\\$bucket\\bin\\utils.ps1\"",
-            "Write-Host \"`nPersisting $env:LOCALAPPDATA\\Quark ... \" -NoNewline",
             "New-PersistDirectory \"$env:LOCALAPPDATA\\Quark\" \"$persist_dir\\LocalAppData\" -Migrate"
         ]
     },
     "pre_uninstall": [
         "$bucket = $install.bucket",
         ". \"$bucketsdir\\$bucket\\bin\\utils.ps1\"",
-        "Require-Admin",
         "Stop-App"
     ],
-    "post_uninstall": [
-        "$bucket = $install.bucket",
-        ". \"$bucketsdir\\$bucket\\bin\\utils.ps1\"",
-        ". \"$bucketsdir\\$bucket\\scripts\\quark\\uninstall.ps1\""
-    ],
+    "uninstaller": {
+        "script": [
+            "$bucket = $install.bucket",
+            ". \"$bucketsdir\\$bucket\\bin\\utils.ps1\"",
+            "Remove-Junction \"$env:LOCALAPPDATA\\Quark\""
+        ]
+    },
     "checkver": {
         "script": [
-            "$api = 'https://coral2.uc.cn/aggregation/quarkPcDownloadPackage?req_services=%5B%7B%22module%22%3A%22diamond%22%2C%22key%22%3A%22quark-pc-download-package%22%7D%5D&sceneCode=quark-pc-download-package&uc_param_str=dnfrpfbivessbtbmnilauputogpintnwmtsvcppcprsnnnchmicckp'",
-            "$entry = 'https://download.quark.cn/download/quarkpc?platform=pc&ch=pcquark@homepage_oficial'",
-            "$resolved = (Invoke-WebRequest -Uri $entry -Method Head -MaximumRedirection 5 -UseBasicParsing).BaseResponse.RequestMessage.RequestUri.AbsoluteUri",
-            "return $resolved"
+            "$req = [System.Net.WebRequest]::Create('https://download.quark.cn/download/quarkpc?platform=pc&ch=pcquark@homepage_oficial')",
+            "$req.AllowAutoRedirect = $false",
+            "$req.UserAgent = Get-UserAgent",
+            "$resp = $req.GetResponse()",
+            "$loc = $resp.Headers['Location']",
+            "$resp.Close()",
+            "return $loc"
         ],
-        "regex": "(?<url>https?://.*?/QuarkPC_V([\\d.]+)_pc_pf30002_\\(zh-cn\\)_.*?\\.exe)"
+        "regex": "(?<url>https://[^\\s\"]+QuarkPC_V([\\d.]+)[^\\s\"]+\\.exe)"
     },
     "autoupdate": {
-        "url": "$matchUrl",
-        "hash": {
-            "mode": "download"
-        }
+        "url": "$matchUrl"
     }
 }

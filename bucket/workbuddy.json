@@ -1,57 +1,37 @@
 {
-    "version": "5.12.3",
-    "description": "An AI-native desktop Agent WorkBench",
-    "homepage": "https://www.codebuddy.cn/work/",
-    "license": "Proprietary",
-    "from": "zyqpkg/scoop-bucket",
+    "version": "5.12.4.46031840",
+    "description": "A full-scenario AI workbench from Tencent.",
+    "homepage": "https://www.workbuddy.ai",
+    "license": {
+        "identifier": "Proprietary",
+        "url": "https://www.workbuddy.ai/document/term"
+    },
     "architecture": {
         "64bit": {
-            "url": "https://download.codebuddy.cn/workbuddy/saas/win32-x64-user/WorkBuddy-win32-x64-user-5.12.3.45538627-ecf7b820.exe#dl.7z",
-            "hash": "490454c9449a89bc65c183e782145d745a498bea862f5fd9c704a5d6795de160",
-            "installer": {
-                "script": [
-                    "Expand-7zipArchive \"$dir\\`$PLUGINSDIR\\app-64.7z\" \"$dir\"",
-                    "Remove-Item \"$dir\\`$PLUGINSDIR\", \"$dir\\`$R0\", \"$dir\\`$0\" -Force -Recurse -ErrorAction Ignore",
-                    "# activation.record: launcher 'installed' gate. Without it the stub hangs with 'cannot start safely'.",
-                    "# Content is path-free, so it works from any directory. 37 bytes, LF only.",
-                    "$recVer = ($version -split '\\.')[0..2] -join '.'",
-                    "$recBytes = [Text.Encoding]::ASCII.GetBytes(\"WB-ACTIVATION-1`n1`nhealthy`n$recVer`n-`n0`n\")",
-                    "[IO.File]::WriteAllBytes(\"$dir\\activation.record\", $recBytes)"
-                ]
-            }
+            "url": "https://codebuddy-1328495429.cos.accelerate.myqcloud.com/workbuddy/saas/win32-x64-user/WorkBuddy-win32-x64-user-5.12.4.46031840-59e2205b.exe#/dl.7z",
+            "hash": "8c929a75f6f1949a7102b82ba07f13ddf96c153063bb6702154c24c23096e033"
         }
     },
-    "post_install": [
-        "# 1) Win share target (official installer's _RegisterWinShareTarget step). Failure is not fatal: the app self-heals via main/integrations/win-share-target/registrar.ts",
-        "$env:WB_SHT_INSTDIR = $dir",
-        "$env:WB_SHT_LOG = \"$env:USERPROFILE\\.workbuddy\\logs\\register.log\"",
-        "& powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"$dir\\share-target\\scripts\\register.ps1\"",
-        "# 2) Shortcut MUST point at the real version dir, never at 'current'.",
-        "#    'current' is a junction; the launcher rejects a reparse-point parent (reason: unsafe-parent) and shows 'cannot start safely'.",
-        "#    No arguments: the payload hard-rejects unknown CLI switches ('bad option', exit 9).",
-        "$real = Join-Path (Split-Path $dir -Parent) $version",
-        "$ws = New-Object -ComObject WScript.Shell",
-        "$lnk = $ws.CreateShortcut(\"$([Environment]::GetFolderPath('StartMenu'))\\Programs\\Scoop Apps\\WorkBuddy.lnk\")",
-        "$lnk.TargetPath = \"$real\\WorkBuddy.exe\"",
-        "$lnk.WorkingDirectory = $real",
-        "$lnk.IconLocation = \"$real\\WorkBuddy.exe,0\"",
-        "$lnk.Save()"
-    ],
-    "env_set": {
-        "WORKBUDDY_CONFIG_DIR": "$persist_dir\\data",
-        "WORKBUDDY_DATA_DIR": "$persist_dir\\data",
-        "WORKBUDDY_USER_DATA_DIR": "$persist_dir\\data\\app"
+    "installer": {
+        "script": [
+            "Get-Item \"$dir\\`$PLUGINSDIR\\app*.7z\" | Select-Object -First 1 | Expand-7zipArchive -DestinationPath $dir",
+            "Remove-Item \"$dir\\`$*\", \"$dir\\Uninst*\" -Force -Recurse -ErrorAction Ignore"
+        ]
     },
-    "persist": "data",
+    "shortcuts": [
+        [
+            "WorkBuddyAI.exe",
+            "WorkBuddyAI"
+        ]
+    ],
     "checkver": {
-        "url": "https://www.codebuddy.cn/v2/update?platform=workbuddy-win32-x64-user",
-        "jsonpath": "$.url",
-        "regex": "(?<url>.*WorkBuddy-win32-x64-user-(?<version>[\\d.]+-[\\w.]+)\\.exe)"
+        "url": "https://www.workbuddy.ai/v2/update?platform=workbuddy-win32-x64-user",
+        "regex": "WorkBuddy-win32-x64-user-(?<version>\\d+(?:\\.\\d+)+)-(?<sha>[0-9a-f]+).exe"
     },
     "autoupdate": {
         "architecture": {
             "64bit": {
-                "url": "https://download.codebuddy.cn/workbuddy/saas/win32-x64-user/WorkBuddy-win32-x64-user-$version.exe#dl.7z"
+                "url": "https://codebuddy-1328495429.cos.accelerate.myqcloud.com/workbuddy/saas/win32-x64-user/WorkBuddy-win32-x64-user-$version-$matchSha.exe#/dl.7z"
             }
         }
     }

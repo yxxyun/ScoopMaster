@@ -1,32 +1,71 @@
 {
     "version": "0.2.16",
-    "description": "在 x86 Windows 上运行带 GPU 图形加速的 macOS 虚拟机的桌面应用，可在界面上安装运行时、下载 macOS 镜像并管理虚拟机。",
+    "description": "Windows desktop and command-line manager for reims-vgpu macOS virtual machines.",
     "homepage": "https://github.com/Nwflower/Reims-Go",
     "license": "Apache-2.0",
     "architecture": {
         "64bit": {
-            "url": "https://github.com/Nwflower/Reims-Go/releases/download/v0.2.16/reims-go-v0.2.16-windows-amd64.exe#/reims-go.exe",
-            "hash": "81d85c4fe9f7a0c325622fd127cdcde86b9b6354779f5be2204da70a8ae03e58"
+            "url": "https://github.com/Nwflower/Reims-Go/releases/download/v0.2.16/reims-go-v0.2.16-windows-amd64.zip",
+            "hash": "060d2e364171b1d0762c0da54169e14530fa3b890107bc8994e97cf7e7dcf350"
         }
     },
-    "bin": [
-        [
-            "reims-go.exe",
-            "reims-go"
-        ]
-    ],
+    "pre_install": "Rename-Item -LiteralPath \"$dir\\reims-go-v$version-windows-amd64.exe\" -NewName reims-go.exe -ErrorAction Stop",
+    "bin": "reims-go.exe",
     "shortcuts": [
         [
             "reims-go.exe",
             "Reims-Go"
         ]
     ],
-    "notes": "虚拟机与配置数据默认存放在 ~\\reims-go-data，可通过 REIMS_GO_DATA_ROOT 环境变量修改，卸载时不会自动删除。首次运行需要 WebView2 Runtime（Windows 11 已内置）。",
+    "persist": "data",
+    "post_install": [
+        "$roaming = [Environment]::GetFolderPath('ApplicationData')",
+        "$folders = [ordered]@{ 'reims-go' = 'profile'; 'reims-go.exe' = 'webview2' }",
+        "foreach ($name in $folders.Keys) {",
+        "    $link = Join-Path $roaming $name",
+        "    $target = Join-Path $persist_dir $folders[$name]",
+        "    $entry = Get-Item -LiteralPath $link -Force -ErrorAction SilentlyContinue",
+        "    if ($entry -and $entry.LinkType -eq 'Junction' -and $entry.Target -eq $target) { continue }",
+        "    if ($entry -and (!$entry.PSIsContainer -or ($entry.Attributes -band [IO.FileAttributes]::ReparsePoint) -or (Test-Path -LiteralPath $target))) { throw \"Cannot safely migrate $link to $target. Resolve the conflicting paths first.\" }",
+        "    if ($entry) { [IO.Directory]::Move($link, $target) }",
+        "    else { [IO.Directory]::CreateDirectory($target) | Out-Null }",
+        "    try { New-Item -ItemType Junction -Path $link -Target $target -ErrorAction Stop | Out-Null }",
+        "    catch { if ($entry -and !(Test-Path -LiteralPath $link)) { [IO.Directory]::Move($target, $link) }; throw }",
+        "}",
+        "$location = Join-Path $persist_dir 'profile\\location.json'",
+        "if (Test-Path -LiteralPath $location) {",
+        "    $existing = Get-Content -LiteralPath $location -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop",
+        "    if (!$existing.data_root) { throw \"Missing data_root in $location\" }",
+        "} else {",
+        "    $dataRoot = Join-Path $persist_dir 'data'",
+        "    $legacy = if ([IO.Directory]::Exists('D:\\')) { 'D:\\Data\\reims-go' } else { Join-Path $env:USERPROFILE 'reims-go-data' }",
+        "    if (Test-Path -LiteralPath (Join-Path $legacy 'reims-go.json')) {",
+        "        $previous = Get-Content -LiteralPath (Join-Path $legacy 'reims-go.json') -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop",
+        "        $dataRoot = if ($previous.data_root) { $previous.data_root } else { $legacy }",
+        "    }",
+        "    [IO.File]::WriteAllText($location, (@{ data_root = $dataRoot } | ConvertTo-Json))",
+        "}"
+    ],
+    "pre_uninstall": [
+        "$roaming = [Environment]::GetFolderPath('ApplicationData')",
+        "$folders = [ordered]@{ 'reims-go' = 'profile'; 'reims-go.exe' = 'webview2' }",
+        "foreach ($name in $folders.Keys) {",
+        "    $link = Join-Path $roaming $name",
+        "    $target = Join-Path $persist_dir $folders[$name]",
+        "    $entry = Get-Item -LiteralPath $link -Force -ErrorAction SilentlyContinue",
+        "    if ($entry -and $entry.LinkType -eq 'Junction' -and $entry.Target -eq $target) { [IO.Directory]::Delete($link) }",
+        "}"
+    ],
+    "notes": "Quit Reims-Go from the tray before updating. Purging this package also deletes virtual disks stored under its Scoop persist directory.",
     "checkver": "github",
     "autoupdate": {
         "architecture": {
             "64bit": {
-                "url": "https://github.com/Nwflower/Reims-Go/releases/download/v$version/reims-go-v$version-windows-amd64.exe#/reims-go.exe"
+                "url": "https://github.com/Nwflower/Reims-Go/releases/download/v$version/reims-go-v$version-windows-amd64.zip",
+                "hash": {
+                    "url": "$baseurl/SHA256SUMS.txt",
+                    "regex": "(?m)^([a-fA-F0-9]{64})\\s+\\*?$basename\\s*$"
+                }
             }
         }
     }
