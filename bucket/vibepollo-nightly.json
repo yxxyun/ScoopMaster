@@ -1,0 +1,43 @@
+{
+    "version": "2.24.22",
+    "description": "Sunshine fork - stream with the native resolution of your client device (nightly channel)",
+    "homepage": "https://github.com/Nonary/Vibepollo",
+    "license": "GPL-3.0",
+    "notes": "Nightly (prerelease) channel: installs to the same C:\\Program Files\\Apollo location and service as 'vibepollo' (stable), so the two cannot co-exist - uninstall the other first. Update with 'scoop update vibepollo-nightly'.",
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/Nonary/Vibepollo/releases/download/2.24.22/VibepolloSetup.exe",
+            "hash": "82443b35d48c9671b4f6a4a4535c2b792b6c126cc9a1738aea4788969dc87a20"
+        }
+    },
+    "installer": {
+        "script": [
+            "Start-Process -FilePath \"$dir\\VibepolloSetup.exe\" -ArgumentList '/S','/norestart' -PassThru | ForEach-Object { Start-Sleep 12; if (-not $_.HasExited) { $_.Kill() } }",
+            "$msi = Get-ChildItem 'C:\\ProgramData\\Vibepollo\\InstallerCache' -Recurse -Filter 'Vibepollo.msi' | Sort-Object LastWriteTime -Descending | Select-Object -First 1",
+            "if (-not $msi) { throw 'Vibepollo MSI not found in installer cache' }",
+            "$p = Start-Process msiexec -ArgumentList (\"/i `\"\" + $msi.FullName + \"`\" /qn /norestart INSTALL_ROOT=`\"C:\\Program Files\\Apollo`\" INSTALL_VIRTUAL_DISPLAY_DRIVER=0\") -Wait -PassThru",
+            "if ($p.ExitCode -ne 0) { throw \"MSI install failed with exit code $($p.ExitCode)\" }"
+        ]
+    },
+    "uninstaller": {
+        "script": "if (Test-Path \"$env:ProgramFiles\\Apollo\\uninstall.exe\") { Start-Process -Wait \"$env:ProgramFiles\\Apollo\\uninstall.exe\" -ArgumentList '/S' }"
+    },
+    "checkver": {
+        "script": [
+            "$releases = Invoke-RestMethod 'https://api.github.com/repos/Nonary/Vibepollo/releases?per_page=10'",
+            "($releases | Where-Object { $_.prerelease } | Select-Object -First 1).tag_name"
+        ],
+        "regex": "([\\d.]+)"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/Nonary/Vibepollo/releases/download/$version/VibepolloSetup.exe"
+            }
+        },
+        "hash": {
+            "url": "https://github.com/Nonary/Vibepollo/releases/download/$version/SHA256SUMS",
+            "regex": "(?m)^([0-9a-f]{64})\\s+VibepolloSetup\\.exe$"
+        }
+    }
+}

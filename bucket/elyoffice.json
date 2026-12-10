@@ -1,15 +1,8 @@
 {
     "version": "0.1.20",
-    "description": "Offline-first desktop office suite: documents, sheets, slides, PDF, mail, Git and Markdown in one installer.",
+    "description": "An offline-first desktop suite for documents, spreadsheets, presentations, PDFs, email, Git and Markdown.",
     "homepage": "https://github.com/ELY-Open-Source/ElyOffice",
     "license": "MIT",
-    "notes": [
-        "一个安装器包含 7 个应用，全部装在 $dir 下的各自子目录（ElyDoc、ElyTable 等）。",
-        "安装器是 per-user NSIS（RequestExecutionLevel user），不需要管理员权限。",
-        "它会在 HKCU\\Software\\Ely Office 与卸载项里写注册表，卸载脚本会跑它自带的 uninstall.exe 清理。",
-        "与官方安装器、WinGet 版共用同一份注册表标记，混装前先卸载其中一个。",
-        "安装器会预热并常驻若干 ely-lok-worker 进程（LibreOfficeKit worker）；scoop uninstall 前会先杀掉再调卸载器。"
-    ],
     "architecture": {
         "64bit": {
             "url": "https://github.com/ELY-Open-Source/ElyOffice/releases/download/v0.1.20/ElyOffice-0.1.20-windows-x86_64-setup.exe",
@@ -18,7 +11,9 @@
     },
     "pre_install": [
         "$key = 'HKCU:\\Software\\Ely Office'",
-        "if ((Get-ItemProperty -LiteralPath $key -ErrorAction SilentlyContinue).Root) { throw '检测到已有的 Ely Office 安装（HKCU\\Software\\Ely Office\\Root），请先从控制面板卸载再装 Scoop 版。' }"
+        "if ((Get-ItemProperty -LiteralPath $key -ErrorAction SilentlyContinue).Root -or (Get-ChildItem -LiteralPath $key -ErrorAction SilentlyContinue | Where-Object { $_.GetValue('InstallDir') })) {",
+        "    throw 'Uninstall the existing Ely Office installation before installing with Scoop.'",
+        "}"
     ],
     "installer": {
         "args": [
@@ -26,47 +21,15 @@
             "/D=$dir"
         ]
     },
-    "shortcuts": [
-        [
-            "ElyDoc\\ely-doc.exe",
-            "ElyDoc"
-        ],
-        [
-            "ElyTable\\ely-table.exe",
-            "ElyTable"
-        ],
-        [
-            "ElyShow\\ely-show.exe",
-            "ElyShow"
-        ],
-        [
-            "ElyPDF\\ely-pdf.exe",
-            "ElyPDF"
-        ],
-        [
-            "ElyMail\\ely-mail.exe",
-            "ElyMail"
-        ],
-        [
-            "ElyTree\\ely-tree.exe",
-            "ElyTree"
-        ],
-        [
-            "ElyMark\\ely-mark.exe",
-            "ElyMark"
-        ]
-    ],
-    "pre_uninstall": [
-        "Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path -like '*\\apps\\elyoffice\\*' } | Stop-Process -Force -ErrorAction SilentlyContinue",
-        "Start-Sleep -Milliseconds 800",
-        "if (Test-Path \"$dir\\uninstall.exe\") { Copy-Item \"$dir\\uninstall.exe\" \"$dir\\scoop-uninstall.exe\" -Force }"
-    ],
+    "pre_uninstall": "Copy-Item -LiteralPath \"$dir\\uninstall.exe\" -Destination \"$dir\\scoop-uninstall.exe\" -Force",
     "uninstaller": {
-        "script": "if (Test-Path \"$dir\\scoop-uninstall.exe\") { Start-Process -FilePath \"$dir\\scoop-uninstall.exe\" -ArgumentList '/S', \"_?=$dir\" -Wait }"
+        "file": "scoop-uninstall.exe",
+        "args": [
+            "/S",
+            "_?=$dir"
+        ]
     },
-    "checkver": {
-        "github": "https://github.com/ELY-Open-Source/ElyOffice"
-    },
+    "checkver": "github",
     "autoupdate": {
         "architecture": {
             "64bit": {

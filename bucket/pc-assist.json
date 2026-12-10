@@ -1,0 +1,100 @@
+{
+    "version": "0.4.4.0",
+    "description": "Microsoft PC diagnostics and guided troubleshooting assistant",
+    "homepage": "https://pcassist.microsoft.com/pcassist",
+    "license": "Proprietary",
+    "depends": "innounp",
+    "suggest": {
+        ".NET Desktop Runtime 10.0": "versions/windowsdesktop-runtime-10.0"
+    },
+    "architecture": {
+        "64bit": {
+            "url": "https://download.microsoft.com/download/05ca370c-dd95-4e35-85cd-237d8ac9a34e/PCAssistInstaller_en_v0.4.4.0.exe",
+            "hash": "4b25cbe519a0b2ea8f672b6f5b5bf57286c789e0cb7c600ccd96514f7ebd1b77"
+        },
+        "arm64": {
+            "url": "https://download.microsoft.com/download/05ca370c-dd95-4e35-85cd-237d8ac9a34e/PCAssistInstaller_en_v0.4.4.0.exe",
+            "hash": "4b25cbe519a0b2ea8f672b6f5b5bf57286c789e0cb7c600ccd96514f7ebd1b77"
+        }
+    },
+    "pre_install": [
+        "$ErrorActionPreference = 'Stop'",
+        "$bundleDir = Join-Path $dir 'dotnet-bundle'",
+        "New-Item -ItemType Directory -Path $bundleDir -Force | Out-Null",
+        "$env:DOTNET_BUNDLE_EXTRACT_BASE_DIR = $bundleDir",
+        "$wrapper = $null",
+        "$nested = $null",
+        "try {",
+        "    $wrapper = Start-Process -FilePath (Join-Path $dir $fname) -ArgumentList '/?' -WindowStyle Hidden -PassThru",
+        "    $deadline = [DateTime]::UtcNow.AddSeconds(30)",
+        "    do {",
+        "        $nested = Get-ChildItem -LiteralPath $bundleDir -Filter 'PCAssistInstaller.exe' -File -Recurse -ErrorAction SilentlyContinue | Where-Object { $_.FullName -match 'Resources.PCAssistInstaller\\.exe$' } | Select-Object -First 1",
+        "        if ($nested) { break }",
+        "        Start-Sleep -Milliseconds 300",
+        "    } while ([DateTime]::UtcNow -lt $deadline)",
+        "} finally {",
+        "    if ($wrapper -and -not $wrapper.HasExited) { Stop-Process -Id $wrapper.Id -Force -ErrorAction SilentlyContinue }",
+        "    Remove-Item Env:DOTNET_BUNDLE_EXTRACT_BASE_DIR -ErrorAction SilentlyContinue",
+        "}",
+        "if (-not $nested) { throw 'Microsoft PC Assist did not extract its embedded Inno Setup package.' }",
+        "$signature = Get-AuthenticodeSignature -LiteralPath $nested.FullName",
+        "if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'CN=Microsoft Corporation') { throw 'The embedded PC Assist installer does not have a valid Microsoft signature.' }",
+        "$innounp = Get-Command 'innounp.exe' -CommandType Application -ErrorAction Stop | Select-Object -First 1",
+        "$extractOutput = @(& $innounp.Source -x ('-d' + $dir) $nested.FullName -y '-c{app}' 2>&1)",
+        "if ($LASTEXITCODE -ne 0) { throw ('innounp failed to extract the PC Assist app payload: ' + ($extractOutput -join [Environment]::NewLine)) }",
+        "if ($architecture -eq 'arm64') {",
+        "    $removePattern = ',2\\.'",
+        "    $renamePattern = ',1(?=\\.)'",
+        "} elseif ($architecture -eq '64bit') {",
+        "    $removePattern = ',1\\.'",
+        "    $renamePattern = ',2(?=\\.)'",
+        "} else {",
+        "    throw ('Unsupported PC Assist architecture: ' + $architecture)",
+        "}",
+        "Get-ChildItem -LiteralPath $dir -File -Recurse | Where-Object { $_.Name -match $removePattern } | Remove-Item -Force",
+        "Get-ChildItem -LiteralPath $dir -File -Recurse | Where-Object { $_.Name -match $renamePattern } | ForEach-Object { Rename-Item -LiteralPath $_.FullName -NewName ([regex]::Replace($_.Name, $renamePattern, '')) -Force }",
+        "foreach ($required in @('PCAssist.UI.exe', 'PCAssist.Core.exe', 'PCAssist.UI.dll', 'PCAssist.UI.deps.json', 'PCAssist.UI.runtimeconfig.json')) {",
+        "    if (-not (Test-Path -LiteralPath (Join-Path $dir $required) -PathType Leaf)) { throw ('PC Assist extraction is missing required file: ' + $required) }",
+        "}",
+        "Remove-Item -LiteralPath $bundleDir -Recurse -Force",
+        "Remove-Item -LiteralPath (Join-Path $dir $fname) -Force"
+    ],
+    "shortcuts": [
+        [
+            "PCAssist.UI.exe",
+            "Microsoft PC Assist"
+        ]
+    ],
+    "checkver": {
+        "url": "https://pcassist.microsoft.com/pcassist/download",
+        "regex": "download\\.microsoft\\.com/download/(?<id>[0-9a-fA-F-]+)/PCAssistInstaller_en_v(?<version>[\\d.]+)\\.exe"
+    },
+    "autoupdate": {
+        "url": "https://download.microsoft.com/download/$matchId/PCAssistInstaller_en_v$version.exe"
+    },
+    "notes": "Registers the pcassist URL protocol for the current user and removes it on uninstall only while it still points to this Scoop installation.",
+    "post_install": [
+        "$protocolKey = 'HKCU:\\Software\\Classes\\pcassist'",
+        "New-Item -Path $protocolKey -Force | Out-Null",
+        "Set-Item -LiteralPath $protocolKey -Value 'URL:PCAssist Protocol' -Force",
+        "New-ItemProperty -LiteralPath $protocolKey -Name 'URL Protocol' -Value '' -PropertyType String -Force | Out-Null",
+        "$iconKey = Join-Path $protocolKey 'DefaultIcon'",
+        "New-Item -Path $iconKey -Force | Out-Null",
+        "Set-Item -LiteralPath $iconKey -Value ('\"' + (Join-Path $dir 'PCAssist.UI.exe') + '\",0') -Force",
+        "$commandKey = Join-Path $protocolKey 'shell\\open\\command'",
+        "New-Item -Path $commandKey -Force | Out-Null",
+        "Set-Item -LiteralPath $commandKey -Value ('\"' + (Join-Path $dir 'PCAssist.UI.exe') + '\" \"%1\"') -Force"
+    ],
+    "pre_uninstall": [
+        "$protocolKey = 'HKCU:\\Software\\Classes\\pcassist'",
+        "$commandKey = Join-Path $protocolKey 'shell\\open\\command'",
+        "if (Test-Path -LiteralPath $commandKey) {",
+        "    $currentExecutable = [IO.Path]::GetFullPath((Join-Path (Split-Path -Parent $dir) 'current\\PCAssist.UI.exe'))",
+        "    $versionExecutable = [IO.Path]::GetFullPath((Join-Path $dir 'PCAssist.UI.exe'))",
+        "    $registeredCommand = [string](Get-Item -LiteralPath $commandKey).GetValue('')",
+        "    if ($registeredCommand -and ($registeredCommand.IndexOf($currentExecutable, [StringComparison]::OrdinalIgnoreCase) -ge 0 -or $registeredCommand.IndexOf($versionExecutable, [StringComparison]::OrdinalIgnoreCase) -ge 0)) {",
+        "        Remove-Item -LiteralPath $protocolKey -Recurse -Force",
+        "    }",
+        "}"
+    ]
+}

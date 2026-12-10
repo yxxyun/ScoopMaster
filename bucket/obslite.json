@@ -4,23 +4,45 @@
     "description": "OBS Lite",
     "homepage": "https://github.com/25Dark25/ObsLite",
     "license": "MIT",
-    "url": "https://github.com/25Dark25/ObsLite/releases/download/v0.9.9/obs-lite-0.9.9-portable-windows-x64.zip",
-    "hash": "7ab38c4da9ba5742114f3c0dd02f8780e23ee2cbaf456025bd2e76e0b3b9a33f",
+	"architecture": {
+		"64bit": {
+			"url": "https://github.com/25Dark25/ObsLite/releases/download/v0.9.9/obs-lite-0.9.9-portable-windows-x64.zip",
+			"hash": "7ab38c4da9ba5742114f3c0dd02f8780e23ee2cbaf456025bd2e76e0b3b9a33f"
+		}
+	},
     "shortcuts": [
         [
             "obs-lite.exe",
             "OBS Lite"
         ]
     ],
-    "post_install": [
-        "if (-not (Test-Path \"$dir\\settings.json\")) {",
+    "pre_install": [
+        "if (-not (Test-Path \"$persist_dir\\settings.json\")) {",
         "    Out-File -FilePath \"$dir\\settings.json\" -Encoding UTF8 -InputObject '{\"languange\":null}'",
         "}",
-		"Write-Host -Object \"$([char]0x1b)[33mWARN$([char]0x1b)[0m save settings.json from app folder before deleting!\""
+		"else {",
+		"	Copy-Item -LiteralPath \"$persist_dir\\settings.json\" -Destination \"$dir\" -Force",
+		"}"
     ],
-    "pre_uninstall": "while (get-process -name obs-lite -ea 0) {stop-process -name obs-lite -force -ea 0; wait-process -name obs-lite -ea 0; start-sleep 0.5}",
+    "pre_uninstall": [
+		"while (Get-Process -Name obs-lite -ErrorAction 0) {",
+		"	Stop-Process -Name obs-lite -Force -ErrorAction 0",
+		"	Wait-Process -Name obs-lite -ErrorAction 0",
+		"	Start-Sleep -Seconds 0.5",
+		"}",
+		"if (Test-Path -LiteralPath \"$dir\\settings.json\") {",
+		"	if (-not (Test-Path -LiteralPath \"$persist_dir\")) {",
+		"		New-Item -Path \"$persist_dir\" -ItemType Directory | Out-Null",
+		"	}",
+		"	Copy-Item -LiteralPath \"$dir\\settings.json\" -Destination \"$persist_dir\" -Force",
+		"}"
+	],
     "checkver": "github",
     "autoupdate": {
-        "url": "https://github.com/25Dark25/ObsLite/releases/download/v$version/obs-lite-$version-portable-windows-x64.zip"
+        "architecture": {
+            "64bit": {
+				"url": "https://github.com/25Dark25/ObsLite/releases/download/v$version/obs-lite-$version-portable-windows-x64.zip"
+			}
+		}
     }
 }
