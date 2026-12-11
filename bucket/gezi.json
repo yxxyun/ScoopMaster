@@ -1,0 +1,52 @@
+{
+    "version": "2.4.5",
+    "description": "鸽子下载 —— Windows 四网盘下载器（夸克 / UC / 阿里云盘 / 迅雷云盘），支持分享链接解析、免转存直链、多连接并发、边下边播与断点续传",
+    "homepage": "https://github.com/huaotem-bot/GeZi-downloader",
+    "license": "AGPL-3.0",
+    "notes": [
+        "设置、历史、收藏与账号档案默认写在安装目录（便携模式）：accounts 目录由 persist 直连，设置与历史等文件在升级/卸载前复制到 persist\\gezi\\state，重装后自动还原。",
+        "扫码登录密钥与 WebView2 配置在 %LOCALAPPDATA%\\GeZi，程序写不进安装目录时的兜底数据在 %LOCALAPPDATA%\\鸽子下载；这两处不在安装目录内，Scoop 升级与卸载都不会动。",
+        "需要 .NET Framework 4.8（Windows 10 1903 及以上内置）；边下边播需要 VLC；内嵌网页登录需要 WebView2 Runtime，缺失时自动降级为手动粘贴 Cookie（可 scoop install extras/webview2）。",
+        "程序内置的“检查更新”只把新版本下载页交给浏览器，不会覆盖安装目录；升级请用 scoop update gezi。"
+    ],
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/huaotem-bot/GeZi-downloader/releases/download/v2.4.5/GeZi-v2.4.5-win-x64.zip",
+            "hash": "b5a735142c97cc1be6456abbfb65d89dd63ece840cf1906d1106166a416a2170"
+        }
+    },
+    "extract_dir": "GeZi",
+    "shortcuts": [
+        [
+            "GeZi-download.exe",
+            "鸽子下载"
+        ]
+    ],
+    "persist": "accounts",
+    "pre_uninstall": [
+        "$stateDir = Join-Path $persist_dir 'state'",
+        "New-Item -ItemType Directory -Force -Path $stateDir | Out-Null",
+        "foreach ($name in @('GeZi.config.xml', 'GeZi.state.json', 'GeZi.favorites.json', 'GeZi.advisor.json', 'GeZi.cleanup.txt')) {",
+        "    $source = Join-Path $dir $name",
+        "    if (Test-Path -LiteralPath $source -PathType Leaf) { Copy-Item -LiteralPath $source -Destination (Join-Path $stateDir $name) -Force }",
+        "}"
+    ],
+    "post_install": [
+        "$stateDir = Join-Path $persist_dir 'state'",
+        "if (Test-Path -LiteralPath $stateDir) {",
+        "    Get-ChildItem -LiteralPath $stateDir -File | ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $dir $_.Name) -Force }",
+        "}"
+    ],
+    "checkver": "github",
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/huaotem-bot/GeZi-downloader/releases/download/v$version/GeZi-v$version-win-x64.zip"
+            }
+        },
+        "hash": {
+            "url": "$url.sha256",
+            "regex": "^([a-f0-9]{64})"
+        }
+    }
+}

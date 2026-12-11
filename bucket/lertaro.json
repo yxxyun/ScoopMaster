@@ -1,33 +1,27 @@
 {
     "version": "5.14.4",
-    "description": "File search and productivity launcher with instant NTFS indexing, plugin support and LAN transfer.",
-    "homepage": "https://github.com/Lertaro/Lertaro",
-    "license": "MIT",
-    "notes": [
-        "便携版，本体装在 Scoop 的 apps 目录，不写 Program Files。",
-        "程序把设置与索引写在 exe 同级的 Data\\ 下（不是 %LOCALAPPDATA%），已用 persist 指向 Scoop\\persist\\lertaro，升级不丢数据。",
-        "首次启动 Lertaro.App.exe 会请求管理员权限注册索引服务 LertaroService；服务注册后，升级与卸载同样需要管理员权限。",
-        "Data\\Machine 由服务以管理员身份创建，ACL 只给 SYSTEM 和 Administrators 写权限。卸载时脚本会弹 UAC 修正 ACL，scoop uninstall -p 清数据前请允许。",
-        "需要 .NET 10 Desktop Runtime。缺失时以管理员身份运行 current\\install-dotnet-runtime.bat，或从 https://dotnet.microsoft.com/download/dotnet/10.0 安装。",
-        "卸载时脚本会自动停止并删除 LertaroService、清理 lertaro:// 协议与开机启动项。"
-    ],
+    "description": "A modern, high-performance local file search and productivity tool for Windows. A sleek, customizable alternative to Everything and Listary built with C# WPF and NT Services, featuring instant NTFS MFT parsing, real-time USN monitoring, and plugin support.",
+    "homepage": "https://lertaro.github.io/",
+    "license": {
+        "identifier": "MIT license",
+        "url": "https://github.com/Lertaro/Lertaro#MIT-1-ov-file"
+    },
     "architecture": {
         "64bit": {
-            "url": "https://github.com/Lertaro/Lertaro/releases/download/v5.14.4/Lertaro-Portable.zip",
-            "hash": "bfc07828883d0cbb1188f2e9dcab3b086239cd0566151c8e39e7239149153ae0"
+            "url": "https://github.com/Lertaro/Lertaro/releases/download/v5.14.4/Lertaro-Setup.exe",
+            "hash": "8a16f949a1dc265aae1dea1e81c092f90ac4ecd6c0c5c8a066eddb8327d383a7"
         },
         "arm64": {
-            "url": "https://github.com/Lertaro/Lertaro/releases/download/v5.14.4/Lertaro-Portable-arm64.zip",
-            "hash": "d97ff78e22175b0c6a960c9aa01c9a9e280f34f084d8349b4767e16e45f961bf"
+            "url": "https://github.com/Lertaro/Lertaro/releases/download/v5.14.4/Lertaro-Setup-arm64.exe",
+            "hash": "8e460bd1c83a16ea620a21aa29b0c3d73ec8363c1159aff7af825c8cdb11a398"
         }
     },
-    "extract_dir": "Lertaro",
+    "innosetup": true,
     "bin": [
         [
             "Lertaro.App.exe",
-            "lertaro"
-        ],
-        "lff.exe"
+            "Lertaro"
+        ]
     ],
     "shortcuts": [
         [
@@ -35,45 +29,18 @@
             "Lertaro"
         ]
     ],
-    "persist": "Data",
-    "pre_install": [
-        "Get-Process -Name 'Lertaro.App', 'Lertaro.Service', 'lff' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue",
-        "$official = Get-ItemProperty 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\{D37D0B75-B5E3-40D9-92EE-429C7D4D7F2A}_is1' -ErrorAction SilentlyContinue",
-        "if ($official) { warn \"检测到官方安装器版已装在 $($official.InstallLocation)，与便携版共用 LertaroService 和 lertaro:// 注册，会互相覆盖。建议先卸载其中一个。\" }",
-        "$desktop = Get-ChildItem 'C:\\Program Files\\dotnet\\shared\\Microsoft.WindowsDesktop.App' -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -like '10.*' }",
-        "if (-not $desktop) { warn \"未检测到 .NET 10 Desktop Runtime，Lertaro 启动会失败。装完以管理员身份运行 $dir\\install-dotnet-runtime.bat。\" }"
-    ],
-    "pre_uninstall": [
-        "Get-Process -Name 'Lertaro.App', 'Lertaro.Service', 'lff' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue",
-        "Start-Sleep -Milliseconds 800"
-    ],
-    "uninstaller": {
-        "script": [
-            "Get-Process -Name 'Lertaro.App', 'Lertaro.Service', 'lff' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue",
-            "Start-Sleep -Milliseconds 500",
-            "if (Get-Service -Name 'LertaroService' -ErrorAction SilentlyContinue) {",
-            "    $svc = 'sc.exe stop LertaroService >$null 2>&1; $n = 0; while ($n -lt 30 -and (Get-Service LertaroService -ErrorAction SilentlyContinue).Status -ne \"Stopped\") { Start-Sleep -Seconds 1; $n++ }; sc.exe delete LertaroService >$null 2>&1'",
-            "    try { Start-Process -FilePath 'powershell.exe' -ArgumentList '-NoProfile', '-WindowStyle', 'Hidden', '-Command', $svc -Verb RunAs -Wait -ErrorAction Stop } catch { warn '未能删除 LertaroService，请手动执行 sc.exe delete LertaroService' }",
-            "}",
-            "$machine = if ($Path) { Join-Path $Path 'Data\\Machine' } else { $null }",
-            "if ($machine -and (Test-Path -LiteralPath $machine)) {",
-            "    $acl = \"& icacls '\" + $machine + \"' /grant '*S-1-5-32-545:(OI)(CI)F' /t /c /q\"",
-            "    try { Start-Process -FilePath 'powershell.exe' -ArgumentList '-NoProfile', '-WindowStyle', 'Hidden', '-Command', $acl -Verb RunAs -Wait -ErrorAction Stop } catch { warn '未能修正 Data\\Machine 的 ACL，scoop uninstall -p 可能失败' }",
-            "}",
-            "Remove-Item 'HKCU:\\Software\\Classes\\lertaro' -Recurse -Force -ErrorAction SilentlyContinue",
-            "Remove-ItemProperty 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run' -Name 'Lertaro' -Force -ErrorAction SilentlyContinue"
-        ]
-    },
     "checkver": {
-        "github": "https://github.com/Lertaro/Lertaro"
+        "github": "https://api.github.com/repos/Lertaro/Lertaro/releases",
+        "jp": "$[0].tag_name",
+        "regex": "v([\\d.]+)"
     },
     "autoupdate": {
         "architecture": {
             "64bit": {
-                "url": "https://github.com/Lertaro/Lertaro/releases/download/v$version/Lertaro-Portable.zip"
+                "url": "https://github.com/Lertaro/Lertaro/releases/download/v$version/Lertaro-Setup.exe"
             },
             "arm64": {
-                "url": "https://github.com/Lertaro/Lertaro/releases/download/v$version/Lertaro-Portable-arm64.zip"
+                "url": "https://github.com/Lertaro/Lertaro/releases/download/v$version/Lertaro-Setup-arm64.exe"
             }
         }
     }

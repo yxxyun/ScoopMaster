@@ -1,0 +1,65 @@
+{
+    "version": "2026.12.41.1788",
+    "description": "Ahwoo desktop client (Neutrino beta): RocketWerkz's store and launcher for Kitten Space Agency and other games. Official installer.",
+    "homepage": "https://neutrino.ahwoo.com/",
+    "license": "Proprietary",
+    "notes": [
+        "Beta: Neutrino is the first major release of the Ahwoo client and still changes before it ships.",
+        "Runs the official installer (signed by AHWOO LIMITED) silently; the app lives where the installer puts it, with its own",
+        "Start menu shortcut, and updates itself. 'scoop update Ahwoo' runs the newer installer over it.",
+        "'scoop uninstall Ahwoo' runs the app's own uninstaller; your installed games stay where they are.",
+        "A copy installed without Scoop is updated in place and taken over."
+    ],
+    "url": "https://neutrino.ahwoo.com/download#/setup.exe",
+    "hash": "1e7b28cd129a0e43bc959d7acf3a9a68bffabeea63494912763f8c650e99ab60",
+    "installer": {
+        "script": [
+            "# Inno Setup 6.7 installer: too new for innounp to unpack, so it runs. It updates an existing copy in place.",
+            "function Find-AhwooKey {",
+            "  $roots = 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall', 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall', 'HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall'",
+            "  Get-ChildItem $roots -ErrorAction SilentlyContinue | Get-ItemProperty -ErrorAction SilentlyContinue |",
+            "    Where-Object { $_.Publisher -like 'AHWOO*' -or $_.DisplayName -like 'Ahwoo*' } | Select-Object -First 1",
+            "}",
+            "$running = Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path -like '*Ahwoo*' -and $_.Path -notlike \"$dir*\" }",
+            "if ($running) { error \"Close the Ahwoo client first (pid $(@($running.Id) -join ', ')). Scoop has already downloaded ${app}: run 'scoop uninstall $app' or simply install again.\"; break }",
+            "info 'Running the Ahwoo installer silently...'",
+            "$rc = (Start-Process -FilePath \"$dir\\setup.exe\" -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CURRENTUSER', '/SP-' -Wait -PassThru).ExitCode",
+            "if ($rc -ne 0) { error \"The Ahwoo installer failed with exit code $rc.\"; break }",
+            "Remove-Item -LiteralPath \"$dir\\setup.exe\" -Force",
+            "# Scoop Apps gets a micro-launcher that starts the installed client, found through its uninstall entry.",
+            "$key = Find-AhwooKey",
+            "$exe = if ($key -and $key.DisplayIcon) { $key.DisplayIcon -replace '^\"', '' -replace '\"?(,\\d+)?$', '' } elseif ($key -and $key.InstallLocation) { Get-ChildItem $key.InstallLocation -Filter 'Ahwoo*.exe' -ErrorAction SilentlyContinue | Where-Object Name -notlike 'unins*' | Select-Object -First 1 -ExpandProperty FullName } else { $null }",
+            "if (!$exe -or !(Test-Path -LiteralPath $exe)) { warn 'Installed, but the client was not found through its uninstall entry: start it from its own Start menu shortcut.'; $exe = 'Ahwoo.exe' }",
+            "$lines = @('@ECHO OFF', ':: Ahwoo: starts the Ahwoo client, installed by its own installer.', ':: Written by the gesu Scoop bucket at install time.', \"START `\"`\" `\"$exe`\"\", '')",
+            "[IO.File]::WriteAllText(\"$dir\\Ahwoo.cmd\", ($lines -join \"`r`n\"))"
+        ]
+    },
+    "shortcuts": [
+        [
+            "Ahwoo.cmd",
+            "Ahwoo"
+        ]
+    ],
+    "uninstaller": {
+        "script": [
+            "if ($cmd -ne 'uninstall') { return }",
+            "$roots = 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall', 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall', 'HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall'",
+            "$key = Get-ChildItem $roots -ErrorAction SilentlyContinue | Get-ItemProperty -ErrorAction SilentlyContinue | Where-Object { $_.Publisher -like 'AHWOO*' -or $_.DisplayName -like 'Ahwoo*' } | Select-Object -First 1",
+            "if (!$key) { info 'The Ahwoo client is not installed any more: nothing to remove.'; return }",
+            "$exe = $key.UninstallString -replace '^\"([^\"]+)\".*$', '$1'",
+            "info 'Running the Ahwoo uninstaller silently; your installed games stay where they are.'",
+            "Start-Process -FilePath $exe -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait"
+        ]
+    },
+    "checkver": {
+        "url": "https://neutrino.ahwoo.com/",
+        "regex": "AhwooInstaller\\.exe\\s+([\\d.]+)<"
+    },
+    "autoupdate": {
+        "url": "https://neutrino.ahwoo.com/download#/setup.exe",
+        "hash": {
+            "url": "https://neutrino.ahwoo.com/",
+            "regex": "AhwooInstaller\\.exe[\\s\\S]*?SHA-256[\\s\\S]*?($sha256)"
+        }
+    }
+}

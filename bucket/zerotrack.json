@@ -1,0 +1,54 @@
+{
+    "version": "c66d1764d87fb5606c4d858c4ed25b948537d76e",
+    "description": "Python CLI for auditing Windows diagnostic settings and applying reversible telemetry-privacy profiles.",
+    "homepage": "https://github.com/wcd6/ZeroTrack",
+    "license": "MIT",
+    "depends": "python",
+    "url": "https://raw.githubusercontent.com/wcd6/ZeroTrack/c66d1764d87fb5606c4d858c4ed25b948537d76e/zerotrack.py",
+    "hash": "75bb2b28c88808cf31a9d65f25c0902f5f318a1677682990258653627d2d04aa",
+    "bin": [
+        [
+            "python.exe",
+            "zerotrack",
+            "$dir\\zerotrack.py"
+        ]
+    ],
+    "persist": [
+        ".zerotrack-state.json",
+        ".zerotrack-backups"
+    ],
+    "checkver": {
+        "url": "https://api.github.com/repos/wcd6/ZeroTrack/commits/main",
+        "jsonpath": "$.sha"
+    },
+    "autoupdate": {
+        "url": "https://raw.githubusercontent.com/wcd6/ZeroTrack/$version/zerotrack.py"
+    },
+    "notes": [
+        "CLI only; Python 3.9+ is installed as a Scoop dependency. No third-party Python packages are required.",
+        "gdid, audit, and plan are read-only. apply and restore require an elevated console and explicit --yes confirmation.",
+        "State and hosts-file backups are persisted across Scoop updates and reinstalls. Review the plan before using strict or maximum profiles."
+    ],
+    "pre_uninstall": [
+        "$statePath = Join-Path $dir '.zerotrack-state.json'",
+        "$persistStatePath = Join-Path $persist_dir '.zerotrack-state.json'",
+        "if ((Test-Path -LiteralPath $statePath -PathType Leaf) -and (Test-Path -LiteralPath $persistStatePath -PathType Leaf)) {",
+        "    $sourceHash = (Get-FileHash -LiteralPath $statePath -Algorithm SHA256).Hash",
+        "    $persistHash = (Get-FileHash -LiteralPath $persistStatePath -Algorithm SHA256).Hash",
+        "    if ($sourceHash -ne $persistHash) {",
+        "        Copy-Item -LiteralPath $statePath -Destination $persistStatePath -Force",
+        "    }",
+        "} elseif (Test-Path -LiteralPath $statePath -PathType Leaf) {",
+        "    Copy-Item -LiteralPath $statePath -Destination $persistStatePath -Force",
+        "}"
+    ],
+    "pre_install": [
+        "$persistStatePath = Join-Path $persist_dir '.zerotrack-state.json'",
+        "if (Test-Path -LiteralPath $persistStatePath -PathType Container) {",
+        "    throw 'ZeroTrack persistent state path is a directory; refusing to install over it.'",
+        "}",
+        "if (-not (Test-Path -LiteralPath $persistStatePath -PathType Leaf)) {",
+        "    New-Item -Path (Join-Path $dir '.zerotrack-state.json') -ItemType File -Force | Out-Null",
+        "}"
+    ]
+}

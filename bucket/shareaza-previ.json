@@ -1,0 +1,138 @@
+{
+    "version": "2.7.11.8",
+    "description": "Unofficial, maintained fork of Shareaza, a multi-network peer-to-peer client (Gnutella2, Gnutella, eD2k, BitTorrent).",
+    "homepage": "https://github.com/Prev-I/Shareaza",
+    "license": "GPL-2.0-or-later",
+    "notes": [
+        "Unofficial fork of Shareaza by Prev-I. Not the original Shareaza.",
+        "Shareaza keeps its settings and data per user, outside this package: this fork shares them with any Shareaza already installed. Do not install it beside another Shareaza. Uninstalling (and 'scoop update') removes the link handlers (magnet:, ed2k:, .torrent ...) and COM registrations this copy made, but only when no other Shareaza is present: if another copy or a Shareaza_is1 uninstall key exists, nothing is unregistered, and this copy's entries stay until the other copy re-registers them (an unelevated start rewrites HKCU, an elevated one HKLM); entries in the other architecture's registry view stay until removed by hand, and the script lists them. If the client was ever run elevated, uninstall and update from an elevated shell.",
+        "Start it with the Start menu shortcut or the 'shareaza-previ' command."
+    ],
+    "suggest": {
+        "vcredist": "extras/vcredist2022"
+    },
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/Prev-I/Shareaza/releases/download/v2.7.11.8-previ.13/iShareaza_2.7.11.8_x64_Release_2026-12-09.exe",
+            "hash": "74df6d59b8ebc68170f505fd65d68370bff151008da5860a36fa958f74285177"
+        },
+        "32bit": {
+            "url": "https://github.com/Prev-I/Shareaza/releases/download/v2.7.11.8-previ.13/iShareaza_2.7.11.8_Win32_Release_2026-12-09.exe",
+            "hash": "d453e599b943e9a87a16168365ea2f81d1d01db19730ad9cfde3b93975726f1d"
+        }
+    },
+    "innosetup": true,
+    "bin": [
+        [
+            "Shareaza.exe",
+            "shareaza-previ"
+        ]
+    ],
+    "shortcuts": [
+        [
+            "Shareaza.exe",
+            "Shareaza (Prev-I fork)"
+        ]
+    ],
+    "uninstaller": {
+        "script": [
+            "$ErrorActionPreference = 'Continue'",
+            "$appRoot = Split-Path -Parent $dir",
+            "function Test-UnderApp([string]$path) { $path.StartsWith(\"$appRoot\\\", [StringComparison]::OrdinalIgnoreCase) }",
+            "# Leave nothing running from the app directory: the client, its EXE servers, and the",
+            "# dllhost.exe surrogate that COM starts for a plugin DLL and keeps for a while.",
+            "# (A process may have loaded its files through the \"current\" link, so match the app folder.)",
+            "foreach ($p in Get-Process) {",
+            "    $held = $false",
+            "    try { $held = [bool]($p.Modules | Where-Object { Test-UnderApp $_.FileName }) } catch { }",
+            "    if (-not $held -or $p.Id -eq $PID) { continue }",
+            "    if ($p.Name -eq 'explorer') { Write-Host \"Not stopping explorer (pid $($p.Id)): it holds a file of $appRoot.\"; continue }",
+            "    Write-Host \"Stopping $($p.Name) (pid $($p.Id)): it holds a file of $appRoot.\"",
+            "    Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue",
+            "}",
+            "Start-Sleep -Seconds 1",
+            "$regsvr32 = \"$env:SystemRoot\\System32\\regsvr32.exe\"",
+            "$libid = '{E3481FE3-E062-4E1C-A23A-62A6D13CBFB8}'",
+            "$appclsid = '{E9B2EF9B-4A0C-451E-801F-257861B87FAD}'",
+            "$isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)",
+            "function Get-PathOf([string]$key) {",
+            "    $v = [string](Get-Item -LiteralPath $key).GetValue('')",
+            "    if ($v -match '^\\s*\"([^\"]+)\"') { $v = $Matches[1] }",
+            "    $v",
+            "}",
+            "# Every Shareaza registration value that names a file, in both hives and both registry views.",
+            "$found = @()",
+            "foreach ($scope in @(@{ Hive = 'HKCU'; Classes = 'HKCU:\\Software\\Classes' }, @{ Hive = 'HKLM'; Classes = 'HKLM:\\SOFTWARE\\Classes' })) {",
+            "    $c = $scope.Classes",
+            "    $keys = @(\"$c\\CLSID\\$appclsid\\LocalServer32\", \"$c\\WOW6432Node\\CLSID\\$appclsid\\LocalServer32\")",
+            "    foreach ($ver in @(Get-ChildItem -LiteralPath \"$c\\TypeLib\\$libid\" -ErrorAction SilentlyContinue)) {",
+            "        $keys += \"$($ver.PSPath)\\0\\win64\", \"$($ver.PSPath)\\0\\win32\"",
+            "    }",
+            "    foreach ($h in @('shareaza', 'magnet', 'ed2k')) {",
+            "        $dde = \"$c\\$h\\shell\\open\\ddeexec\\Application\"",
+            "        if ($h -eq 'shareaza' -or ((Test-Path -LiteralPath $dde) -and (Get-PathOf $dde) -like '*Shareaza*')) { $keys += \"$c\\$h\\shell\\open\\command\" }",
+            "    }",
+            "    foreach ($k in $keys) {",
+            "        if (-not (Test-Path -LiteralPath $k)) { continue }",
+            "        $v = Get-PathOf $k",
+            "        if ($v) { $found += [pscustomobject]@{ Hive = $scope.Hive; Key = $k; Path = $v } }",
+            "    }",
+            "}",
+            "$arp = @(@('HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Shareaza_is1',",
+            "           'HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Shareaza_is1',",
+            "           'HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Shareaza_is1') | Where-Object { Test-Path -LiteralPath $_ })",
+            "$foreign = @($found | Where-Object { -not (Test-UnderApp $_.Path) })",
+            "if ($arp.Count -or $foreign.Count) {",
+            "    Write-Host 'Another Shareaza, or a Shareaza registration that is not this copy''s, is present, so no Shareaza registration is removed (that could break it):'",
+            "    foreach ($k in $arp) { Write-Host \"  uninstall key $k\" }",
+            "    foreach ($f in $foreign) { Write-Host \"  $($f.Key) = $($f.Path)\" }",
+            "    Write-Host 'Registrations of this copy that are left behind (stale). They stay until the other copy re-registers them (an unelevated start rewrites HKCU, an elevated one HKLM); entries in the other architecture''s registry view stay until removed by hand:'",
+            "    foreach ($f in @($found | Where-Object { Test-UnderApp $_.Path })) { Write-Host \"  $($f.Key) = $($f.Path)\" }",
+            "} else {",
+            "    $machine = @($found | Where-Object { $_.Hive -eq 'HKLM' }).Count -gt 0",
+            "    $user = @($found | Where-Object { $_.Hive -eq 'HKCU' }).Count -gt 0",
+            "    if ($machine -and -not $isAdmin) { throw 'Shareaza is registered for the machine (HKLM): run ''scoop uninstall'' or ''scoop update'' from an elevated shell.' }",
+            "    function Invoke-Unregister($perUser) {",
+            "        $s = if ($perUser) { 'PerUser' } else { '' }",
+            "        foreach ($n in @('MediaImageServices', 'MediaLibraryBuilder', 'MediaPlayer', 'WindowsThumbnail')) {",
+            "            $exe = \"$dir\\$n.exe\"",
+            "            if (Test-Path -LiteralPath $exe) { Write-Host \"  $n.exe /UnregServer$s\"; Start-Process -FilePath $exe -ArgumentList \"/UnregServer$s\" -Wait }",
+            "        }",
+            "        if (Test-Path -LiteralPath \"$dir\\Shareaza.exe\") { Write-Host \"  Shareaza.exe /UnregServer$s\"; Start-Process -FilePath \"$dir\\Shareaza.exe\" -ArgumentList \"/UnregServer$s\" -Wait }",
+            "        $opt = if ($perUser) { '/s /u /n /i:user' } else { '/s /u' }",
+            "        foreach ($n in @('7ZipBuilder', 'DocumentReader', 'GFLImageServices', 'GFLLibraryBuilder', 'ImageViewer', 'Preview', 'RARBuilder', 'RatDVDReader', 'RazaWebHook32', 'RazaWebHook64', 'ShortURL', 'SkinScanSKS', 'SWFPlugin', 'VirusTotal', 'ZIPBuilder')) {",
+            "            $dll = \"$dir\\$n.dll\"",
+            "            if (Test-Path -LiteralPath $dll) { Write-Host \"  regsvr32 $opt $n.dll\"; Start-Process -FilePath $regsvr32 -ArgumentList \"$opt `\"$dll`\"\" -Wait }",
+            "        }",
+            "    }",
+            "    if ($user) { Write-Host 'Removing the per-user (HKCU) Shareaza registrations of this copy.'; Invoke-Unregister $true }",
+            "    if ($machine) { Write-Host 'Removing the machine (HKLM) Shareaza registrations of this copy.'; Invoke-Unregister $false }",
+            "    if (-not $user -and -not $machine) { Write-Host 'No Shareaza registration of this copy found.' }",
+            "    $mh = 'HKCU:\\Software\\Magnet\\Handlers\\Shareaza'",
+            "    if (Test-Path -LiteralPath $mh) {",
+            "        $se = [string](Get-ItemProperty -LiteralPath $mh).ShellExecute",
+            "        if ($se -match '^\\s*\"([^\"]+)\"') { $se = $Matches[1] }",
+            "        if ($se -and (Test-UnderApp $se)) { Write-Host \"Removing $mh\"; Remove-Item -LiteralPath $mh -Recurse -Force }",
+            "    }",
+            "}"
+        ]
+    },
+    "checkver": {
+        "url": "https://api.github.com/repos/Prev-I/Shareaza/releases/latest",
+        "regex": "(?s)\"tag_name\"\\s*:\\s*\"v[\\d.]+-previ\\.(?<previ>\\d+)\".*?iShareaza_(?<version>[\\d.]+)_x64_Release_(?<date>\\d{4}-\\d{2}-\\d{2})\\.exe"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/Prev-I/Shareaza/releases/download/v$version-previ.$matchPrevi/iShareaza_$version_x64_Release_$matchDate.exe"
+            },
+            "32bit": {
+                "url": "https://github.com/Prev-I/Shareaza/releases/download/v$version-previ.$matchPrevi/iShareaza_$version_Win32_Release_$matchDate.exe"
+            }
+        },
+        "hash": {
+            "url": "https://github.com/Prev-I/Shareaza/releases/download/v$version-previ.$matchPrevi/SHA256SUMS.txt",
+            "regex": "$sha256\\s+$basename"
+        }
+    }
+}
