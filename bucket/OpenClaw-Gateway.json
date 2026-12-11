@@ -1,0 +1,57 @@
+{
+    "version": "2026.12.8",
+    "description": "OpenClaw Gateway: runs the OpenClaw Gateway (sessions, tools, chat channels) as a Scheduled Task at logon. Nothing of its own; it sets up the service of gesu/OpenClaw.",
+    "homepage": "https://github.com/ges4/bucket/blob/HEAD/docs/packages/openclaw-gateway.md",
+    "license": {
+        "identifier": "MIT",
+        "url": "https://github.com/openclaw/openclaw/blob/HEAD/LICENSE"
+    },
+    "notes": [
+        "Install registers the Gateway with 'openclaw gateway install' (Scheduled Task 'OpenClaw Gateway') once OpenClaw is",
+        "configured (%USERPROFILE%\\.openclaw\\openclaw.json); otherwise run 'openclaw onboard --install-daemon' yourself.",
+        "The 'OpenClaw Gateway' shortcut in Scoop Apps shows its status. 'scoop uninstall OpenClaw-Gateway' removes the task.",
+        "Keep the Gateway on loopback unless you know why not: it gives a language model your chats and tools."
+    ],
+    "depends": "gesu/OpenClaw",
+    "url": "https://raw.githubusercontent.com/ges4/bucket/7459aa8a609a302bb7bfbade260a5a944af78d1f/LICENSE",
+    "hash": "6b0382b16279f26ff69014300541967a356a666eb0b91b422f6862f6b7dad17e",
+    "installer": {
+        "script": [
+            "# Status micro-launcher for Scoop Apps.",
+            "$lines = @('@ECHO OFF', ':: OpenClaw Gateway: shows the status of the Gateway service, then waits for a key.', ':: Written by the gesu Scoop bucket at install time.', 'CALL openclaw gateway status', 'ECHO.', 'ECHO Restart: openclaw gateway restart    Logs: openclaw logs', 'PAUSE', '')",
+            "[IO.File]::WriteAllText(\"$dir\\OpenClaw-Gateway.cmd\", ($lines -join \"`r`n\"))"
+        ]
+    },
+    "post_install": [
+        "# Only on a fresh install: updates of the Gateway's code come with gesu/OpenClaw, which refreshes the task itself.",
+        "if ($cmd -ne 'install') { return }",
+        "$oc = Join-Path (Split-Path (Split-Path $dir)) 'OpenClaw\\current\\openclaw.cmd'",
+        "if (Get-ScheduledTask -TaskName 'OpenClaw Gateway*' -ErrorAction SilentlyContinue) { info 'The OpenClaw Gateway Scheduled Task already exists: taken over as it is.'; return }",
+        "if (!(Test-Path -LiteralPath \"$env:USERPROFILE\\.openclaw\\openclaw.json\")) { warn \"OpenClaw is not configured yet: run 'openclaw onboard --install-daemon', which also registers the Gateway.\"; return }",
+        "info 'Registering the OpenClaw Gateway Scheduled Task...'",
+        "& $oc gateway install",
+        "if ($LASTEXITCODE -ne 0) { warn \"'openclaw gateway install' failed with exit code $LASTEXITCODE; run it yourself, then 'openclaw gateway status'.\" }"
+    ],
+    "pre_uninstall": [
+        "if ($cmd -ne 'uninstall') { return }",
+        "$oc = Join-Path (Split-Path (Split-Path $dir)) 'OpenClaw\\current\\openclaw.cmd'",
+        "if (!(Get-ScheduledTask -TaskName 'OpenClaw Gateway*' -ErrorAction SilentlyContinue)) { return }",
+        "if (!(Test-Path -LiteralPath $oc)) { warn \"OpenClaw is not installed any more: delete the 'OpenClaw Gateway' task in Task Scheduler.\"; return }",
+        "info 'Removing the OpenClaw Gateway Scheduled Task...'",
+        "& $oc gateway uninstall",
+        "if ($LASTEXITCODE -ne 0) { warn \"'openclaw gateway uninstall' failed with exit code $LASTEXITCODE; delete the 'OpenClaw Gateway' task in Task Scheduler.\" }"
+    ],
+    "shortcuts": [
+        [
+            "OpenClaw-Gateway.cmd",
+            "OpenClaw Gateway"
+        ]
+    ],
+    "checkver": {
+        "url": "https://registry.npmjs.org/openclaw/latest",
+        "jsonpath": "$.version"
+    },
+    "autoupdate": {
+        "url": "https://raw.githubusercontent.com/ges4/bucket/7459aa8a609a302bb7bfbade260a5a944af78d1f/LICENSE"
+    }
+}

@@ -40,11 +40,14 @@
     ],
     "checkver": {
         "script": [
-            "# No releases or tags: the version is the UTC time of the newest commit on main, which the URL is pinned to.",
-            "$headers = @{}",
-            "$token = Get-GitHubToken",
-            "if ($token) { $headers['Authorization'] = \"token $token\" }",
-            "(Invoke-WebRequest -UseBasicParsing -Headers $headers 'https://api.github.com/repos/bkerler/Loaders/commits/main').Content"
+            "# A failure is skipped and recorded, so it does not abort the whole Excavator run (docs/automation.md#failing-checkver-scripts).",
+            "try {",
+            "    # No releases or tags: the version is the UTC time of the newest commit on main, which the URL is pinned to.",
+            "    $headers = @{}",
+            "    $token = Get-GitHubToken",
+            "    if ($token) { $headers['Authorization'] = \"token $token\" }",
+            "    (Invoke-WebRequest -UseBasicParsing -Headers $headers 'https://api.github.com/repos/bkerler/Loaders/commits/main').Content",
+            "} catch { Write-Warning \"EDLClient-Loaders: checkver failed, skipped: $($_.Exception.Message)\"; if ($env:CHECKVER_FAILURES) { Add-Content -LiteralPath $env:CHECKVER_FAILURES -Value \"EDLClient-Loaders: $($_.Exception.Message)\" } }"
         ],
         "regex": "\"sha\":\\s*\"(?<sha>[0-9a-f]{40})\"[\\s\\S]*?\"committer\":\\s*\\{[^}]*?\"date\":\\s*\"(?<y>\\d{4})-(?<m>\\d\\d)-(?<d>\\d\\d)T(?<hh>\\d\\d):(?<mm>\\d\\d)",
         "replace": "${y}${m}${d}.${hh}${mm}"

@@ -1,54 +1,88 @@
 {
     "version": "3.0.76",
-    "description": "CLI utility for Cline",
-    "homepage": "https://cline.bot/cli",
-    "license": "Apache-2.0",
-    "depends": "versions/nodejs24",
+    "description": "Cline CLI: the Cline AI coding agent in the terminal (TUI), with any model provider. Native build from the official npm packages.",
+    "homepage": "https://cline.bot",
+    "license": {
+        "identifier": "Apache-2.0",
+        "url": "https://github.com/cline/cline/blob/HEAD/LICENSE"
+    },
+    "notes": [
+        "Command: cline. The 'Cline' shortcut in Scoop Apps opens it in your profile folder.",
+        "Config, sessions and keys live in %USERPROFILE%\\.cline, outside Scoop: they survive updates and uninstall.",
+        "The VS Code / Cursor extension is a separate package: gesu/Cline-Extension."
+    ],
     "architecture": {
         "64bit": {
-            "url": "https://registry.npmjs.org/cline/-/cline-3.0.76.tgz",
-            "hash": "sha1:2c1882a4423234bbd5cbb1240519364b12dbd6a6"
+            "url": "https://registry.npmjs.org/@cline/cli-windows-x64/-/cli-windows-x64-3.0.76.tgz#/cline.bin",
+            "hash": "sha512:160ae58caf7b90c844722914f49caf77735ab262c0c59e819f45b4ddaa6994e8a35d1381bdd7c36281c89d5de474e819cf39615d89fbee56367b86660995f3c3"
+        },
+        "arm64": {
+            "url": "https://registry.npmjs.org/@cline/cli-windows-arm64/-/cli-windows-arm64-3.0.76.tgz#/cline.bin",
+            "hash": "sha512:3c4cb9bc61cca4178b1a414a668fb982935519bad6060cfe7065bd5bff3143a058d0b77230eb0444aeaf3a85672d84b0bbc09e2357ae74462e2f8443a8463fed"
         }
     },
     "pre_install": [
-        "if (-not (Get-Command node -ErrorAction SilentlyContinue)) {",
-        "  Write-Error 'Node.js v24 non è installato. Installa prima Node.js v24.'",
-        "  exit 1",
+        "# The npm tarball unpacks to package\\bin\\cline.exe; saved as .bin, since Scoop unpacks any name ending in .tgz.",
+        "tar.exe -xzf \"$dir\\cline.bin\" -C $dir --strip-components=2 package/bin/cline.exe",
+        "if ($LASTEXITCODE -ne 0 -or !(Test-Path -LiteralPath \"$dir\\cline.exe\")) { error \"Could not unpack cline.bin (tar exit code $LASTEXITCODE).\"; break }",
+        "Remove-Item -LiteralPath \"$dir\\cline.bin\" -Force",
+        "# Other copies of the same commands (scripts/common/Find-CommandConflict.ps1): another Scoop app with the same shims",
+        "# stops a fresh install, since installing or removing either one breaks the other; a copy installed without",
+        "# Scoop only gets a warning: both work, and whichever comes first on the PATH answers.",
+        "if ($cmd -eq 'install') {",
+        "  $bucketDir = if ($bucket) { Find-BucketDirectory -Name $bucket -Root } else { $null }",
+        "  $finder = if ($bucketDir) { Join-Path $bucketDir 'scripts\\common\\Find-CommandConflict.ps1' } else { $null }",
+        "  if ($finder -and (Test-Path -LiteralPath $finder)) {",
+        "    $found = @(& $finder -App $app -Command 'cline' -ShimDir \"$scoopdir\\shims\", \"$globaldir\\shims\")",
+        "    $owners = @($found | Where-Object Kind -eq 'Scoop' | ForEach-Object Owner | Select-Object -Unique)",
+        "    if ($owners) {",
+        "      $list = $owners -join ', '",
+        "      error \"$app conflicts with $list, which is installed and owns the same commands (cline). Run 'scoop uninstall $list' first. Scoop has already downloaded and unpacked ${app}: run 'scoop uninstall $app' or simply install again, which cleans that up.\"",
+        "      break",
+        "    }",
+        "    foreach ($copy in @($found | Where-Object Kind -eq 'Outside')) {",
+        "      $where = $copy.Path -replace [regex]::Escape($env:USERPROFILE), '%USERPROFILE%'",
+        "      warn \"Another $($copy.Command) is on the PATH, installed without Scoop: $where. Both work; whichever comes first on the PATH answers '$($copy.Command)'. Remove that copy if you want this one to answer.\"",
+        "    }",
+        "  }",
         "}"
     ],
     "installer": {
         "script": [
-            "Remove-Item \"$dir\\package\" -Force -Recurse",
-            "# Installing packages",
-            "npm install --prefix \"$dir\" cline"
+            "$lines = @('@ECHO OFF', ':: Cline: starts the Cline CLI in your profile folder.', ':: Written by the gesu Scoop bucket at install time.', 'CD /D \"%USERPROFILE%\"', 'CALL \"%~dp0cline.exe\" %*', 'IF ERRORLEVEL 1 PAUSE', '')",
+            "[IO.File]::WriteAllText(\"$dir\\cline-start.cmd\", ($lines -join \"`r`n\"))"
         ]
     },
-    "uninstaller": {
-        "script": [
-            "# Uninstalling packages",
-            "npm uninstall --prefix \"$dir\" cline"
-        ]
-    },
-    "bin": [
+    "bin": "cline.exe",
+    "shortcuts": [
         [
-            "node_modules/.bin/cline.cmd",
-            "cline"
+            "cline-start.cmd",
+            "Cline"
         ]
     ],
     "checkver": {
-        "url": "https://registry.npmjs.org/cline",
-        "jsonpath": "$.['dist-tags'].latest"
+        "url": "https://registry.npmjs.org/cline/latest",
+        "jsonpath": "$.version"
     },
     "autoupdate": {
         "architecture": {
             "64bit": {
-                "url": "https://registry.npmjs.org/cline/-/cline-$version.tgz",
+                "url": "https://registry.npmjs.org/@cline/cli-windows-x64/-/cli-windows-x64-$version.tgz#/cline.bin",
                 "hash": {
-                    "mode": "json",
-                    "url": "https://registry.npmjs.org/cline/$version",
-                    "jsonpath": "$.dist.shasum"
+                    "url": "https://registry.npmjs.org/@cline/cli-windows-x64/$version",
+                    "regex": "sha512-$base64"
+                }
+            },
+            "arm64": {
+                "url": "https://registry.npmjs.org/@cline/cli-windows-arm64/-/cli-windows-arm64-$version.tgz#/cline.bin",
+                "hash": {
+                    "url": "https://registry.npmjs.org/@cline/cli-windows-arm64/$version",
+                    "regex": "sha512-$base64"
                 }
             }
         }
+    },
+    "suggest": {
+        "Editor extension": "gesu/Cline-Extension"
     }
 }

@@ -1,38 +1,94 @@
 {
-    "version":  "2.5.17",
-    "description":  "V2Ray and Xray management client with a browser-based UI, offering transparent proxy on Linux/OpenWrt and system proxy on Windows and macOS.",
-    "homepage":  "https://github.com/v2rayA/v2rayA",
-    "license":  {
-                    "identifier":  "AGPL-3.0-only",
-                    "url":  "https://github.com/v2rayA/v2rayA/blob/main/LICENSE"
-                },
-    "notes":  "The binary is renamed to \u0027v2raya.exe\u0027 on download.",
-    "architecture":  {
-                         "64bit":  {
-                                       "url":  "https://github.com/v2rayA/v2rayA/releases/download/v2.5.17/v2raya_windows_x64_2.5.17.exe#/v2raya.exe",
-                                       "hash":  "8948adc7a9ac7fdc6b798f5a183b518b5a204acddade86ff6c556ed5d311a0c6"
-                                   },
-                         "arm64":  {
-                                       "url":  "https://github.com/v2rayA/v2rayA/releases/download/v2.5.17/v2raya_windows_arm64_2.5.17.exe#/v2raya.exe",
-                                       "hash":  "5bb0f6e4dc7f81b8e9c91b131a39192a726aa77700d0ad6ea2d69f90d9d153a1"
-                                   }
-                     },
-    "bin":  "v2raya.exe",
-    "shortcuts":  [
-                      [
-                          "v2raya.exe",
-                          "v2rayA"
-                      ]
-                  ],
-    "checkver":  "github",
-    "autoupdate":  {
-                       "architecture":  {
-                                            "64bit":  {
-                                                          "url":  "https://github.com/v2rayA/v2rayA/releases/download/v$version/v2raya_windows_x64_$version.exe#/v2raya.exe"
-                                                      },
-                                            "arm64":  {
-                                                          "url":  "https://github.com/v2rayA/v2rayA/releases/download/v$version/v2raya_windows_arm64_$version.exe#/v2raya.exe"
-                                                      }
-                                        }
-                   }
+    "version": "2.5.17",
+    "description": "v2rayA. A web GUI client for its own Xray-based core, supporting VMess, VLESS, Shadowsocks, Trojan, TUIC, Juicity and AnyTLS protocols.",
+    "homepage": "https://github.com/v2rayA/v2raya",
+    "license": {
+        "identifier": "AGPL-3.0-only",
+        "url": "https://github.com/v2rayA/v2rayA/raw/master/LICENSE"
+    },
+    "depends": "wintun-dll",
+    "suggest": {
+        "v2ray-rules-dat": "v2raya/v2ray-rules-dat"
+    },
+    "notes": [
+        "Start v2rayA with Windows by running: 'reg import \"$(scoop prefix v2raya)\\add-startup.reg\".'",
+        "The 'v2raya' shim runs v2rayA in lite mode (system proxy, no admin); run 'v2rayaWin' elevated to use the TUN mode."
+    ],
+    "architecture": {
+        "64bit": {
+            "url": [
+                "https://github.com/v2rayA/v2rayA/releases/download/v2.5.17/v2raya_windows_x64_2.5.17.exe#/v2raya.exe",
+                "https://github.com/v2rayA/v2rayA/releases/download/v2.5.17/v2raya_core_windows_x64_2.5.17.exe#/v2raya_core.exe"
+            ],
+            "hash": [
+                "8948adc7a9ac7fdc6b798f5a183b518b5a204acddade86ff6c556ed5d311a0c6",
+                "454c751cbdaa0a5ffa1b6823fa38c7472e520eb8ee6780548b974b9e8c67b94a"
+            ]
+        },
+        "arm64": {
+            "url": [
+                "https://github.com/v2rayA/v2rayA/releases/download/v2.5.17/v2raya_windows_arm64_2.5.17.exe#/v2raya.exe",
+                "https://github.com/v2rayA/v2rayA/releases/download/v2.5.17/v2raya_core_windows_arm64_2.5.17.exe#/v2raya_core.exe"
+            ],
+            "hash": [
+                "5bb0f6e4dc7f81b8e9c91b131a39192a726aa77700d0ad6ea2d69f90d9d153a1",
+                "be8bc4fb0daa960c50c8148f70a8e10f0a152d4ab8666157cd8bd186e1d47901"
+            ]
+        }
+    },
+    "pre_install": [
+        "# v2raya_core loads wintun.dll (needed for the TUN mode) from its own directory.",
+        "Copy-Item \"$(scoop prefix wintun-dll)\\wintun.dll\" \"$dir\\wintun.dll\" -Force",
+        "@('start-v2raya', 'stop-v2raya', 'reset-passwd-v2raya') | ForEach-Object {",
+        "    Copy-Item \"$bucketsdir\\v2raya\\scripts\\v2raya\\$_.ps1\" \"$dir\\$_.ps1\"",
+        "}",
+        "$exepath = \"powershell -NoLogo -NoProfile -File $dir\\start-v2raya.ps1\".Replace('\\', '\\\\')",
+        "@('add-startup', 'remove-startup') | ForEach-Object {",
+        "    $content = Get-Content \"$bucketsdir\\v2raya\\scripts\\v2raya\\$_.reg\"",
+        "    $content = $content.Replace('$exepath', $exepath)",
+        "    if ($global) {",
+        "       $content = $content.Replace('HKEY_CURRENT_USER', 'HKEY_LOCAL_MACHINE')",
+        "    }",
+        "    $content | Set-Content -Path \"$dir\\$_.reg\" -Encoding Ascii",
+        "}"
+    ],
+    "pre_uninstall": "stop-v2raya",
+    "uninstaller": {
+        "script": "if ($cmd -eq 'uninstall') { reg import \"$dir\\remove-startup.reg\" }"
+    },
+    "bin": [
+        [
+            "v2raya.exe",
+            "v2raya",
+            "--lite --config \"$dir\\config\""
+        ],
+        [
+            "v2raya.exe",
+            "v2rayaWin"
+        ],
+        "start-v2raya.ps1",
+        "stop-v2raya.ps1",
+        "reset-passwd-v2raya.ps1"
+    ],
+    "persist": "config",
+    "checkver": {
+        "url": "https://api.github.com/repos/v2rayA/v2raya/releases/latest",
+        "regex": "v2raya_windows_x64_([\\d.]+).exe"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": [
+                    "https://github.com/v2rayA/v2rayA/releases/download/v$version/v2raya_windows_x64_$version.exe#/v2raya.exe",
+                    "https://github.com/v2rayA/v2rayA/releases/download/v$version/v2raya_core_windows_x64_$version.exe#/v2raya_core.exe"
+                ]
+            },
+            "arm64": {
+                "url": [
+                    "https://github.com/v2rayA/v2rayA/releases/download/v$version/v2raya_windows_arm64_$version.exe#/v2raya.exe",
+                    "https://github.com/v2rayA/v2rayA/releases/download/v$version/v2raya_core_windows_arm64_$version.exe#/v2raya_core.exe"
+                ]
+            }
+        }
+    }
 }

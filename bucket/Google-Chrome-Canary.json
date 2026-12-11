@@ -1,7 +1,7 @@
 {
-    "version": "161.0.8210.0",
+    "version": "161.0.8213.0",
     "description": "Google Chrome Canary: Google's web browser, canary channel. Unpacked from Google's offline installer, profile in Scoop's persist folder.",
-    "homepage": "https://github.com/Gesugao-san/scoop-bucket/blob/HEAD/docs/packages/google-chrome-canary.md",
+    "homepage": "https://github.com/ges4/bucket/blob/HEAD/docs/packages/google-chrome-canary.md",
     "license": {
         "identifier": "Freeware",
         "url": "https://www.google.com/chrome/terms/"
@@ -25,12 +25,12 @@
     ],
     "architecture": {
         "64bit": {
-            "url": "https://dl.google.com/release2/chrome/add4qfe63qhcmgrjjxfhpfd7ixka_161.0.8210.0/161.0.8210.0_chrome_installer_uncompressed.exe#/dl.7z",
-            "hash": "e32ffc0145e319fc5b63ec3afe9d872e8ab0a74a72c685fa74296fb5d0b9c3cb"
+            "url": "https://dl.google.com/release2/chrome/ad7nvhackro2kxnlbht337oq6uvq_161.0.8213.0/161.0.8213.0_chrome_installer_uncompressed.exe#/dl.7z",
+            "hash": "aee0bea6e4392fcfe9a6c2e9cb19655147a7c7eb17d02f93c14b74179165d538"
         },
         "arm64": {
-            "url": "https://dl.google.com/release2/chrome/peh6qqktqp7ir6sglemhisbbeq_161.0.8210.0/161.0.8210.0_chrome_installer_uncompressed.exe#/dl.7z",
-            "hash": "db7abd46a76e26951b9ea630c15de796178a339e6444dbc8203ae77c03bbaacf"
+            "url": "https://dl.google.com/release2/chrome/adq75vw6fxdew5v3mdzufymvmoya_161.0.8213.0/161.0.8213.0_chrome_installer_uncompressed.exe#/dl.7z",
+            "hash": "71b4f1e7824d3dc50f929d441d02c59baa45e5d7c3b9368cc25090d4a9ea6b09"
         }
     },
     "extract_dir": "Chrome-bin",
@@ -91,21 +91,24 @@
     },
     "checkver": {
         "script": [
-            "# Google's update service gives the build for each architecture; all must be the same version.",
-            "$AppID = '{4EA16AC7-FD5A-47C3-875B-DBF4A2008C20}'",
-            "$Archs = @('x64', 'arm64')",
-            "$Result = @{}",
-            "foreach ($Arch in $Archs) {",
-            "    $Body = '<?xml version=\"1.0\" encoding=\"utf-8\"?><request protocol=\"3.0\"><os platform=\"win\" version=\"10.0.22000\" arch=\"{0}\"/><app appid=\"{1}\" ap=\"{0}-canary\" version=\"\"><updatecheck/></app></request>' -f $Arch, $AppID",
-            "    $Response = Invoke-RestMethod -Uri 'https://update.googleapis.com/service/update2' -Method Post -Body $Body",
-            "    $Version = $Response.response.app.updatecheck.manifest.version",
-            "    $Codebase = $Response.SelectSingleNode(\"//url[starts-with(@codebase, 'https://dl.google.com/release2/chrome/')]\").GetAttribute('codebase')",
-            "    $Package = $Response.SelectSingleNode('//package')",
-            "    $Result[$Arch] = @{ Version = $Version; Path = ($Codebase -replace '^https://dl\\.google\\.com/release2/chrome/', '') + $Package.GetAttribute('name') }",
-            "}",
-            "$Versions = @($Result.Values.Version | Select-Object -Unique)",
-            "if ($Versions.Count -ne 1) { throw \"Architectures disagree ($($Versions -join ', ')): wait until Google ships one version for all.\" }",
-            "Write-Output (@($Versions[0]) + ($Archs | ForEach-Object { $Result[$_].Path }) -join ',')"
+            "# A failure is skipped and recorded, so it does not abort the whole Excavator run (docs/automation.md#failing-checkver-scripts).",
+            "try {",
+            "    # Google's update service gives the build for each architecture; all must be the same version.",
+            "    $AppID = '{4EA16AC7-FD5A-47C3-875B-DBF4A2008C20}'",
+            "    $Archs = @('x64', 'arm64')",
+            "    $Result = @{}",
+            "    foreach ($Arch in $Archs) {",
+            "        $Body = '<?xml version=\"1.0\" encoding=\"utf-8\"?><request protocol=\"3.0\"><os platform=\"win\" version=\"10.0.22000\" arch=\"{0}\"/><app appid=\"{1}\" ap=\"{0}-canary\" version=\"\"><updatecheck/></app></request>' -f $Arch, $AppID",
+            "        $Response = Invoke-RestMethod -Uri 'https://update.googleapis.com/service/update2' -Method Post -Body $Body",
+            "        $Version = $Response.response.app.updatecheck.manifest.version",
+            "        $Codebase = $Response.SelectSingleNode(\"//url[starts-with(@codebase, 'https://dl.google.com/release2/chrome/')]\").GetAttribute('codebase')",
+            "        $Package = $Response.SelectSingleNode('//package')",
+            "        $Result[$Arch] = @{ Version = $Version; Path = ($Codebase -replace '^https://dl\\.google\\.com/release2/chrome/', '') + $Package.GetAttribute('name') }",
+            "    }",
+            "    $Versions = @($Result.Values.Version | Select-Object -Unique)",
+            "    if ($Versions.Count -ne 1) { Write-Warning \"Architectures disagree ($($Versions -join ', ')): skipped until Google ships one version for all.\"; return }",
+            "    Write-Output (@($Versions[0]) + ($Archs | ForEach-Object { $Result[$_].Path }) -join ',')",
+            "} catch { Write-Warning \"Google-Chrome-Canary: checkver failed, skipped: $($_.Exception.Message)\"; if ($env:CHECKVER_FAILURES) { Add-Content -LiteralPath $env:CHECKVER_FAILURES -Value \"Google-Chrome-Canary: $($_.Exception.Message)\" } }"
         ],
         "regex": "(?<version>[\\d.]+),(?<archx64>[^,]+),(?<archarm64>[^,]+)"
     },

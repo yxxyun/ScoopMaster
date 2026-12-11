@@ -1,7 +1,7 @@
 {
     "version": "161.0.8198.0",
     "description": "Google Chrome Dev: Google's web browser, dev channel. Unpacked from Google's offline installer, profile in Scoop's persist folder.",
-    "homepage": "https://github.com/Gesugao-san/scoop-bucket/blob/HEAD/docs/packages/google-chrome-dev.md",
+    "homepage": "https://github.com/ges4/bucket/blob/HEAD/docs/packages/google-chrome-dev.md",
     "license": {
         "identifier": "Freeware",
         "url": "https://www.google.com/chrome/terms/"
@@ -91,21 +91,24 @@
     },
     "checkver": {
         "script": [
-            "# Google's update service gives the build for each architecture; all must be the same version.",
-            "$AppID = '{8A69D345-D564-463C-AFF1-A69D9E530F96}'",
-            "$Archs = @('x64', 'x86')",
-            "$Result = @{}",
-            "foreach ($Arch in $Archs) {",
-            "    $Body = '<?xml version=\"1.0\" encoding=\"utf-8\"?><request protocol=\"3.0\"><os platform=\"win\" version=\"10.0.22000\" arch=\"{0}\"/><app appid=\"{1}\" ap=\"{0}-dev\" version=\"\"><updatecheck/></app></request>' -f $Arch, $AppID",
-            "    $Response = Invoke-RestMethod -Uri 'https://update.googleapis.com/service/update2' -Method Post -Body $Body",
-            "    $Version = $Response.response.app.updatecheck.manifest.version",
-            "    $Codebase = $Response.SelectSingleNode(\"//url[starts-with(@codebase, 'https://dl.google.com/release2/chrome/')]\").GetAttribute('codebase')",
-            "    $Package = $Response.SelectSingleNode('//package')",
-            "    $Result[$Arch] = @{ Version = $Version; Path = ($Codebase -replace '^https://dl\\.google\\.com/release2/chrome/', '') + $Package.GetAttribute('name') }",
-            "}",
-            "$Versions = @($Result.Values.Version | Select-Object -Unique)",
-            "if ($Versions.Count -ne 1) { throw \"Architectures disagree ($($Versions -join ', ')): wait until Google ships one version for all.\" }",
-            "Write-Output (@($Versions[0]) + ($Archs | ForEach-Object { $Result[$_].Path }) -join ',')"
+            "# A failure is skipped and recorded, so it does not abort the whole Excavator run (docs/automation.md#failing-checkver-scripts).",
+            "try {",
+            "    # Google's update service gives the build for each architecture; all must be the same version.",
+            "    $AppID = '{8A69D345-D564-463C-AFF1-A69D9E530F96}'",
+            "    $Archs = @('x64', 'x86')",
+            "    $Result = @{}",
+            "    foreach ($Arch in $Archs) {",
+            "        $Body = '<?xml version=\"1.0\" encoding=\"utf-8\"?><request protocol=\"3.0\"><os platform=\"win\" version=\"10.0.22000\" arch=\"{0}\"/><app appid=\"{1}\" ap=\"{0}-dev\" version=\"\"><updatecheck/></app></request>' -f $Arch, $AppID",
+            "        $Response = Invoke-RestMethod -Uri 'https://update.googleapis.com/service/update2' -Method Post -Body $Body",
+            "        $Version = $Response.response.app.updatecheck.manifest.version",
+            "        $Codebase = $Response.SelectSingleNode(\"//url[starts-with(@codebase, 'https://dl.google.com/release2/chrome/')]\").GetAttribute('codebase')",
+            "        $Package = $Response.SelectSingleNode('//package')",
+            "        $Result[$Arch] = @{ Version = $Version; Path = ($Codebase -replace '^https://dl\\.google\\.com/release2/chrome/', '') + $Package.GetAttribute('name') }",
+            "    }",
+            "    $Versions = @($Result.Values.Version | Select-Object -Unique)",
+            "    if ($Versions.Count -ne 1) { Write-Warning \"Architectures disagree ($($Versions -join ', ')): skipped until Google ships one version for all.\"; return }",
+            "    Write-Output (@($Versions[0]) + ($Archs | ForEach-Object { $Result[$_].Path }) -join ',')",
+            "} catch { Write-Warning \"Google-Chrome-Dev: checkver failed, skipped: $($_.Exception.Message)\"; if ($env:CHECKVER_FAILURES) { Add-Content -LiteralPath $env:CHECKVER_FAILURES -Value \"Google-Chrome-Dev: $($_.Exception.Message)\" } }"
         ],
         "regex": "(?<version>[\\d.]+),(?<archx64>[^,]+),(?<archx86>[^,]+)"
     },

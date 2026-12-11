@@ -1,0 +1,86 @@
+{
+    "version": "0.28.0",
+    "description": "ClawHub CLI: search, install, update and publish skills and plugins of ClawHub, the public registry for OpenClaw. From the official npm package; needs Node.js.",
+    "homepage": "https://clawhub.ai",
+    "license": {
+        "identifier": "MIT",
+        "url": "https://github.com/openclaw/clawhub/blob/HEAD/LICENSE"
+    },
+    "notes": [
+        "Commands: clawhub (and the old name clawdhub). The 'ClawHub' shortcut in Scoop Apps shows the version and common commands.",
+        "Sign in with 'clawhub login' (GitHub). Skills install into the current folder's skills directory unless told otherwise.",
+        "Needs Node.js 22.13+ (22.x) or 24+ on the PATH: scoop install gesu/NodeJS-LTS (or gesu/NodeJS)."
+    ],
+    "suggest": {
+        "Node.js": [
+            "gesu/NodeJS-LTS",
+            "gesu/NodeJS"
+        ],
+        "OpenClaw": "gesu/OpenClaw"
+    },
+    "url": "https://registry.npmjs.org/clawhub/-/clawhub-0.28.0.tgz#/clawhub.bin",
+    "hash": "sha512:a1fd481d357664b0c9930b279e146f7e9be84efe2e52a6c24193242d908a0dca0e0722f1e4663cbe1afdaec1a4413e8640acdf53f34378e50d388cfcdd9b4969",
+    "pre_install": [
+        "# Needs Node.js 22.13+ on the 22 line or 24+ (package.json engines); any Node.js on the PATH will do.",
+        "$node = Get-Command node -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1",
+        "if (!$node) { error \"$app needs Node.js 22.13+ or 24+ on the PATH; none was found. Install one first: scoop install gesu/NodeJS-LTS\"; break }",
+        "$nv = [version]((& $node.Source --version) -replace '^v', '' -replace '-.*$', '')",
+        "if (!(($nv.Major -eq 22 -and $nv -ge [version]'22.13.0') -or $nv.Major -ge 24)) { error \"$app needs Node.js 22.13+ (22.x) or 24+; the node on the PATH is $nv. Update it: scoop update NodeJS-LTS (or NodeJS)\"; break }",
+        "if (!(Get-Command npm -ErrorAction SilentlyContinue)) { error \"$app is installed with npm, which was not found next to Node.js.\"; break }",
+        "# Other copies of the same commands (scripts/common/Find-CommandConflict.ps1): another Scoop app with the same shims",
+        "# stops a fresh install, since installing or removing either one breaks the other; a copy installed without",
+        "# Scoop only gets a warning: both work, and whichever comes first on the PATH answers.",
+        "if ($cmd -eq 'install') {",
+        "  $bucketDir = if ($bucket) { Find-BucketDirectory -Name $bucket -Root } else { $null }",
+        "  $finder = if ($bucketDir) { Join-Path $bucketDir 'scripts\\common\\Find-CommandConflict.ps1' } else { $null }",
+        "  if ($finder -and (Test-Path -LiteralPath $finder)) {",
+        "    $found = @(& $finder -App $app -Command 'clawhub', 'clawdhub' -ShimDir \"$scoopdir\\shims\", \"$globaldir\\shims\")",
+        "    $owners = @($found | Where-Object Kind -eq 'Scoop' | ForEach-Object Owner | Select-Object -Unique)",
+        "    if ($owners) {",
+        "      $list = $owners -join ', '",
+        "      error \"$app conflicts with $list, which is installed and owns the same commands (clawhub, clawdhub). Run 'scoop uninstall $list' first. Scoop has already downloaded and unpacked ${app}: run 'scoop uninstall $app' or simply install again, which cleans that up.\"",
+        "      break",
+        "    }",
+        "    foreach ($copy in @($found | Where-Object Kind -eq 'Outside')) {",
+        "      $where = $copy.Path -replace [regex]::Escape($env:USERPROFILE), '%USERPROFILE%'",
+        "      warn \"Another $($copy.Command) is on the PATH, installed without Scoop: $where. Both work; whichever comes first on the PATH answers '$($copy.Command)'. Remove that copy if you want this one to answer.\"",
+        "    }",
+        "  }",
+        "}"
+    ],
+    "installer": {
+        "script": [
+            "# What 'npm install -g clawhub' does, from the downloaded (hash-checked) tarball, with this folder as npm's global prefix.",
+            "# Saved as .bin: Scoop unpacks every name ending in .tgz, and npm needs the packed file.",
+            "Move-Item -LiteralPath \"$dir\\clawhub.bin\" -Destination \"$dir\\clawhub.tgz\" -Force",
+            "info 'Installing ClawHub and its dependencies with npm (needs internet access)...'",
+            "& npm install --global --prefix \"$dir\" --omit=dev --no-audit --no-fund --loglevel=error \"$dir\\clawhub.tgz\"",
+            "if ($LASTEXITCODE -ne 0 -or !(Test-Path -LiteralPath \"$dir\\clawhub.cmd\")) { error \"npm failed with exit code $LASTEXITCODE.\"; break }",
+            "Remove-Item -LiteralPath \"$dir\\clawhub.tgz\" -Force",
+            "$lines = @('@ECHO OFF', ':: ClawHub: shows the version and common commands, then waits for a key.', ':: Written by the gesu Scoop bucket at install time.', 'ECHO ClawHub is the public skill and plugin registry for OpenClaw. Run it as clawhub.', 'ECHO.', 'CALL \"%~dp0clawhub.cmd\" --version', 'ECHO.', 'ECHO   clawhub login             Sign in with GitHub', 'ECHO   clawhub search ^<words^>    Find skills', 'ECHO   clawhub install ^<skill^>   Install a skill', 'ECHO   clawhub update --all      Update installed skills', 'ECHO   clawhub --help            Every command', 'ECHO.', 'PAUSE', '')",
+            "# Not ClawHub.cmd: Windows ignores case, and that name is npm's clawhub.cmd.",
+            "[IO.File]::WriteAllText(\"$dir\\ClawHub-help.cmd\", ($lines -join \"`r`n\"))"
+        ]
+    },
+    "bin": [
+        "clawhub.cmd",
+        "clawdhub.cmd"
+    ],
+    "shortcuts": [
+        [
+            "ClawHub-help.cmd",
+            "ClawHub"
+        ]
+    ],
+    "checkver": {
+        "url": "https://registry.npmjs.org/clawhub/latest",
+        "jsonpath": "$.version"
+    },
+    "autoupdate": {
+        "url": "https://registry.npmjs.org/clawhub/-/clawhub-$version.tgz#/clawhub.bin",
+        "hash": {
+            "url": "https://registry.npmjs.org/clawhub/$version",
+            "regex": "sha512-$base64"
+        }
+    }
+}

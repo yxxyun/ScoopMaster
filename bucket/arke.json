@@ -1,15 +1,28 @@
 {
     "version": "0.12.3",
-    "description": "A fast, lightweight Windows file explorer built with Rust and GPUI",
+    "description": "A file explorer for Windows that never freezes.",
     "homepage": "https://github.com/Koimsurai/Arke",
-    "license": "AGPL-3.0-only",
+    "license": {
+        "identifier": "AGPL-3.0-only",
+        "url": "https://github.com/Koimsurai/Arke/blob/main/LICENSE"
+    },
+    "notes": [
+        "Settings, workspaces, favorites and trusted SFTP/WebDAV host keys are linked from %APPDATA%\\Arke to '$persist_dir\\AppData\\Roaming\\Arke'; the search index, log, thumbnail cache and downloaded updates are linked from %LOCALAPPDATA%\\Arke to '$persist_dir\\AppData\\Local\\Arke'.",
+        "On first install existing Arke data is migrated into those folders; if both the old and the persisted copy have data, the old folder is kept next to it as 'Arke.original-<timestamp>'.",
+        "Opening folders in Arke, Win+E and the search service are opt-in in Settings; the service needs administrator approval.",
+        "Uninstalling keeps this data and runs Arke's own uninstaller; use 'scoop uninstall -p arke' to remove the data as well.",
+        "Update with 'scoop update arke'; the in-app updater is disabled for Scoop installations."
+    ],
     "architecture": {
         "64bit": {
-            "url": "https://github.com/Koimsurai/Arke/releases/download/v0.12.3/arke-0.12.3.exe",
+            "url": "https://github.com/Koimsurai/Arke/releases/download/v0.12.3/arke-0.12.3.exe#/arke.exe",
             "hash": "961a3376eb408df4acb08a6335c090e6407ec81d4bf93bbf3296d02ba75420cc"
+        },
+        "arm64": {
+            "url": "https://github.com/Koimsurai/Arke/releases/download/v0.12.3/arke-0.12.3-arm64.exe#/arke.exe",
+            "hash": "20e354794987026b0ef9db410d9a7a020a4204eb0f1175e71c4a7645927eddd3"
         }
     },
-    "pre_install": "Rename-Item \"$dir\\arke-$version.exe\" 'arke.exe'",
     "bin": "arke.exe",
     "shortcuts": [
         [
@@ -17,13 +30,75 @@
             "Arke"
         ]
     ],
+    "post_install": [
+        "$dirs = @(",
+        "    @(\"$env:APPDATA\\Arke\", \"$persist_dir\\AppData\\Roaming\\Arke\"),",
+        "    @(\"$env:LOCALAPPDATA\\Arke\", \"$persist_dir\\AppData\\Local\\Arke\")",
+        ")",
+        "foreach ($pair in $dirs) {",
+        "    $source, $target = $pair",
+        "    if (!(Test-Path -LiteralPath $target)) { New-Item -ItemType Directory -Path $target -Force | Out-Null }",
+        "    if (Test-Path -LiteralPath $source) {",
+        "        $item = Get-Item -LiteralPath $source -Force",
+        "        if ($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) { continue }",
+        "        $entries = @(Get-ChildItem -LiteralPath $source -Force)",
+        "        if ($entries.Count -gt 0) {",
+        "            if (@(Get-ChildItem -LiteralPath $target -Force).Count -eq 0) {",
+        "                $entries | Copy-Item -Destination $target -Recurse -Force -ErrorAction Stop",
+        "            } else {",
+        "                $backup = \"$source.original-$(Get-Date -Format 'yyyyMMddHHmmss')\"",
+        "                Move-Item -LiteralPath $source -Destination $backup -ErrorAction Stop",
+        "            }",
+        "        }",
+        "    }",
+        "    if (Test-Path -LiteralPath $source) { Remove-Item -LiteralPath $source -Recurse -Force -ErrorAction Stop }",
+        "    New-DirectoryJunction $source $target | Out-Null",
+        "}"
+    ],
+    "pre_uninstall": [
+        "if ($cmd -ne 'uninstall') { return }",
+        "function Remove-ArkeJunction($source, $target) {",
+        "    $item = Get-Item -LiteralPath $source -Force -ErrorAction SilentlyContinue",
+        "    if (-not $item -or $item.LinkType -ne 'Junction') { return }",
+        "    $current = @($item.Target)[0]",
+        "    $resolved = Get-Item -LiteralPath $current -Force -ErrorAction SilentlyContinue",
+        "    if ($resolved) { $current = $resolved.FullName }",
+        "    $expected = Get-Item -LiteralPath $target -Force -ErrorAction SilentlyContinue",
+        "    if ($expected -and $current -eq $expected.FullName) { $item.Delete() }",
+        "}",
+        "# Unlink the local data first: Arke's uninstaller deletes %LOCALAPPDATA%\\Arke,",
+        "# which would otherwise wipe the persisted cache through the junction.",
+        "Remove-ArkeJunction \"$env:LOCALAPPDATA\\Arke\" \"$persist_dir\\AppData\\Local\\Arke\"",
+        "$exe = \"$dir\\arke.exe\"",
+        "if (Test-Path -LiteralPath $exe) {",
+        "    $p = Start-Process -FilePath $exe -ArgumentList '--uninstall', '--quiet', '--keep-settings' -WorkingDirectory $dir -Wait -PassThru",
+        "    if ($p.ExitCode -ne 0) {",
+        "        warn 'Arke could not undo everything it set up (for example the search service, if its administrator prompt was declined).'",
+        "        $scope = if ($global) { ' -g' } else { '' }",
+        "        warn \"To finish, run 'scoop install$scope $app', then 'scoop uninstall$scope $app' again.\"",
+        "    }",
+        "}",
+        "# Drop the settings link last: the uninstaller reads it to restore the folder handler.",
+        "Remove-ArkeJunction \"$env:APPDATA\\Arke\" \"$persist_dir\\AppData\\Roaming\\Arke\""
+    ],
     "checkver": {
         "github": "https://github.com/Koimsurai/Arke"
     },
     "autoupdate": {
         "architecture": {
             "64bit": {
-                "url": "https://github.com/Koimsurai/Arke/releases/download/v$version/arke-$version.exe"
+                "url": "https://github.com/Koimsurai/Arke/releases/download/v$version/arke-$version.exe#/arke.exe",
+                "hash": {
+                    "url": "https://github.com/Koimsurai/Arke/releases/download/v$version/arke-$version.exe.sha256",
+                    "regex": "(?m)^([a-fA-F0-9]{64})\\s+\\*?arke-$version\\.exe\\s*$"
+                }
+            },
+            "arm64": {
+                "url": "https://github.com/Koimsurai/Arke/releases/download/v$version/arke-$version-arm64.exe#/arke.exe",
+                "hash": {
+                    "url": "https://github.com/Koimsurai/Arke/releases/download/v$version/arke-$version-arm64.exe.sha256",
+                    "regex": "(?m)^([a-fA-F0-9]{64})\\s+\\*?arke-$version-arm64\\.exe\\s*$"
+                }
             }
         }
     }

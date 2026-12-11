@@ -31,14 +31,17 @@
     ],
     "checkver": {
         "script": [
-            "# The version on main is what the next installer will carry; the upload time of that installer",
-            "# tells re-uploads under the same version apart.",
-            "$assembly = (Invoke-WebRequest -UseBasicParsing 'https://raw.githubusercontent.com/mgoeppner/evemon/main/SharedAssemblyInfo.cs').Content",
-            "if ($assembly -notmatch 'AssemblyInformationalVersion\\(\"([\\d.]+)\"\\)') { return }",
-            "$headers = @{}",
-            "$token = Get-GitHubToken",
-            "if ($token) { $headers['Authorization'] = \"token $token\" }",
-            "(Invoke-WebRequest -UseBasicParsing -Headers $headers \"https://api.github.com/repos/mgoeppner/evemon/releases/tags/v$($Matches[1])\").Content"
+            "# A failure is skipped and recorded, so it does not abort the whole Excavator run (docs/automation.md#failing-checkver-scripts).",
+            "try {",
+            "    # The version on main is what the next installer will carry; the upload time of that installer",
+            "    # tells re-uploads under the same version apart.",
+            "    $assembly = (Invoke-WebRequest -UseBasicParsing 'https://raw.githubusercontent.com/mgoeppner/evemon/main/SharedAssemblyInfo.cs').Content",
+            "    if ($assembly -notmatch 'AssemblyInformationalVersion\\(\"([\\d.]+)\"\\)') { return }",
+            "    $headers = @{}",
+            "    $token = Get-GitHubToken",
+            "    if ($token) { $headers['Authorization'] = \"token $token\" }",
+            "    (Invoke-WebRequest -UseBasicParsing -Headers $headers \"https://api.github.com/repos/mgoeppner/evemon/releases/tags/v$($Matches[1])\").Content",
+            "} catch { Write-Warning \"EVEMon: checkver failed, skipped: $($_.Exception.Message)\"; if ($env:CHECKVER_FAILURES) { Add-Content -LiteralPath $env:CHECKVER_FAILURES -Value \"EVEMon: $($_.Exception.Message)\" } }"
         ],
         "regex": "\"name\":\\s*\"EVEMon-(?<base>[\\d.]+)\\.msi\"[\\s\\S]*?\"updated_at\":\\s*\"(?<y>\\d{4})-(?<m>\\d\\d)-(?<d>\\d\\d)T(?<hh>\\d\\d):(?<mm>\\d\\d)",
         "replace": "${base}.${y}${m}${d}.${hh}${mm}"

@@ -1,40 +1,44 @@
 {
     "version": "0.2.29",
-    "description": "Local AI, tuned to one model. Runs open-weight models on your own GPU.",
+    "description": "本地大语言模型推理引擎与桌面端，支持 NVIDIA、AMD、Intel 等消费级硬件一键运行",
     "homepage": "https://github.com/Niko1221/Strata",
     "license": "MIT",
     "architecture": {
         "64bit": {
-            "url": "https://github.com/Niko1221/Strata/releases/download/v0.2.29/Strata-0.2.29-windows-x64-setup.exe",
+            "url": "https://github.com/Niko1221/Strata/releases/download/v0.2.29/Strata-0.2.29-windows-x64-setup.exe#/dl.7z",
             "hash": "ee51b93df5ef0d445b1226ab2429ac0eabbe085385381bc356b684cd36c72d29"
         }
     },
-    "installer": {
-        "script": [
-            "& \"$dir\\Strata-0.2.12-windows-x64-setup.exe\" /S",
-            "$strataApp = Join-Path $env:LOCALAPPDATA 'Programs\\Strata'; $strataExe = Join-Path $strataApp 'strata-desktop.exe'; $strataDeadline = (Get-Date).AddMinutes(5); do { Start-Sleep -Seconds 2 } while ((Get-Date) -lt $strataDeadline -and -not (Test-Path $strataExe)); if (-not (Test-Path $strataExe)) { throw 'Strata installer did not complete' }"
+    "pre_install": "Remove-Item (Join-Path $dir '$PLUGINSDIR') -Force -Recurse -ErrorAction SilentlyContinue",
+    "shortcuts": [
+        [
+            "strata-desktop.exe",
+            "Strata"
         ]
+    ],
+    "persist": [
+        "home",
+        "models",
+        "tuning",
+        "time-skip",
+        "webview2"
+    ],
+    "env_set": {
+        "STRATA_HOME": "$persist_dir\\home",
+        "STRATA_MODELS_DIR": "$persist_dir\\models",
+        "STRATA_TUNE_DIR": "$persist_dir\\tuning",
+        "STRATA_TIMESKIP_DIR": "$persist_dir\\time-skip",
+        "WEBVIEW2_USER_DATA_FOLDER": "$persist_dir\\webview2"
     },
-    "uninstaller": {
-        "script": "if (Test-Path \"$env:LOCALAPPDATA\\Programs\\Strata\") { Remove-Item -Recurse -Force \"$env:LOCALAPPDATA\\Programs\\Strata\" }"
-    },
-    "checkver": {
-        "github": "https://github.com/Niko1221/Strata"
-    },
+    "checkver": "github",
     "autoupdate": {
         "architecture": {
             "64bit": {
-                "url": "https://github.com/Niko1221/Strata/releases/download/v$version/Strata-$version-windows-x64-setup.exe"
+                "url": "https://github.com/Niko1221/Strata/releases/download/v$version/Strata-$version-windows-x64-setup.exe#/dl.7z"
             }
+        },
+        "hash": {
+            "url": "$baseurl/SHA256SUMS.txt"
         }
-    },
-    "notes": "ALL current Strata releases (0.2.12/0.2.13 tested) ship a strata-desktop.exe with a hardcoded build-machine path (C:\\w212app/.../host/server/index.mjs) and crash on start: 'the App Host entry is missing'. Upstream packaging bug, not fixable in this manifest. Manifest retained for when a fixed release ships; checkver will detect new versions.",
-    "post_install": [
-        "$strataExe = \"$env:LOCALAPPDATA\\Programs\\Strata\\strata-desktop.exe\"",
-        "$desktop = [Environment]::GetFolderPath('Desktop')",
-        "$smp = \"$env:APPDATA\\Microsoft\\Windows\\Start Menu\\Programs\"",
-        "$wsh = New-Object -ComObject WScript.Shell",
-        "$lnk = $wsh.CreateShortcut(\"$desktop\\Strata.lnk\"); $lnk.TargetPath = $strataExe; $lnk.Save()",
-        "$lnk2 = $wsh.CreateShortcut(\"$smp\\Strata.lnk\"); $lnk2.TargetPath = $strataExe; $lnk2.Save()"
-    ]
+    }
 }

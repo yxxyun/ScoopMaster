@@ -1,90 +1,35 @@
 {
-    "version": "18.35363.2",
-    "description": "Claude Desktop: Anthropic's Claude app for Windows (chat, Claude Code, Cowork, MCP servers and desktop extensions). Official MSIX package, provisioned for all users.",
-    "homepage": "https://claude.com/download",
-    "license": {
-        "identifier": "Proprietary",
-        "url": "https://www.anthropic.com/legal/consumer-terms"
-    },
-    "notes": [
-        "Global install only, from an elevated shell: scoop install -g gesu/Claude-Desktop",
-        "",
-        "Installs Anthropic's MSIX machine-wide (Add-AppxProvisionedPackage), as Anthropic's deployment guide describes; that",
-        "is what Cowork needs. If this version or a newer one is installed, Scoop installs nothing. The app keeps updating",
-        "itself; 'scoop update' only installs a version newer than the one there.",
-        "Cowork also needs the Windows feature Virtual Machine Platform (and a restart).",
-        "'scoop uninstall' removes the app for all users; settings in %APPDATA%\\Claude stay."
-    ],
+    "version": "18.57950.2",
+    "description": "Claude Desktop",
+    "homepage": "https://claude.ai",
+    "license": "Proprietary",
     "architecture": {
         "64bit": {
-            "url": "https://downloads.claude.ai/releases/win32/x64/18.35363.2/Claude-46c892d3651cef29a7cebafbbdd8b13e91f4be30.msix#/Claude.msix",
-            "hash": "ba462ca52f1640a028cece1ee4fe4dc6f2dbcd8c9ca364a6aa421e77abb19766"
+            "url": "https://api.anthropic.com/api/desktop/win32/x64/msix/latest/redirect#/dl.zip",
+            "hash": "1c26aae7be4d923febf435c3cac2a4840eb3f76b621c547444b3496b945de6f1"
         },
         "arm64": {
-            "url": "https://downloads.claude.ai/releases/win32/arm64/18.35363.2/Claude-46c892d3651cef29a7cebafbbdd8b13e91f4be30.msix#/Claude.msix",
-            "hash": "1c82aaa02cd933748b019aba6062c4df3e18d7f2cf16458fcb8940c059fb665a"
+            "url": "https://api.anthropic.com/api/desktop/win32/arm64/msix/latest/redirect#/dl.zip",
+            "hash": "86b89cff1a30346e7925573acdacd1571ea729f682913084513412860bc427bb"
         }
-    },
-    "pre_install": [
-        "if (!(is_admin)) { error \"$app installs Claude Desktop for all users: run this from an elevated shell.\"; break }",
-        "if (!$global) { error \"Claude Desktop is provisioned for the whole machine; install it globally: scoop install -g $app\"; break }"
-    ],
-    "installer": {
-        "script": [
-            "# Claude Desktop is an MSIX package. Anthropic's deployment guide provisions it machine-wide, which Cowork needs (its",
-            "# background service is registered only then), and registers it for the current user too. Windows PowerShell runs",
-            "# it, since the Appx module fails in PowerShell 7 on some systems; -EncodedCommand keeps the quoting intact.",
-            "$want = \"$version.0\"",
-            "$ps = @(",
-            "  '$ErrorActionPreference = ''Stop''',",
-            "  '$have = (Get-AppxPackage -AllUsers -Name Claude | Sort-Object { [version]$_.Version } -Descending | Select-Object -First 1).Version',",
-            "  \"if (`$have -and [version]`$have -ge [version]'$want') { Write-Output \"\"SKIP `$have\"\"; exit 0 }\",",
-            "  \"Add-AppxProvisionedPackage -Online -PackagePath '$dir\\Claude.msix' -SkipLicense -Regions 'all' | Out-Null\",",
-            "  \"Add-AppxPackage -Path '$dir\\Claude.msix' -ForceApplicationShutdown\",",
-            "  'Write-Output ''DONE'''",
-            ") -join \"`n\"",
-            "info 'Checking Claude Desktop...'",
-            "$out = & \"$env:SystemRoot\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\" -NoProfile -ExecutionPolicy Bypass -EncodedCommand ([Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($ps))) 2>&1",
-            "if ($LASTEXITCODE -ne 0) { error \"Installing Claude Desktop failed: $($out -join ' ')\"; break }",
-            "$last = \"$(@($out)[-1])\"",
-            "if ($last -like 'SKIP *') { info \"Claude Desktop $($last.Substring(5)) is already installed: nothing to do.\" } else { info \"Installed Claude Desktop $version for all users.\" }",
-            "# The package is not needed any more; Scoop's cache keeps a copy.",
-            "Remove-Item -LiteralPath \"$dir\\Claude.msix\" -Force",
-            "# Scoop Apps shortcut: a micro-launcher that starts the packaged app by its application ID.",
-            "$lines = @('@ECHO OFF', ':: Claude: starts the Claude Desktop app (an MSIX package).', ':: Written by the gesu Scoop bucket at install time.', 'START \"\" \"shell:AppsFolder\\Claude_pzs8sxrjxfjjc!Claude\"', '')",
-            "[IO.File]::WriteAllText(\"$dir\\Claude.cmd\", ($lines -join \"`r`n\"))"
-        ]
-    },
-    "uninstaller": {
-        "script": [
-            "if ($cmd -ne 'uninstall') { return }",
-            "$ps = @(",
-            "  'Get-AppxProvisionedPackage -Online | Where-Object DisplayName -eq ''Claude'' | ForEach-Object { Remove-AppxProvisionedPackage -Online -PackageName $_.PackageName -AllUsers | Out-Null }',",
-            "  'Get-AppxPackage -AllUsers -Name Claude | Remove-AppxPackage -AllUsers'",
-            ") -join \"`n\"",
-            "info 'Removing Claude Desktop for all users; your chats are in your account, local settings in %APPDATA%\\Claude stay.'",
-            "& \"$env:SystemRoot\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\" -NoProfile -ExecutionPolicy Bypass -EncodedCommand ([Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($ps)))",
-            "if ($LASTEXITCODE -ne 0) { warn 'Claude Desktop could not be removed completely: remove it in Settings > Apps.' }"
-        ]
     },
     "shortcuts": [
         [
-            "Claude.cmd",
-            "Claude"
+            "Claude.exe",
+            "Claude Desktop"
         ]
     ],
     "checkver": {
-        "url": "https://claude.ai/api/desktop/win32/x64/msix/latest/redirect",
-        "useHeadRequest": true,
-        "regex": "/releases/win32/x64/(?<version>[\\d.]+)/Claude-(?<commit>[0-9a-f]+)\\.msix"
+        "url": "https://api.github.com/repos/microsoft/winget-pkgs/commits?path=manifests/a/Anthropic/Claude",
+        "regex": "New version.*? ([\\d.]+)"
     },
     "autoupdate": {
         "architecture": {
             "64bit": {
-                "url": "https://downloads.claude.ai/releases/win32/x64/$version/Claude-$matchCommit.msix#/Claude.msix"
+                "url": "https://api.anthropic.com/api/desktop/win32/x64/msix/latest/redirect#/dl.zip"
             },
             "arm64": {
-                "url": "https://downloads.claude.ai/releases/win32/arm64/$version/Claude-$matchCommit.msix#/Claude.msix"
+                "url": "https://api.anthropic.com/api/desktop/win32/arm64/msix/latest/redirect#/dl.zip"
             }
         }
     }

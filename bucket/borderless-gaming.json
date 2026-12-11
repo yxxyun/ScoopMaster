@@ -68,11 +68,14 @@
     ],
     "checkver": {
         "script": [
-            "# The legacy site names the setup after the short version (9.6 for 9.6.0); pad it to three parts like the git tags.",
-            "$page = (Invoke-WebRequest -Uri 'https://legacy.borderlessgam.ing/' -UseBasicParsing).Content",
-            "if ($page -notmatch 'BorderlessGaming(?<file>\\d+(?:\\.\\d+)+)_admin_setup\\.exe') { throw 'No setup link on legacy.borderlessgam.ing' }",
-            "$parts = @($Matches.file.Split('.')) + @('0', '0')",
-            "\"$($parts[0..2] -join '.') $($Matches.file)\""
+            "# A failure is skipped and recorded, so it does not abort the whole Excavator run (docs/automation.md#failing-checkver-scripts).",
+            "try {",
+            "    # The legacy site names the setup after the short version (9.6 for 9.6.0); pad it to three parts like the git tags.",
+            "    $page = (Invoke-WebRequest -Uri 'https://legacy.borderlessgam.ing/' -UseBasicParsing).Content",
+            "    if ($page -notmatch 'BorderlessGaming(?<file>\\d+(?:\\.\\d+)+)_admin_setup\\.exe') { throw 'No setup link on legacy.borderlessgam.ing' }",
+            "    $parts = @($Matches.file.Split('.')) + @('0', '0')",
+            "    \"$($parts[0..2] -join '.') $($Matches.file)\"",
+            "} catch { Write-Warning \"Borderless-Gaming: checkver failed, skipped: $($_.Exception.Message)\"; if ($env:CHECKVER_FAILURES) { Add-Content -LiteralPath $env:CHECKVER_FAILURES -Value \"Borderless-Gaming: $($_.Exception.Message)\" } }"
         ],
         "regex": "(?<version>[\\d.]+) (?<file>[\\d.]+)"
     },

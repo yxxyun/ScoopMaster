@@ -1,54 +1,26 @@
 {
     "version": "1.17.1",
-    "description": "Scratch 3 editor (mod) that runs projects faster, with a dark theme, addons, custom extensions and HTML/EXE packaging; works offline. Portable.",
-    "homepage": "https://desktop.turbowarp.org",
-    "license": {
-        "identifier": "GPL-3.0-only",
-        "url": "https://github.com/TurboWarp/desktop/blob/master/LICENSE"
-    },
-    "notes": [
-        "Settings, addons and recovered projects live in %APPDATA%\\turbowarp-desktop (kept across updates and 'scoop uninstall').",
-        ".sb3/.sb2 files are not associated with TurboWarp: open them from File > Load, or drag them onto the window.",
-        "TurboWarp's own update check only shows a window with a link; update with 'scoop update TurboWarp'."
-    ],
+    "description": "A better offline editor for Scratch 3.",
+    "homepage": "https://desktop.turbowarp.org/",
+    "license": "GPL-3.0-only",
     "architecture": {
         "64bit": {
             "url": "https://github.com/TurboWarp/desktop/releases/download/v1.17.1/TurboWarp-Setup-1.17.1-x64.exe#/dl.7z",
+            "pre_install": "Expand-7zipArchive \"$dir\\`$PLUGINSDIR\\app-64.7z\" \"$dir\"",
             "hash": "4b29a4babe131265397f5ddd38911e61be7826df950903416aa2c119a75fa2b3"
         },
         "32bit": {
             "url": "https://github.com/TurboWarp/desktop/releases/download/v1.17.1/TurboWarp-Setup-1.17.1-ia32.exe#/dl.7z",
+            "pre_install": "Expand-7zipArchive \"$dir\\`$PLUGINSDIR\\app-32.7z\" \"$dir\"",
             "hash": "460d706a35f8f51d309f73cdeee27b8faecd93dcbe3746247c71c03f13ce9355"
         },
         "arm64": {
             "url": "https://github.com/TurboWarp/desktop/releases/download/v1.17.1/TurboWarp-Setup-1.17.1-arm64.exe#/dl.7z",
+            "pre_install": "Expand-7zipArchive \"$dir\\`$PLUGINSDIR\\app-arm64.7z\" \"$dir\"",
             "hash": "ec8fc84422535422d16e20219a8997b1818a8c89397d8b9154af99c995324785"
         }
     },
-    "pre_install": [
-        "# A copy from upstream's installer can stay: it has its own folder. Both share %APPDATA%\\turbowarp-desktop.",
-        "$roots = 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall', 'HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall', 'HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall'",
-        "$others = @(Get-ChildItem $roots -ErrorAction SilentlyContinue | Get-ItemProperty -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -like 'TurboWarp*' })",
-        "foreach ($other in $others) {",
-        "    $where = if ($other.InstallLocation) { \" in '$($other.InstallLocation.TrimEnd('\\') -replace [regex]::Escape($env:USERPROFILE), '%USERPROFILE%')'\" } else { '' }",
-        "    warn \"$($other.DisplayName) is also installed with upstream's installer$where. Both copies work side by side and share %APPDATA%\\turbowarp-desktop; 'scoop uninstall' leaves that copy alone.\"",
-        "}",
-        "# electron-builder's NSIS setup: Scoop unpacked the setup itself; the app is the 7z archive inside it",
-        "# (app-64.7z, app-32.7z or app-arm64.7z, by architecture).",
-        "$payload = Get-ChildItem -LiteralPath \"$dir\\`$PLUGINSDIR\" -Filter 'app-*.7z' -File | Select-Object -First 1",
-        "if (!$payload) { error \"There is no app archive in the TurboWarp $version setup; upstream may have changed it.\"; break }",
-        "Expand-7zipArchive -Path $payload.FullName -DestinationPath $dir",
-        "Remove-Item -LiteralPath \"$dir\\`$PLUGINSDIR\", \"$dir\\`$R0\" -Recurse -Force -ErrorAction SilentlyContinue"
-    ],
-    "pre_uninstall": [
-        "# 'scoop update' and 'scoop uninstall' stop here, before anything is removed, if TurboWarp is running",
-        "# (scripts/common/Test-AppBusy.ps1).",
-        "$busyCheck = Join-Path (Find-BucketDirectory -Name $bucket -Root) 'scripts\\common\\Test-AppBusy.ps1'",
-        "# Without the helper (e.g. the bucket was removed) only warn: uninstalling must stay possible.",
-        "if (!(Test-Path -LiteralPath $busyCheck)) { warn \"Cannot check whether TurboWarp is running: '$($busyCheck -replace [regex]::Escape($env:USERPROFILE), '%USERPROFILE%')' is missing.\"; return }",
-        "$busy = @(& $busyCheck -ProcessName 'TurboWarp')",
-        "if ($busy) { error \"TurboWarp is running. Close it and try again:`n  $($busy -join \"`n  \")\"; break }"
-    ],
+    "post_install": "Remove-Item \"$dir\\`$PLUGINSDIR\", \"$dir\\`$R0\", \"$dir\\resources\\app-update.yml\"  -Force -Recurse",
     "shortcuts": [
         [
             "TurboWarp.exe",
@@ -58,6 +30,7 @@
     "checkver": {
         "github": "https://github.com/TurboWarp/desktop"
     },
+    "notes": "TurboWarp is NOT portable.",
     "autoupdate": {
         "architecture": {
             "64bit": {

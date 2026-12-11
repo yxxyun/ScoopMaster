@@ -108,14 +108,17 @@
     ],
     "checkver": {
         "script": [
-            "# Upstream releases rarely (v2.1.4.1 in March 2026) while main moves on, so the version is the latest",
-            "# release tag plus the UTC time of the newest commit on main, which the URL is pinned to.",
-            "$headers = @{}",
-            "$token = Get-GitHubToken",
-            "if ($token) { $headers['Authorization'] = \"token $token\" }",
-            "$release = (Invoke-WebRequest -UseBasicParsing -Headers $headers 'https://api.github.com/repos/bkerler/mtkclient/releases/latest').Content",
-            "$commit = (Invoke-WebRequest -UseBasicParsing -Headers $headers 'https://api.github.com/repos/bkerler/mtkclient/commits/main').Content",
-            "\"$release`n$commit\""
+            "# A failure is skipped and recorded, so it does not abort the whole Excavator run (docs/automation.md#failing-checkver-scripts).",
+            "try {",
+            "    # Upstream releases rarely (v2.1.4.1 in March 2026) while main moves on, so the version is the latest",
+            "    # release tag plus the UTC time of the newest commit on main, which the URL is pinned to.",
+            "    $headers = @{}",
+            "    $token = Get-GitHubToken",
+            "    if ($token) { $headers['Authorization'] = \"token $token\" }",
+            "    $release = (Invoke-WebRequest -UseBasicParsing -Headers $headers 'https://api.github.com/repos/bkerler/mtkclient/releases/latest').Content",
+            "    $commit = (Invoke-WebRequest -UseBasicParsing -Headers $headers 'https://api.github.com/repos/bkerler/mtkclient/commits/main').Content",
+            "    \"$release`n$commit\"",
+            "} catch { Write-Warning \"MTKClient-Git: checkver failed, skipped: $($_.Exception.Message)\"; if ($env:CHECKVER_FAILURES) { Add-Content -LiteralPath $env:CHECKVER_FAILURES -Value \"MTKClient-Git: $($_.Exception.Message)\" } }"
         ],
         "regex": "\"tag_name\":\\s*\"v?(?<tag>[\\d.]+)\"[\\s\\S]*?\"sha\":\\s*\"(?<sha>[0-9a-f]{40})\"[\\s\\S]*?\"committer\":\\s*\\{[^}]*?\"date\":\\s*\"(?<y>\\d{4})-(?<m>\\d\\d)-(?<d>\\d\\d)T(?<hh>\\d\\d):(?<mm>\\d\\d)",
         "replace": "${tag}-${y}${m}${d}.${hh}${mm}"

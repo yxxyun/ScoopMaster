@@ -1,0 +1,100 @@
+{
+    "version": "3.0.5",
+    "description": "Windows Subsystem for Linux (WSL), pre-releases from microsoft/WSL on GitHub: the WSL service, wsl.exe, WSLg and the Linux kernel. Official MSI, for the whole machine.",
+    "homepage": "https://github.com/microsoft/WSL",
+    "license": {
+        "identifier": "MIT",
+        "url": "https://github.com/microsoft/WSL/blob/HEAD/LICENSE"
+    },
+    "notes": [
+        "Global install only, from an elevated shell: scoop install -g gesu/WSL-pre",
+        "Needs virtualization enabled in the firmware and the Virtual Machine Platform Windows feature; if WSL never ran",
+        "on this PC, run 'wsl --install --no-distribution' once and restart Windows. Distributions: wsl --install <name>.",
+        "If this version of WSL or a newer one is already installed (Store or MSI), Scoop installs nothing and only records it.",
+        "'scoop uninstall' leaves WSL and your distributions in place; remove WSL in Settings > Apps if you want to.",
+        "Settings: %USERPROFILE%\\.wslconfig. Distributions keep their disks where they were installed, outside Scoop.",
+        "",
+        "Pre-release channel; the stable one is gesu/WSL. The two cannot be installed together."
+    ],
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/microsoft/WSL/releases/download/3.0.5/wsl.3.0.5.0.x64.msi#/wsl.msi",
+            "hash": "2313efc5873e3f8552f42e77f950fabd913c0289078fa89d2100f3421a525eaa"
+        },
+        "arm64": {
+            "url": "https://github.com/microsoft/WSL/releases/download/3.0.5/wsl.3.0.5.0.arm64.msi#/wsl.msi",
+            "hash": "0596d4e3f4df1d7c78eed39ac83576863a9fd663c90fac35f76ba7d2c8d79157"
+        }
+    },
+    "pre_install": [
+        "if (!(is_admin)) { error \"$app installs a Windows component: run this from an elevated shell.\"; break }",
+        "if (!$global) { error \"WSL is installed for the whole machine; install it globally: scoop install -g $app\"; break }",
+        "# The stable and the pre-release package install the same Windows component.",
+        "if ($cmd -eq 'install' -and (Test-Path -LiteralPath (Join-Path (Split-Path (Split-Path $dir)) 'WSL\\current'))) { error \"WSL is installed; it is the same WSL. Run 'scoop uninstall -g WSL' first (WSL itself stays). Scoop has already downloaded ${app}: run 'scoop uninstall -g $app' or simply install again.\"; break }"
+    ],
+    "installer": {
+        "script": [
+            "# Installed WSL: the Store/MSIX package and the MSI register the same component; take the newer of the two.",
+            "$have = @()",
+            "$have += Get-AppxPackage -AllUsers -Name 'MicrosoftCorporationII.WindowsSubsystemForLinux' -ErrorAction SilentlyContinue | ForEach-Object { [version]$_.Version }",
+            "$have += Get-ChildItem 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall' -ErrorAction SilentlyContinue | Get-ItemProperty -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -eq 'Windows Subsystem for Linux' -and $_.DisplayVersion } | ForEach-Object { [version]$_.DisplayVersion }",
+            "$installed = $have | Sort-Object -Descending | Select-Object -First 1",
+            "if ($installed -and $installed -ge [version]\"$version.0\") {",
+            "  info \"WSL $installed is already installed: nothing to do.\"",
+            "} else {",
+            "  info \"Installing WSL $version silently...\"",
+            "  $rc = (Start-Process -FilePath \"$env:SystemRoot\\System32\\msiexec.exe\" -ArgumentList '/i', \"`\"$dir\\wsl.msi`\"\", '/quiet', '/norestart' -Wait -PassThru).ExitCode",
+            "  # 0: done; 3010 and 1641: done, a restart is needed; 1638: a newer version is installed; 1618: another install is running.",
+            "  if ($rc -eq 1618) { error 'Another installation is running (Windows Installer is busy). Wait for it to finish and try again.'; break }",
+            "  if ($rc -notin 0, 1638, 1641, 3010) { error \"The WSL installer failed with exit code $rc.\"; break }",
+            "  if ($rc -in 1641, 3010) { warn 'Restart Windows to finish installing WSL.' }",
+            "}",
+            "# The MSI is not needed any more; Scoop's cache keeps a copy.",
+            "Remove-Item -LiteralPath \"$dir\\wsl.msi\" -Force",
+            "$lines = @(",
+            "  '@ECHO OFF',",
+            "  ':: WSL-pre: shows the WSL version and common commands, then waits for a key.',",
+            "  ':: Written by the gesu Scoop bucket at install time.',",
+            "  'wsl.exe --version',",
+            "  'ECHO.',",
+            "  'ECHO   wsl --list --online        Distributions you can install',",
+            "  'ECHO   wsl --install ^<name^>        Install one',",
+            "  'ECHO   wsl --list --verbose       Installed distributions and their state',",
+            "  'ECHO   wsl --shutdown             Stop every distribution and the VM',",
+            "  'ECHO   wsl                        Open the default distribution',",
+            "  'ECHO.',",
+            "  'ECHO Update with scoop update -g WSL-pre, not wsl --update.',",
+            "  'PAUSE',",
+            "  ''",
+            ")",
+            "[IO.File]::WriteAllText(\"$dir\\WSL-pre.cmd\", ($lines -join \"`r`n\"))"
+        ]
+    },
+    "uninstaller": {
+        "script": [
+            "if ($cmd -ne 'uninstall') { return }",
+            "info 'WSL and your distributions stay installed: remove WSL in Settings > Apps if you do not need it.'"
+        ]
+    },
+    "shortcuts": [
+        [
+            "WSL-pre.cmd",
+            "WSL pre-release"
+        ]
+    ],
+    "checkver": {
+        "url": "https://api.github.com/repos/microsoft/WSL/releases",
+        "jsonpath": "$[0].tag_name",
+        "regex": "^([\\d.]+)$"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/microsoft/WSL/releases/download/$version/wsl.$version.0.x64.msi#/wsl.msi"
+            },
+            "arm64": {
+                "url": "https://github.com/microsoft/WSL/releases/download/$version/wsl.$version.0.arm64.msi#/wsl.msi"
+            }
+        }
+    }
+}
