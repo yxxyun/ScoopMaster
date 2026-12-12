@@ -1,0 +1,70 @@
+{
+    "version": "1.7.5",
+    "description": "MiUnlockTool (miunlock): open-source replacement for Xiaomi's Mi Unlock: logs in to the Mi account, gets the unlock token (encryptData) and unlocks the bootloader in fastboot.",
+    "homepage": "https://github.com/MiForge/MiUnlockTool",
+    "license": {
+        "identifier": "Apache-2.0",
+        "url": "https://github.com/MiForge/MiUnlockTool/blob/HEAD/LICENSE"
+    },
+    "notes": [
+        "MiUnlockTool has no Windows build: it is installed from its PyPI source (miunlock 1.7.5) into a virtual environment",
+        "in the app folder, with uv and a private Python kept there, so updates of other Pythons cannot break it.",
+        "Install and update need internet access: uv downloads Python and the dependencies from PyPI.",
+        "",
+        "miunlock saves the unlock token as %USERPROFILE%\\<timestamp>encryptData.",
+        "It calls 'fastboot' from the PATH (gesu/platform-tools, a dependency); without it, it would download",
+        "Google's platform-tools into %USERPROFILE%\\platform-tools.",
+        "",
+        "'MiUnlockTool' in Scoop Apps runs miunlock and keeps the window open."
+    ],
+    "depends": [
+        "uv",
+        "gesu/platform-tools"
+    ],
+    "url": "https://files.pythonhosted.org/packages/source/m/miunlock/miunlock-1.7.5.tar.gz",
+    "hash": "dc29534664cc89f4f3db9687239bbdec3e3aad14b00c54bd87607d44f16b5006",
+    "extract_dir": "miunlock-1.7.5",
+    "extract_to": "src",
+    "pre_install": [
+        "# Scoop makes the Scoop Apps shortcut before post_install, so the micro-launcher is written here.",
+        "Set-Content -LiteralPath \"$dir\\MiUnlockTool.cmd\" -Value @('@ECHO OFF', ':: MiUnlockTool: Scoop Apps launcher written by the gesu bucket.', 'ECHO MiUnlockTool 1.7.5 (miunlock): open-source replacement for Xiaomi''s Mi Unlock.', 'ECHO.', 'CALL \"%~dp0venv\\Scripts\\miunlock.exe\" %*', 'ECHO.', 'PAUSE') -Encoding ASCII"
+    ],
+    "installer": {
+        "script": [
+            "# No Windows build: uv makes a virtual environment in the app folder on a private Python kept there",
+            "# and installs miunlock from the unpacked PyPI source with its dependencies from PyPI.",
+            "$uv = \"$(appdir uv $global)\\current\\uv.exe\"",
+            "$env:UV_PYTHON_INSTALL_DIR = \"$dir\\python\"",
+            "$env:UV_PYTHON_INSTALL_BIN = '0'",
+            "$env:UV_PYTHON_INSTALL_REGISTRY = '0'",
+            "try {",
+            "    # --seed puts pip into the venv: MiTool runs 'python -m pip' to repair libusb_package if it is missing.",
+            "    & $uv venv \"$dir\\venv\" --seed --managed-python --python 3.13",
+            "    if ($LASTEXITCODE) { throw \"uv venv failed with exit code $LASTEXITCODE\" }",
+            "    & $uv pip install --python \"$dir\\venv\\Scripts\\python.exe\" \"$dir\\src\"",
+            "    if ($LASTEXITCODE) { throw \"uv pip install failed with exit code $LASTEXITCODE\" }",
+            "} finally {",
+            "    'UV_PYTHON_INSTALL_DIR', 'UV_PYTHON_INSTALL_BIN', 'UV_PYTHON_INSTALL_REGISTRY' | ForEach-Object { Remove-Item \"env:$_\" -ErrorAction SilentlyContinue }",
+            "}"
+        ]
+    },
+    "bin": "venv\\Scripts\\miunlock.exe",
+    "shortcuts": [
+        [
+            "MiUnlockTool.cmd",
+            "MiUnlockTool"
+        ]
+    ],
+    "checkver": {
+        "url": "https://pypi.org/pypi/miunlock/json",
+        "jsonpath": "$.info.version"
+    },
+    "autoupdate": {
+        "url": "https://files.pythonhosted.org/packages/source/m/miunlock/miunlock-$version.tar.gz",
+        "hash": {
+            "url": "https://pypi.org/pypi/miunlock/$version/json",
+            "jsonpath": "$.urls[?(@.packagetype == 'sdist')].digests.sha256"
+        },
+        "extract_dir": "miunlock-$version"
+    }
+}

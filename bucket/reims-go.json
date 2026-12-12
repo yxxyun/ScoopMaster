@@ -1,52 +1,71 @@
 {
-    "version": "0.2.16",
-    "description": "Portable Windows app for creating and running GPU-accelerated macOS virtual machines through Reims vGPU.",
-    "homepage": "https://reims.dev/",
+    "version": "0.3.0",
+    "description": "Windows desktop and command-line manager for reims-vgpu macOS virtual machines.",
+    "homepage": "https://github.com/Nwflower/Reims-Go",
     "license": "Apache-2.0",
-    "notes": [
-        "This package stores its data in $dir\\data, persisted by Scoop as persist\\reims-go\\data. The stable, beta and ARM packages use separate data folders and can be installed side by side.",
-        "The shortcut and shim pass --data-root=$dir\\data, so a data folder chosen inside the app is not used on the next launch. Launch the EXE without that argument to use the normal first-launch data folder (default: D:\\Data\\reims-go when drive D: exists, otherwise %USERPROFILE%\\reims-go-data).",
-        "The app also uses %APPDATA%\\reims-go for the first-launch data-folder pointer and Npcap bridge guard files. Scoop does not manage or remove that directory; to delete user data, quit from the tray and remove persist\\reims-go\\data (or run 'scoop uninstall reims-go --purge').",
-        "Reims-Go allows only one running desktop instance; quit any other Reims-Go build before launching this one.",
-        "Requires 64-bit Windows 10/11 with virtualization (WHPX) enabled, a Vulkan-capable GPU, 16 GB RAM and about 150 GB free space on the drive that hosts the Scoop root.",
-        "System changes are user-initiated and need administrator approval: enabling WHPX uses DISM and bcdedit (restart required), bridged networking installs Npcap, and the optional QEMU ASLR setting writes HKLM Image File Execution Options keys.",
-        "The executable is unsigned; Windows SmartScreen may warn on first launch.",
-        "CLI subcommands are available as 'reims-go'; in PowerShell, append '| Out-Host' so the terminal waits for the command to finish.",
-        "The app has a built-in updater that replaces the Scoop-managed executable. Use 'scoop update reims-go' instead."
-    ],
     "architecture": {
         "64bit": {
-            "url": "https://github.com/Nwflower/Reims-Go/releases/download/v0.2.16/reims-go-v0.2.16-windows-amd64.zip",
-            "hash": "060d2e364171b1d0762c0da54169e14530fa3b890107bc8994e97cf7e7dcf350"
+            "url": "https://github.com/Nwflower/Reims-Go/releases/download/v0.3.0/reims-go-v0.3.0-windows-amd64.zip",
+            "hash": "681f210e31b7217f2539c6589907da4eee9f9c4e6b39b96bf4337207d7018270"
         }
     },
-    "pre_install": [
-        "$exe = Get-ChildItem \"$dir\\reims-go-*-windows-amd64.exe\" -ErrorAction SilentlyContinue | Select-Object -First 1",
-        "if (-not $exe) { throw 'Reims-Go executable not found in the archive' }",
-        "Rename-Item $exe.FullName -NewName 'reims-go.exe'"
-    ],
+    "pre_install": "Rename-Item -LiteralPath \"$dir\\reims-go-v$version-windows-amd64.exe\" -NewName reims-go.exe -ErrorAction Stop",
+    "bin": "reims-go.exe",
     "shortcuts": [
         [
             "reims-go.exe",
-            "Reims-Go",
-            "--data-root=\"$dir\\data\""
-        ]
-    ],
-    "bin": [
-        [
-            "reims-go.exe",
-            "reims-go",
-            "--data-root=\"$dir\\data\""
+            "Reims-Go"
         ]
     ],
     "persist": "data",
-    "checkver": {
-        "github": "https://github.com/Nwflower/Reims-Go"
-    },
+    "post_install": [
+        "$roaming = [Environment]::GetFolderPath('ApplicationData')",
+        "$folders = [ordered]@{ 'reims-go' = 'profile'; 'reims-go.exe' = 'webview2' }",
+        "foreach ($name in $folders.Keys) {",
+        "    $link = Join-Path $roaming $name",
+        "    $target = Join-Path $persist_dir $folders[$name]",
+        "    $entry = Get-Item -LiteralPath $link -Force -ErrorAction SilentlyContinue",
+        "    if ($entry -and $entry.LinkType -eq 'Junction' -and $entry.Target -eq $target) { continue }",
+        "    if ($entry -and (!$entry.PSIsContainer -or ($entry.Attributes -band [IO.FileAttributes]::ReparsePoint) -or (Test-Path -LiteralPath $target))) { throw \"Cannot safely migrate $link to $target. Resolve the conflicting paths first.\" }",
+        "    if ($entry) { [IO.Directory]::Move($link, $target) }",
+        "    else { [IO.Directory]::CreateDirectory($target) | Out-Null }",
+        "    try { New-Item -ItemType Junction -Path $link -Target $target -ErrorAction Stop | Out-Null }",
+        "    catch { if ($entry -and !(Test-Path -LiteralPath $link)) { [IO.Directory]::Move($target, $link) }; throw }",
+        "}",
+        "$location = Join-Path $persist_dir 'profile\\location.json'",
+        "if (Test-Path -LiteralPath $location) {",
+        "    $existing = Get-Content -LiteralPath $location -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop",
+        "    if (!$existing.data_root) { throw \"Missing data_root in $location\" }",
+        "} else {",
+        "    $dataRoot = Join-Path $persist_dir 'data'",
+        "    $legacy = if ([IO.Directory]::Exists('D:\\')) { 'D:\\Data\\reims-go' } else { Join-Path $env:USERPROFILE 'reims-go-data' }",
+        "    if (Test-Path -LiteralPath (Join-Path $legacy 'reims-go.json')) {",
+        "        $previous = Get-Content -LiteralPath (Join-Path $legacy 'reims-go.json') -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop",
+        "        $dataRoot = if ($previous.data_root) { $previous.data_root } else { $legacy }",
+        "    }",
+        "    [IO.File]::WriteAllText($location, (@{ data_root = $dataRoot } | ConvertTo-Json))",
+        "}"
+    ],
+    "pre_uninstall": [
+        "$roaming = [Environment]::GetFolderPath('ApplicationData')",
+        "$folders = [ordered]@{ 'reims-go' = 'profile'; 'reims-go.exe' = 'webview2' }",
+        "foreach ($name in $folders.Keys) {",
+        "    $link = Join-Path $roaming $name",
+        "    $target = Join-Path $persist_dir $folders[$name]",
+        "    $entry = Get-Item -LiteralPath $link -Force -ErrorAction SilentlyContinue",
+        "    if ($entry -and $entry.LinkType -eq 'Junction' -and $entry.Target -eq $target) { [IO.Directory]::Delete($link) }",
+        "}"
+    ],
+    "notes": "Quit Reims-Go from the tray before updating. Purging this package also deletes virtual disks stored under its Scoop persist directory.",
+    "checkver": "github",
     "autoupdate": {
         "architecture": {
             "64bit": {
-                "url": "https://github.com/Nwflower/Reims-Go/releases/download/v$version/reims-go-v$version-windows-amd64.zip"
+                "url": "https://github.com/Nwflower/Reims-Go/releases/download/v$version/reims-go-v$version-windows-amd64.zip",
+                "hash": {
+                    "url": "$baseurl/SHA256SUMS.txt",
+                    "regex": "(?m)^([a-fA-F0-9]{64})\\s+\\*?$basename\\s*$"
+                }
             }
         }
     }

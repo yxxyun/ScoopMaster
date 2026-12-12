@@ -1,0 +1,68 @@
+{
+    "version": "1.0.2",
+    "description": "MiCommunityTool (miapply): miapply from MiCommunityTool: submits the Xiaomi Community bootloader unlock request (the HyperOS step before Mi Unlock), timed to the daily quota reset at midnight Beijing time; the micommunity library it is built on comes with it.",
+    "homepage": "https://github.com/MiForge/MiCommunityTool",
+    "license": {
+        "identifier": "MIT",
+        "url": "https://github.com/MiForge/MiCommunityTool/blob/HEAD/LICENSE"
+    },
+    "notes": [
+        "MiCommunityTool has no Windows build: it is installed from its PyPI source (miapply 1.0.2) into a virtual environment",
+        "in the app folder, with uv and a private Python kept there, so updates of other Pythons cannot break it.",
+        "Install and update need internet access: uv downloads Python and the dependencies from PyPI.",
+        "",
+        "MiCommunityTool's repository holds two PyPI projects: micommunity, a library with no command of its",
+        "own, and miapply, the command. This package installs miapply, which pulls micommunity in.",
+        "miapply only files the request: binding the account (Developer options > Mi Unlock status) and the",
+        "unlock itself are still needed, with gesu/Mi-Unlock or gesu/MiUnlockTool.",
+        "",
+        "'MiCommunityTool' in Scoop Apps runs miapply and keeps the window open."
+    ],
+    "depends": "uv",
+    "url": "https://files.pythonhosted.org/packages/source/m/miapply/miapply-1.0.2.tar.gz",
+    "hash": "46bb8c87547439513db112187497c9e73d62bb4aedeb9e15b77d526fffbdae22",
+    "extract_dir": "miapply-1.0.2",
+    "extract_to": "src",
+    "pre_install": [
+        "# Scoop makes the Scoop Apps shortcut before post_install, so the micro-launcher is written here.",
+        "Set-Content -LiteralPath \"$dir\\MiCommunityTool.cmd\" -Value @('@ECHO OFF', ':: MiCommunityTool: Scoop Apps launcher written by the gesu bucket.', 'ECHO MiCommunityTool 1.0.2 (miapply): miapply from MiCommunityTool.', 'ECHO.', 'CALL \"%~dp0venv\\Scripts\\miapply.exe\" %*', 'ECHO.', 'PAUSE') -Encoding ASCII"
+    ],
+    "installer": {
+        "script": [
+            "# No Windows build: uv makes a virtual environment in the app folder on a private Python kept there",
+            "# and installs miapply from the unpacked PyPI source with its dependencies from PyPI.",
+            "$uv = \"$(appdir uv $global)\\current\\uv.exe\"",
+            "$env:UV_PYTHON_INSTALL_DIR = \"$dir\\python\"",
+            "$env:UV_PYTHON_INSTALL_BIN = '0'",
+            "$env:UV_PYTHON_INSTALL_REGISTRY = '0'",
+            "try {",
+            "    # --seed puts pip into the venv: MiTool runs 'python -m pip' to repair libusb_package if it is missing.",
+            "    & $uv venv \"$dir\\venv\" --seed --managed-python --python 3.13",
+            "    if ($LASTEXITCODE) { throw \"uv venv failed with exit code $LASTEXITCODE\" }",
+            "    & $uv pip install --python \"$dir\\venv\\Scripts\\python.exe\" \"$dir\\src\"",
+            "    if ($LASTEXITCODE) { throw \"uv pip install failed with exit code $LASTEXITCODE\" }",
+            "} finally {",
+            "    'UV_PYTHON_INSTALL_DIR', 'UV_PYTHON_INSTALL_BIN', 'UV_PYTHON_INSTALL_REGISTRY' | ForEach-Object { Remove-Item \"env:$_\" -ErrorAction SilentlyContinue }",
+            "}"
+        ]
+    },
+    "bin": "venv\\Scripts\\miapply.exe",
+    "shortcuts": [
+        [
+            "MiCommunityTool.cmd",
+            "MiCommunityTool"
+        ]
+    ],
+    "checkver": {
+        "url": "https://pypi.org/pypi/miapply/json",
+        "jsonpath": "$.info.version"
+    },
+    "autoupdate": {
+        "url": "https://files.pythonhosted.org/packages/source/m/miapply/miapply-$version.tar.gz",
+        "hash": {
+            "url": "https://pypi.org/pypi/miapply/$version/json",
+            "jsonpath": "$.urls[?(@.packagetype == 'sdist')].digests.sha256"
+        },
+        "extract_dir": "miapply-$version"
+    }
+}

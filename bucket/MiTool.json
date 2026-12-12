@@ -1,0 +1,75 @@
+{
+    "version": "1.6.2",
+    "description": "MiTool (mitool): cross-platform CLI for Xiaomi phones from the same authors: bootloader unlock (miunlock), unlock request (miapply), flashing ROMs (miflash), Mi Assistant (miasst) and firmware downloads (fcetool).",
+    "homepage": "https://github.com/MiForge/MiTool",
+    "license": {
+        "identifier": "Apache-2.0",
+        "url": "https://github.com/MiForge/MiTool/blob/HEAD/LICENSE"
+    },
+    "notes": [
+        "MiTool has no Windows build: it is installed from its PyPI source (pymitool 1.6.2) into a virtual environment",
+        "in the app folder, with uv and a private Python kept there, so updates of other Pythons cannot break it.",
+        "Install and update need internet access: uv downloads Python and the dependencies from PyPI.",
+        "",
+        "MiTool brings its own copies of miunlock and miapply (as Python libraries); it does not need",
+        "gesu/MiUnlockTool or gesu/MiCommunityTool, and can sit beside them.",
+        "USB access goes through libusb (libusb_package, installed with it): bind WinUSB to the phone's",
+        "fastboot or Mi Assistant interface with Zadig (suggested gesu/Zadig) if MiTool does not see it.",
+        "It writes a marker file %USERPROFILE%\\.mitool_deps_ok after checking its dependencies.",
+        "",
+        "'MiTool' in Scoop Apps shows mitool --help and keeps the window open."
+    ],
+    "depends": [
+        "uv",
+        "gesu/platform-tools"
+    ],
+    "suggest": {
+        "USB driver": "gesu/Zadig"
+    },
+    "url": "https://files.pythonhosted.org/packages/source/p/pymitool/pymitool-1.6.2.tar.gz",
+    "hash": "d8a1e586209ef2610fb70cc671789bb9ebfea5af9ee196c24461805d6ded56e2",
+    "extract_dir": "pymitool-1.6.2",
+    "extract_to": "src",
+    "pre_install": [
+        "# Scoop makes the Scoop Apps shortcut before post_install, so the micro-launcher is written here.",
+        "Set-Content -LiteralPath \"$dir\\MiTool.cmd\" -Value @('@ECHO OFF', ':: MiTool: Scoop Apps launcher written by the gesu bucket.', 'ECHO MiTool 1.6.2 (mitool): cross-platform CLI for Xiaomi phones from the same authors.', 'ECHO.', 'CALL \"%~dp0venv\\Scripts\\mitool.exe\" --help', 'ECHO.', 'ECHO Run ''mitool'' with these options from a console (it is on the PATH).', 'ECHO.', 'PAUSE') -Encoding ASCII"
+    ],
+    "installer": {
+        "script": [
+            "# No Windows build: uv makes a virtual environment in the app folder on a private Python kept there",
+            "# and installs pymitool from the unpacked PyPI source with its dependencies from PyPI.",
+            "$uv = \"$(appdir uv $global)\\current\\uv.exe\"",
+            "$env:UV_PYTHON_INSTALL_DIR = \"$dir\\python\"",
+            "$env:UV_PYTHON_INSTALL_BIN = '0'",
+            "$env:UV_PYTHON_INSTALL_REGISTRY = '0'",
+            "try {",
+            "    # --seed puts pip into the venv: MiTool runs 'python -m pip' to repair libusb_package if it is missing.",
+            "    & $uv venv \"$dir\\venv\" --seed --managed-python --python 3.13",
+            "    if ($LASTEXITCODE) { throw \"uv venv failed with exit code $LASTEXITCODE\" }",
+            "    & $uv pip install --python \"$dir\\venv\\Scripts\\python.exe\" \"$dir\\src\"",
+            "    if ($LASTEXITCODE) { throw \"uv pip install failed with exit code $LASTEXITCODE\" }",
+            "} finally {",
+            "    'UV_PYTHON_INSTALL_DIR', 'UV_PYTHON_INSTALL_BIN', 'UV_PYTHON_INSTALL_REGISTRY' | ForEach-Object { Remove-Item \"env:$_\" -ErrorAction SilentlyContinue }",
+            "}"
+        ]
+    },
+    "bin": "venv\\Scripts\\mitool.exe",
+    "shortcuts": [
+        [
+            "MiTool.cmd",
+            "MiTool"
+        ]
+    ],
+    "checkver": {
+        "url": "https://pypi.org/pypi/pymitool/json",
+        "jsonpath": "$.info.version"
+    },
+    "autoupdate": {
+        "url": "https://files.pythonhosted.org/packages/source/p/pymitool/pymitool-$version.tar.gz",
+        "hash": {
+            "url": "https://pypi.org/pypi/pymitool/$version/json",
+            "jsonpath": "$.urls[?(@.packagetype == 'sdist')].digests.sha256"
+        },
+        "extract_dir": "pymitool-$version"
+    }
+}

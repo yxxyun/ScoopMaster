@@ -1,27 +1,36 @@
 {
-    "version": "1.49.1",
+    "version": "1.49.3",
     "description": "Unified IMAP and SMTP email MCP server and CLI",
     "homepage": "https://github.com/n24q02m/email",
     "license": "Apache-2.0",
     "depends": "nodejs",
     "url": [
-        "https://registry.npmjs.org/@n24q02m/email/-/email-1.49.1.tgz",
-        "https://raw.githubusercontent.com/n24q02m/scoop-bucket/main/locks/email-1.49.1.package-lock.json#/package-lock.json"
+        "https://registry.npmjs.org/@n24q02m/email/-/email-1.49.3.tgz",
+        "https://raw.githubusercontent.com/n24q02m/scoop-bucket/main/locks/email-1.49.3.package-lock.json#/package-lock.json"
     ],
     "hash": [
-        "d8d984b9ed2287c156b0abed96c3d3fc7b72480d4accf68b08fabfdc68361864",
-        "ddb153d9885c3bb73539fbc9eb5c99af0f9540714f98726082ed600ddc579943"
+        "027d9dcac9f38852210369676ae62b67cd1c889fc49cbeabaa1bba6f8f2e6e21",
+        "1895ecdd64dbd1acb16f9bf2ad14861e7a8be0fab0ba173babb7ecb8a83f8126"
     ],
     "extract_dir": "package",
     "installer": {
         "script": [
             "# Every dependency is pinned by integrity hash in package-lock.json, resolved by bump.py.",
+            "$nodeDir = Join-Path $dir '..\\..\\nodejs\\current'",
+            "$nodeExe = Join-Path $nodeDir 'node.exe'",
+            "$npmCmd = Join-Path $nodeDir 'npm.cmd'",
+            "$prevPath = $env:PATH",
             "Push-Location $dir",
-            "node -e \"const fs=require('fs'),p=JSON.parse(fs.readFileSync('package.json','utf8'));delete p.devDependencies;fs.writeFileSync('package.json',JSON.stringify(p,null,2)+String.fromCharCode(10))\"",
-            "npm ci --omit=dev --ignore-scripts --no-audit --no-fund --loglevel=error",
-            "$code = $LASTEXITCODE",
-            "Pop-Location",
-            "if ($code) { throw 'npm ci failed' }",
+            "try {",
+            "    $env:PATH = \"$nodeDir;$prevPath\"",
+            "    & $nodeExe -e \"const fs=require('fs'),p=JSON.parse(fs.readFileSync('package.json','utf8'));delete p.devDependencies;fs.writeFileSync('package.json',JSON.stringify(p,null,2)+String.fromCharCode(10))\"",
+            "    if ($LASTEXITCODE) { throw 'package.json trim failed' }",
+            "    & $npmCmd ci --omit=dev --ignore-scripts --no-audit --no-fund --loglevel=error",
+            "    if ($LASTEXITCODE) { throw 'npm ci failed' }",
+            "} finally {",
+            "    $env:PATH = $prevPath",
+            "    Pop-Location",
+            "}",
             "# Run the node of the `nodejs` app this manifest depends on (a sibling app dir), not",
             "# whatever node comes first on PATH: the package's engines need a current Node.",
             "Set-Content -Path \"$dir\\email.cmd\" -Value '@\"%~dp0..\\..\\nodejs\\current\\node.exe\" \"%~dp0bin\\cli.mjs\" %*' -Encoding ascii"

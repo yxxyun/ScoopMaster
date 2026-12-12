@@ -1,20 +1,18 @@
 {
     "version": "0.5.2",
-    "description": "Open-source download manager written in pure Rust for Windows, Mac and Linux",
-    "homepage": "https://github.com/anefzaoui/misterdownloadmanager",
-    "license": "GPL-3.0",
-    "notes": [
-        "Built from the plain x64.zip on purpose, not -portable.zip: portable mode keeps everything in a data folder next to the exe, but it cannot take downloads from a browser (the helper refuses to register) and 'Launch on startup' is greyed out. Settings and the download list live in %APPDATA%\\misterdownloadmanager, so no persist is needed.",
-        "Browser integration is set up the same way the official installer does it: 'misterdownloadmanager-nmhost.exe --register' runs for the current user (HKCU NativeMessagingHosts keys for Chrome, Chromium, Edge, Brave and Firefox, plus Chrome's store-extension entry) and is undone on uninstall. Then add the extension from the Chrome Web Store or Firefox Add-ons, or load it by hand from the extension folder.",
-        "The installer's optional torrent/magnet file associations and startup entry are not created; both can be switched on in Options.",
-        "Upstream notes that these early builds are not code-signed yet, so SmartScreen or antivirus warnings are expected."
-    ],
-    "url": "https://github.com/anefzaoui/misterdownloadmanager/releases/download/v0.5.2/MisterDownloadManager-0.5.2-x64.zip",
-    "hash": "703c1676c90e34869dfd8e7fb675e06c9093bb5e23db92232a6a7534a50b9f63",
-    "extract_dir": "MisterDownloadManager-0.5.2-x64",
+    "description": "An open-source, clean-room download manager written from scratch in pure Rust.",
+    "homepage": "https://misterdownloadmanager.com",
+    "license": "GPL-3.0-or-later",
+    "extract_dir": "MisterDownloadManager-0.5.2-portable",
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/anefzaoui/misterdownloadmanager/releases/download/v0.5.2/MisterDownloadManager-0.5.2-portable.zip",
+            "hash": "0907a6c6aed5c4967e89549e883147d2b33b073e6f8b0d914dff84d32f3b7cf7"
+        }
+    },
     "bin": [
-        "misterdownloadmanager.exe",
-        "misterdownloadmanager-cli.exe"
+        "misterdownloadmanager-cli.exe",
+        "misterdownloadmanager-mcp.exe"
     ],
     "shortcuts": [
         [
@@ -22,37 +20,19 @@
             "Mister Download Manager"
         ]
     ],
-    "post_install": [
-        "# Same as the installer's 'Set up browser integration' task: register the native messaging host for this user (HKCU).",
-        "# In post_install $dir is '<appdir>\\current', so the registered helper path stays valid across updates.",
-        "$nmhost = Join-Path $dir 'misterdownloadmanager-nmhost.exe'",
-        "if (Test-Path $nmhost) {",
-        "    $proc = Start-Process -FilePath $nmhost -ArgumentList '--register' -Wait -PassThru -NoNewWindow",
-        "    if ($proc.ExitCode -ne 0) { Write-Host \"Browser integration was not registered (exit code $($proc.ExitCode)). Run 'misterdownloadmanager-nmhost.exe --register' by hand if you want it.\" -f Yellow }",
-        "} else {",
-        "    Write-Host 'misterdownloadmanager-nmhost.exe not found; browser integration was not registered.' -f Yellow",
-        "}"
-    ],
-    "uninstaller": {
-        "script": [
-            "# Undo the browser integration set up by post_install (HKCU only). This runs before scoop removes $dir;",
-            "# on 'scoop update' it runs for the old version first and the new version's post_install registers again.",
-            "$nmhost = Join-Path $dir 'misterdownloadmanager-nmhost.exe'",
-            "if (Test-Path $nmhost) {",
-            "    $proc = Start-Process -FilePath $nmhost -ArgumentList '--unregister' -Wait -PassThru -NoNewWindow",
-            "    if ($proc.ExitCode -ne 0) { Write-Host \"Browser integration may still be registered (exit code $($proc.ExitCode)). Run 'misterdownloadmanager-nmhost.exe --unregister' by hand.\" -f Yellow }",
-            "} else {",
-            "    Write-Host 'misterdownloadmanager-nmhost.exe not found, skipping browser integration cleanup.' -f Yellow",
-            "}"
-        ]
+    "persist": "data",
+    "checkver": {
+        "github": "https://github.com/anefzaoui/misterdownloadmanager"
     },
-    "checkver": "github",
     "autoupdate": {
-        "url": "https://github.com/anefzaoui/misterdownloadmanager/releases/download/v$version/MisterDownloadManager-$version-x64.zip",
-        "extract_dir": "MisterDownloadManager-$version-x64",
+        "extract_dir": "MisterDownloadManager-$version-portable",
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/anefzaoui/misterdownloadmanager/releases/download/v$version/MisterDownloadManager-$version-portable.zip"
+            }
+        },
         "hash": {
-            "url": "https://github.com/anefzaoui/misterdownloadmanager/releases/download/v$version/SHA256SUMS.txt",
-            "regex": "([a-fA-F0-9]{64})\\s+MisterDownloadManager-$version-x64\\.zip"
+            "url": "$baseurl/SHA256SUMS.txt"
         }
     }
 }

@@ -1,0 +1,70 @@
+{
+    "version": "2026.9.1.0",
+    "description": "Character Map UWP: modern replacement for the Win32 Character Map and Font Viewer, with search, variable font axes, glyph export to PNG/SVG and font comparison. Installed from Microsoft's own Store delivery service.",
+    "homepage": "https://github.com/ges4/bucket/blob/HEAD/docs/packages/character-map-uwp.md",
+    "license": {
+        "identifier": "MIT",
+        "url": "https://github.com/character-map-uwp/Character-Map-UWP/blob/HEAD/LICENSE"
+    },
+    "notes": [
+        "Installs the Store package Character Map UWP (58027.265370AB8DB33, Edi Wang) for your account, downloaded from the",
+        "Microsoft Store's delivery service (the same files the Store gets), with the frameworks it needs. The GitHub",
+        "repository publishes no releases, so the Store is the only official source.",
+        "If this version or a newer one is installed already, nothing is downloaded.",
+        "'scoop uninstall' leaves it installed; to remove it, in PowerShell:",
+        "  Get-AppxPackage 58027.265370AB8DB33 | Remove-AppxPackage",
+        "",
+        "The Store may also update it; Scoop's version then only records what was installed through it."
+    ],
+    "url": "https://raw.githubusercontent.com/ges4/bucket/7459aa8a609a302bb7bfbade260a5a944af78d1f/LICENSE",
+    "hash": "6b0382b16279f26ff69014300541967a356a666eb0b91b422f6862f6b7dad17e",
+    "pre_install": [
+        "if ($global) { error \"Store apps are installed per user: install without -g: scoop install $app\"; break }"
+    ],
+    "installer": {
+        "script": [
+            "# The work is in scripts/common/StoreApp.ps1: it asks the Store's delivery service (FE3) for this version,",
+            "# checks each file against Microsoft's SHA-256 and installs it with Add-AppxPackage.",
+            "$script = Join-Path (Find-BucketDirectory -Name $bucket -Root) 'scripts\\common\\StoreApp.ps1'",
+            "try {",
+            "  & $script -CategoryId '286b9518-28d3-4e22-af0a-0ada7cff5b09' -Name '58027.265370AB8DB33' -Version $version -WorkDir \"$dir\\_download\" | ForEach-Object { info $_ }",
+            "} catch { error $_.Exception.Message; break }",
+            "finally { Remove-Item -LiteralPath \"$dir\\_download\" -Recurse -Force -ErrorAction SilentlyContinue }",
+            "",
+            "# The 'Character Map UWP' shortcut in Scoop Apps opens the Store app through this micro-launcher.",
+            "# The app's entry point id comes from the installed package's manifest, not a guess.",
+            "$appId = @((Get-AppxPackage -Name '58027.265370AB8DB33' | Sort-Object Version | Select-Object -Last 1 | Get-AppxPackageManifest).Package.Applications.Application)[0].Id",
+            "if (!$appId) { $appId = 'App' }",
+            "$lines = @(",
+            "  '@ECHO OFF',",
+            "  ':: Character Map UWP: starts the Store app 58027.265370AB8DB33 (Character Map UWP).',",
+            "  ':: Written by the gesu Scoop bucket at install time.',",
+            "  \"START `\"`\" `\"shell:AppsFolder\\58027.265370AB8DB33_fjemmk5ta3a5g!$appId`\"\",",
+            "  ''",
+            ")",
+            "[IO.File]::WriteAllText(\"$dir\\Character-Map-UWP.cmd\", ($lines -join \"`r`n\") + \"`r`n\")"
+        ]
+    },
+    "uninstaller": {
+        "script": [
+            "if ($cmd -ne 'uninstall') { return }",
+            "info 'Character Map UWP stays installed: remove it with Get-AppxPackage 58027.265370AB8DB33 | Remove-AppxPackage'"
+        ]
+    },
+    "shortcuts": [
+        [
+            "Character-Map-UWP.cmd",
+            "Character Map UWP"
+        ]
+    ],
+    "checkver": {
+        "script": [
+            "# $Dir is the bucket folder checkver runs on; the script asks the Store's delivery service for the newest version. A failure is skipped and recorded, so it does not abort the whole Excavator run (docs/automation.md#failing-checkver-scripts).",
+            "try { & (Join-Path $Dir '..\\scripts\\common\\StoreApp.ps1') -CategoryId '286b9518-28d3-4e22-af0a-0ada7cff5b09' -Name '58027.265370AB8DB33' -Latest } catch { Write-Warning \"Character-Map-UWP: checkver failed, skipped: $($_.Exception.Message)\"; if ($env:CHECKVER_FAILURES) { Add-Content -LiteralPath $env:CHECKVER_FAILURES -Value \"Character-Map-UWP: $($_.Exception.Message)\" } }"
+        ],
+        "regex": "^([\\d.]+)$"
+    },
+    "autoupdate": {
+        "url": "https://raw.githubusercontent.com/ges4/bucket/7459aa8a609a302bb7bfbade260a5a944af78d1f/LICENSE"
+    }
+}

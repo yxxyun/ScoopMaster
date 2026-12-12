@@ -1,0 +1,48 @@
+{
+    "version": "0.10.0",
+    "description": "Windows process manager for internal Node, .NET and Python apps: runs them under a Windows service, restarts them when they crash and brings them back after a reboot. No Docker, WSL or Hyper-V.",
+    "homepage": "https://keeprun.app/",
+    "license": "Apache-2.0",
+    "notes": [
+        "Keeprun is installed for all users in Program Files by its MSI, which asks for admin rights once.",
+        "Open a new terminal to use the kr command.",
+        "Keeprun updates itself; 'scoop update keeprun' works too."
+    ],
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/yobotn/keeprun/releases/download/v0.10.0/Keeprun_0.10.0_x64_en-US.msi#/keeprun.msi_",
+            "hash": "3c563897199a840bf7e4c0e4d89cf97beee7954e6b0f6f9f6cfec482b2f8bfde"
+        }
+    },
+    "installer": {
+        "script": [
+            "# The download is named .msi_ so Scoop does not unpack it; msiexec installs it.",
+            "$msi = \"$dir\\keeprun.msi\"",
+            "Move-Item \"$dir\\keeprun.msi_\" $msi -Force",
+            "$a = @('/i', \"`\"$msi`\"\", '/qn', '/norestart')",
+            "$admin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)",
+            "# Give Keeprun to the person running Scoop, not to the administrator who approves the prompt.",
+            "if (-not $admin) { $a += \"KEEPRUN_USER=`\"$env:USERDOMAIN\\$env:USERNAME`\"\" }",
+            "$p = Start-Process msiexec.exe -ArgumentList $a -Verb RunAs -Wait -PassThru",
+            "if ($p.ExitCode -notin 0, 3010) { throw \"Keeprun installer exited with code $($p.ExitCode)\" }"
+        ]
+    },
+    "uninstaller": {
+        "script": [
+            "# On 'scoop update' the new MSI upgrades in place, so only uninstall on 'scoop uninstall'.",
+            "if ($cmd -eq 'update') { return }",
+            "$k = Get-ChildItem 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall' | Where-Object { $_.GetValue('DisplayName') -eq 'Keeprun' } | Select-Object -First 1",
+            "if ($k) { Start-Process msiexec.exe -ArgumentList @('/x', $k.PSChildName, '/qn', '/norestart') -Verb RunAs -Wait }"
+        ]
+    },
+    "checkver": {
+        "github": "https://github.com/yobotn/keeprun"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/yobotn/keeprun/releases/download/v$version/Keeprun_$version_x64_en-US.msi#/keeprun.msi_"
+            }
+        }
+    }
+}

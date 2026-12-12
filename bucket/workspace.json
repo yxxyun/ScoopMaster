@@ -1,27 +1,36 @@
 {
-    "version": "0.13.1",
+    "version": "0.13.2",
     "description": "Google Workspace MCP server and CLI (Docs, Drive, Gmail, Calendar, Sheets)",
     "homepage": "https://github.com/n24q02m/workspace",
     "license": "Apache-2.0",
     "depends": "nodejs",
     "url": [
-        "https://registry.npmjs.org/@n24q02m/workspace/-/workspace-0.13.1.tgz",
-        "https://raw.githubusercontent.com/n24q02m/scoop-bucket/main/locks/workspace-0.13.1.package-lock.json#/package-lock.json"
+        "https://registry.npmjs.org/@n24q02m/workspace/-/workspace-0.13.2.tgz",
+        "https://raw.githubusercontent.com/n24q02m/scoop-bucket/main/locks/workspace-0.13.2.package-lock.json#/package-lock.json"
     ],
     "hash": [
-        "a8a90ba0133645091704a2766a5c8daefb3a64358eb9d3b24a64edaf832d0d81",
-        "c7c682b708164ec00441e54ab7c484d771c05ec68b8663614c6828cfd7256a6c"
+        "6969ca2af237ed14a11374933c3e1f21b4b1203a374dbf30aa838ad44c66eb6c",
+        "0d0af2c6ce586ad0481b5399a66f900d8cbeb88aaac37e076bf858ab0e34c75d"
     ],
     "extract_dir": "package",
     "installer": {
         "script": [
             "# Every dependency is pinned by integrity hash in package-lock.json, resolved by bump.py.",
+            "$nodeDir = Join-Path $dir '..\\..\\nodejs\\current'",
+            "$nodeExe = Join-Path $nodeDir 'node.exe'",
+            "$npmCmd = Join-Path $nodeDir 'npm.cmd'",
+            "$prevPath = $env:PATH",
             "Push-Location $dir",
-            "node -e \"const fs=require('fs'),p=JSON.parse(fs.readFileSync('package.json','utf8'));delete p.devDependencies;fs.writeFileSync('package.json',JSON.stringify(p,null,2)+String.fromCharCode(10))\"",
-            "npm ci --omit=dev --ignore-scripts --no-audit --no-fund --loglevel=error",
-            "$code = $LASTEXITCODE",
-            "Pop-Location",
-            "if ($code) { throw 'npm ci failed' }",
+            "try {",
+            "    $env:PATH = \"$nodeDir;$prevPath\"",
+            "    & $nodeExe -e \"const fs=require('fs'),p=JSON.parse(fs.readFileSync('package.json','utf8'));delete p.devDependencies;fs.writeFileSync('package.json',JSON.stringify(p,null,2)+String.fromCharCode(10))\"",
+            "    if ($LASTEXITCODE) { throw 'package.json trim failed' }",
+            "    & $npmCmd ci --omit=dev --ignore-scripts --no-audit --no-fund --loglevel=error",
+            "    if ($LASTEXITCODE) { throw 'npm ci failed' }",
+            "} finally {",
+            "    $env:PATH = $prevPath",
+            "    Pop-Location",
+            "}",
             "# Run the node of the `nodejs` app this manifest depends on (a sibling app dir), not",
             "# whatever node comes first on PATH: the package's engines need a current Node.",
             "Set-Content -Path \"$dir\\workspace.cmd\" -Value '@\"%~dp0..\\..\\nodejs\\current\\node.exe\" \"%~dp0bin\\cli.mjs\" %*' -Encoding ascii"

@@ -1,0 +1,66 @@
+{
+    "version": "3.0.4",
+    "description": "Mono.Nat console sample: discovers UPnP and NAT-PMP routers with Mono.Nat, the .NET port-forwarding library, and tests a port mapping on them; built from the release sources at install time.",
+    "homepage": "https://github.com/alanmcgovern/Mono.Nat",
+    "license": {
+        "identifier": "MIT",
+        "url": "https://github.com/alanmcgovern/Mono.Nat/blob/HEAD/LICENSE.md"
+    },
+    "notes": [
+        "Mono.Nat itself is a .NET library (NuGet), also used by MonoTorrent; upstream ships no programs. This package builds",
+        "its console sample (Mono.Nat.Console) from the release sources, retargeted from .NET 6 (end of life) to .NET 8,",
+        "self-contained. Needs the .NET SDK 8 or newer (scoop install -g gesu/DotNet-SDK-10) and internet access for NuGet.",
+        "",
+        "Command: mono-nat. It lists the routers it finds, then creates a test port mapping on each and deletes it again:",
+        "it changes your router's port forwarding for a moment."
+    ],
+    "suggest": {
+        ".NET SDK": "gesu/DotNet-SDK-10"
+    },
+    "url": "https://github.com/alanmcgovern/Mono.Nat/archive/refs/tags/release-v3.0.4.zip",
+    "hash": "c01d6216366cff9f8afd73b77e5b106ffd3b1fe3ed7010ae569d6d3cd2855ab0",
+    "extract_dir": "Mono.Nat-release-v3.0.4",
+    "extract_to": "src",
+    "pre_install": [
+        "# Built from source at install time: the .NET SDK (8 or newer) must be there. gesu/DotNet-SDK-10 is global-only, so it",
+        "# cannot be a dependency; stop early with the command to install it.",
+        "$dotnet = Get-Command dotnet -ErrorAction SilentlyContinue",
+        "$sdk = if ($dotnet) { & $dotnet.Source --list-sdks 2>$null | Where-Object { [version](($_ -split ' ')[0] -replace '-.*') -ge [version]'8.0' } }",
+        "if (!$sdk) { error \"$app is built from source and needs the .NET SDK 8 or newer, which was not found. Install it from an elevated shell: scoop install -g gesu/DotNet-SDK-10. Scoop has already downloaded and unpacked ${app}: run 'scoop uninstall $app' or simply install again, which cleans that up.\"; break }",
+        "# Scoop makes the Scoop Apps shortcut before post_install, so the micro-launcher is written here.",
+        "Set-Content -LiteralPath \"$dir\\Mono.Nat.cmd\" -Value @('@ECHO OFF', ':: Mono.Nat: Scoop Apps launcher written by the gesu bucket.', 'ECHO Mono.Nat sample: finds UPnP and NAT-PMP routers and tests a port mapping on each.', 'ECHO.', 'CALL \"%~dp0bin\\Mono.Nat.Console.exe\" %*', 'ECHO.', 'PAUSE') -Encoding ASCII"
+    ],
+    "installer": {
+        "script": [
+            "# Publish the sample(s) self-contained for this machine into one 'bin' folder (they share the runtime files there),",
+            "# then drop the sources and build output. NuGet packages come from nuget.org, so this needs internet access.",
+            "$env:DOTNET_CLI_TELEMETRY_OPTOUT = '1'; $env:DOTNET_NOLOGO = '1'",
+            "$rid = if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { 'win-arm64' } else { 'win-x64' }",
+            "try {",
+            "    & dotnet publish \"$dir\\src\\Mono.Nat.Console\\Mono.Nat.Console.csproj\" -c Release -f net8.0 -p:TargetFrameworks=net8.0 -r $rid --self-contained -o \"$dir\\bin\" --nologo",
+            "    if ($LASTEXITCODE) { throw \"dotnet publish failed with exit code $LASTEXITCODE\" }",
+            "} finally { Remove-Item env:DOTNET_CLI_TELEMETRY_OPTOUT, env:DOTNET_NOLOGO -ErrorAction SilentlyContinue }",
+            "Remove-Item -LiteralPath \"$dir\\src\" -Recurse -Force"
+        ]
+    },
+    "bin": [
+        [
+            "bin\\Mono.Nat.Console.exe",
+            "mono-nat"
+        ]
+    ],
+    "shortcuts": [
+        [
+            "Mono.Nat.cmd",
+            "Mono.Nat (sample)"
+        ]
+    ],
+    "checkver": {
+        "url": "https://azuresearch-usnc.nuget.org/query?q=packageid:Mono.Nat&prerelease=false",
+        "jsonpath": "$.data[0].version"
+    },
+    "autoupdate": {
+        "url": "https://github.com/alanmcgovern/Mono.Nat/archive/refs/tags/release-v$version.zip",
+        "extract_dir": "Mono.Nat-release-v$version"
+    }
+}

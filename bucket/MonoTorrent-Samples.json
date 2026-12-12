@@ -1,0 +1,90 @@
+{
+    "version": "3.0.2",
+    "description": "MonoTorrent samples: the console BitTorrent client, tracker and DHT samples of MonoTorrent, the .NET BitTorrent library, built from the release sources at install time.",
+    "homepage": "https://github.com/alanmcgovern/monotorrent",
+    "license": {
+        "identifier": "MIT",
+        "url": "https://github.com/alanmcgovern/monotorrent/blob/HEAD/LICENSE"
+    },
+    "notes": [
+        "MonoTorrent itself is a .NET library (NuGet); upstream ships no programs. This package builds its samples from the",
+        "release sources with the .NET SDK at install time (self-contained, so no runtime is needed afterwards).",
+        "Needs the .NET SDK 8 or newer (scoop install -g gesu/DotNet-SDK-10) and internet access for NuGet packages.",
+        "",
+        "Commands: monotorrent-client, monotorrent-tracker, monotorrent-dht. They work in the current folder; the Scoop Apps",
+        "shortcuts run them in %USERPROFILE%\\scoop\\persist\\MonoTorrent-Samples\\data (put .torrent files into data\\Torrents;",
+        "downloads land in data\\Downloads). These are samples: no settings, no resume beyond what the library keeps there."
+    ],
+    "suggest": {
+        ".NET SDK": "gesu/DotNet-SDK-10"
+    },
+    "url": "https://github.com/alanmcgovern/monotorrent/archive/refs/tags/release-v3.0.2.zip",
+    "hash": "a9c5de6cf5a3a82827fa77ac1ea3afa65ddc3bab1d9452781a20feb9b224dc9f",
+    "extract_dir": "monotorrent-release-v3.0.2",
+    "extract_to": "src",
+    "pre_install": [
+        "# Built from source at install time: the .NET SDK (8 or newer) must be there. gesu/DotNet-SDK-10 is global-only, so it",
+        "# cannot be a dependency; stop early with the command to install it.",
+        "$dotnet = Get-Command dotnet -ErrorAction SilentlyContinue",
+        "$sdk = if ($dotnet) { & $dotnet.Source --list-sdks 2>$null | Where-Object { [version](($_ -split ' ')[0] -replace '-.*') -ge [version]'8.0' } }",
+        "if (!$sdk) { error \"$app is built from source and needs the .NET SDK 8 or newer, which was not found. Install it from an elevated shell: scoop install -g gesu/DotNet-SDK-10. Scoop has already downloaded and unpacked ${app}: run 'scoop uninstall $app' or simply install again, which cleans that up.\"; break }",
+        "# Scoop makes the Scoop Apps shortcuts before post_install, so the micro-launchers are written here.",
+        "Set-Content -LiteralPath \"$dir\\MonoTorrent-Client.cmd\" -Value @('@ECHO OFF', ':: MonoTorrent-Client: Scoop Apps launcher written by the gesu bucket.', 'ECHO MonoTorrent sample client: downloads every .torrent in data\\Torrents into data\\Downloads.', 'ECHO.', 'IF NOT EXIST \"%~dp0data\" MKDIR \"%~dp0data\"', 'CD /D \"%~dp0data\"', 'CALL \"%~dp0bin\\ClientSample.exe\" %*', 'ECHO.', 'PAUSE') -Encoding ASCII",
+        "Set-Content -LiteralPath \"$dir\\MonoTorrent-Tracker.cmd\" -Value @('@ECHO OFF', ':: MonoTorrent-Tracker: Scoop Apps launcher written by the gesu bucket.', 'ECHO MonoTorrent sample tracker: HTTP and UDP BitTorrent tracker (or its benchmark).', 'ECHO.', 'IF NOT EXIST \"%~dp0data\" MKDIR \"%~dp0data\"', 'CD /D \"%~dp0data\"', 'CALL \"%~dp0bin\\TrackerSample.exe\" %*', 'ECHO.', 'PAUSE') -Encoding ASCII",
+        "Set-Content -LiteralPath \"$dir\\MonoTorrent-DHT.cmd\" -Value @('@ECHO OFF', ':: MonoTorrent-DHT: Scoop Apps launcher written by the gesu bucket.', 'ECHO MonoTorrent DHT sample: joins the BitTorrent DHT and looks up peers.', 'ECHO.', 'IF NOT EXIST \"%~dp0data\" MKDIR \"%~dp0data\"', 'CD /D \"%~dp0data\"', 'CALL \"%~dp0bin\\DhtSample.exe\" %*', 'ECHO.', 'PAUSE') -Encoding ASCII"
+    ],
+    "installer": {
+        "script": [
+            "# Publish the sample(s) self-contained for this machine into one 'bin' folder (they share the runtime files there),",
+            "# then drop the sources and build output. NuGet packages come from nuget.org, so this needs internet access.",
+            "$env:DOTNET_CLI_TELEMETRY_OPTOUT = '1'; $env:DOTNET_NOLOGO = '1'",
+            "$rid = if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { 'win-arm64' } else { 'win-x64' }",
+            "try {",
+            "    & dotnet publish \"$dir\\src\\src\\Samples\\SampleClient\\ClientSample.csproj\" -c Release -f net8.0 -r $rid --self-contained -o \"$dir\\bin\" --nologo",
+            "    if ($LASTEXITCODE) { throw \"dotnet publish failed with exit code $LASTEXITCODE\" }",
+            "    & dotnet publish \"$dir\\src\\src\\Samples\\TrackerApp\\TrackerSample.csproj\" -c Release -f net8.0 -r $rid --self-contained -o \"$dir\\bin\" --nologo",
+            "    if ($LASTEXITCODE) { throw \"dotnet publish failed with exit code $LASTEXITCODE\" }",
+            "    & dotnet publish \"$dir\\src\\src\\Samples\\DhtSampleClient\\DhtSample.csproj\" -c Release -f net8.0 -r $rid --self-contained -o \"$dir\\bin\" --nologo",
+            "    if ($LASTEXITCODE) { throw \"dotnet publish failed with exit code $LASTEXITCODE\" }",
+            "} finally { Remove-Item env:DOTNET_CLI_TELEMETRY_OPTOUT, env:DOTNET_NOLOGO -ErrorAction SilentlyContinue }",
+            "Remove-Item -LiteralPath \"$dir\\src\" -Recurse -Force"
+        ]
+    },
+    "bin": [
+        [
+            "bin\\ClientSample.exe",
+            "monotorrent-client"
+        ],
+        [
+            "bin\\TrackerSample.exe",
+            "monotorrent-tracker"
+        ],
+        [
+            "bin\\DhtSample.exe",
+            "monotorrent-dht"
+        ]
+    ],
+    "shortcuts": [
+        [
+            "MonoTorrent-Client.cmd",
+            "MonoTorrent Client (sample)"
+        ],
+        [
+            "MonoTorrent-Tracker.cmd",
+            "MonoTorrent Tracker (sample)"
+        ],
+        [
+            "MonoTorrent-DHT.cmd",
+            "MonoTorrent DHT (sample)"
+        ]
+    ],
+    "persist": "data",
+    "checkver": {
+        "url": "https://azuresearch-usnc.nuget.org/query?q=packageid:MonoTorrent&prerelease=false",
+        "jsonpath": "$.data[0].version"
+    },
+    "autoupdate": {
+        "url": "https://github.com/alanmcgovern/monotorrent/archive/refs/tags/release-v$version.zip",
+        "extract_dir": "monotorrent-release-v$version"
+    }
+}

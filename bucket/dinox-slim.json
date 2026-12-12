@@ -3,6 +3,12 @@
     "description": "DinoX - Secure XMPP messenger for Linux and Windows",
     "homepage": "https://dinox.im/",
     "license": "GPL-3.0-or-later",
+    "notes": [
+        "DinoX stores accounts, messages and settings in \"DinoX-Data\", inside its program folder: \"$dir\\DinoX-Data\".",
+        "It hides that folder on every start and offers no way to redirect it, so \"scoop persist\" cannot manage it.",
+        "This manifest moves it to \"$persist_dir\\DinoX-Data\" on uninstall and back on install; \"scoop uninstall dinox-slim -p\" clears it.",
+        "\"bin\\dinox-upgrade.exe\" is removed, so DinoX cannot upgrade itself; use scoop."
+    ],
     "architecture": {
         "64bit": {
             "url": "https://git.dinox.im/dinoxim/dinox/releases/download/v2.4.9/DinoX-2.4.9-windows-x86_64.zip",
@@ -12,13 +18,14 @@
     },
     "pre_install": [
         "Remove-Item \"$dir\\bin\\lyrebird.exe\", \"$dir\\bin\\tor.exe\", \"$dir\\plugins\\bot-features.dll\", \"$dir\\plugins\\libtor-manager.dll\", \"$dir\\plugins\\mqtt.dll\", \"$dir\\share\\tor\" -Recurse",
+        "Remove-Item \"$dir\\bin\\dinox-upgrade.exe\" -ErrorAction SilentlyContinue",
         "Write-Host \"`nRemoved unwanted DinoX plugins.\"",
         "New-Item -ItemType Directory -Force -Path \"$dir\\DinoX-Bin\" | Out-Null",
         "Get-ChildItem -Path $dir -Exclude 'DinoX-Bin' | Move-Item -Destination \"$dir\\DinoX-Bin\"",
-        "if (Test-Path \"$persist_dir\\DinoX-Data\") { Move-Item \"$persist_dir\\DinoX-Data\" \"$dir\\DinoX-Data\" }"
+        "if (Test-Path \"$persist_dir\\DinoX-Data\") { Write-Host \"Restoring DinoX-Data from $persist_dir.\"; attrib -H \"$persist_dir\\DinoX-Data\"; Move-Item \"$persist_dir\\DinoX-Data\" \"$dir\\DinoX-Data\"; attrib +H \"$dir\\DinoX-Data\" }"
     ],
     "pre_uninstall": [
-        "if (Test-Path \"$dir\\DinoX-Data\") { New-Item -ItemType Directory -Force -Path $persist_dir | Out-Null; Move-Item \"$dir\\DinoX-Data\" \"$persist_dir\\DinoX-Data\" }"
+        "if (Test-Path \"$dir\\DinoX-Data\") { Write-Host \"`nMoving DinoX-Data to $persist_dir.\"; attrib -H \"$dir\\DinoX-Data\"; New-Item -ItemType Directory -Force -Path $persist_dir | Out-Null; Move-Item \"$dir\\DinoX-Data\" \"$persist_dir\\DinoX-Data\"; attrib +H \"$persist_dir\\DinoX-Data\" }"
     ],
     "shortcuts": [
         [
