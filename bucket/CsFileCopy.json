@@ -12,11 +12,28 @@
         ]
     ],
     "checkver": {
-        "url": "https://www.vector.co.jp/download/file/winnt/util/fh757436.html",
-        "re": "ftp.vector.co.jp/(?<Url1>[\\d]*)/(?<Url2>[\\d]*)/(?<Url3>[\\d]*)/CsFileCopy(?<Ver>[\\d])(?<Rev>[\\d]).zip",
-        "replace": "${Ver}.${Rev}"
+        "url": "https://vector.co.jp/soft/dl/winnt/util/se496296.html",
+        "script": [
+            "$ErrorActionPreference = 'Stop'",
+            "$ver = [regex]::Match($page, 'CsFileCopy\\s*<span[^>]*class=\"version\"[^>]*>\\s*(\\d+\\.\\d+)<').Groups[1].Value",
+            "$path = [regex]::Match($page, 'href=\"(/download/file/winnt/util/fh\\d+\\.html)\"').Groups[1].Value",
+            "if (!$ver -or !$path) { throw 'Vector release not found' }",
+            "$ref = 'https://www.vector.co.jp' + $path",
+            "$html = (Invoke-WebRequest $ref -UseBasicParsing -TimeoutSec 30).Content",
+            "$link = [regex]::Match($html, 'href=\"(https://ftp\\.vector\\.co\\.jp/dlgw\\.php\\?pm=[^\"]+)\"').Groups[1].Value",
+            "if (!$link) { throw 'Vector download link not found' }",
+            "$req = [Net.WebRequest]::Create([Net.WebUtility]::HtmlDecode($link))",
+            "$req.AllowAutoRedirect = $false",
+            "$req.Referer = $ref",
+            "$req.Timeout = 30000",
+            "$res = $req.GetResponse()",
+            "try { $dest = $res.Headers['Location'] } finally { $res.Dispose() }",
+            "if (!$dest -or !$dest.EndsWith(('CsFileCopy' + $ver.Replace('.', '') + '.zip'))) { throw 'Unexpected Vector filename' }",
+            "\"$ver $dest\""
+        ],
+        "regex": "^([\\d.]+) https://ftp\\.vector\\.co\\.jp/(?<Path>\\d+/\\d+/\\d+/CsFileCopy\\d+\\.zip)$"
     },
     "autoupdate": {
-        "url": "https://ftp.vector.co.jp/$matchUrl1/$matchUrl2/$matchUrl3/CsFileCopy$matchVer$matchRev.zip"
+        "url": "https://ftp.vector.co.jp/$matchPath"
     }
 }

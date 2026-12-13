@@ -1,0 +1,62 @@
+{
+    "version": "15.84.8",
+    "description": "TeamViewer QuickSupport: on-demand attended remote support, without installing the full client or a permanent service.",
+    "homepage": "https://www.teamviewer.com/en-us/download/windows/",
+    "license": {
+        "identifier": "Shareware",
+        "url": "https://www.teamviewer.com/en/eula/"
+    },
+    "notes": [
+        "QuickSupport receives attended remote support. The official executable self-extracts when launched; Scoop does not run it during installation or register a service.",
+        "Only join sessions with a trusted support provider. Close QuickSupport when finished.",
+        "Proprietary; use is subject to TeamViewer's licence and privacy policy. Regional service restrictions apply.",
+        "Settings and logs outside the Scoop folder are not managed or removed by Scoop. No automatic import or cleanup of existing TeamViewer data.",
+        "Update with scoop update TeamViewer-QuickSupport. Do not retain old vulnerable copies."
+    ],
+    "architecture": {
+        "64bit": {
+            "url": "https://download.teamviewer.com/download/TeamViewerQS_x64.exe",
+            "hash": "a3851723e9825b72d13ae56b57ae400d6934b02902701905cb946a8860405435"
+        },
+        "32bit": {
+            "url": "https://download.teamviewer.com/download/TeamViewerQS.exe",
+            "hash": "3511aef00114ea845c8b4695505e4e21c2affe7de90b4b2299212f58317df800"
+        }
+    },
+    "pre_install": [
+        "if ($global) { error 'QuickSupport is an attended per-user application; install without -g.'; break }",
+        "if ($cmd -eq 'install') {",
+        "  $other = Get-Process -Name 'TeamViewer','TeamViewerQS' -ErrorAction SilentlyContinue",
+        "  if ($other) { error 'Close running TeamViewer or QuickSupport sessions before installation.'; break }",
+        "  $service = Get-Service -Name 'TeamViewer' -ErrorAction SilentlyContinue",
+        "  if ($service) { warn 'An installed TeamViewer service exists. QuickSupport does not own it; close other sessions before launching.' }",
+        "  if (installed 'teamviewer-qs') { error 'Remove the Extras teamviewer-qs package first to avoid duplicate QuickSupport shortcuts.'; break }",
+        "}",
+        "if (Test-Path -LiteralPath \"$dir\\TeamViewerQS_x64.exe\") { Rename-Item -LiteralPath \"$dir\\TeamViewerQS_x64.exe\" -NewName 'TeamViewerQS.exe' -ErrorAction Stop }"
+    ],
+    "pre_uninstall": [
+        "# QuickSupport extracts into a temporary directory, so Scoop's app-folder process check is insufficient.",
+        "if (Get-Process -Name 'TeamViewer','TeamViewerQS' -ErrorAction SilentlyContinue) { error 'Close all TeamViewer and QuickSupport sessions before updating or uninstalling this package. No processes were stopped.'; break }"
+    ],
+    "shortcuts": [
+        [
+            "TeamViewerQS.exe",
+            "TeamViewer QuickSupport"
+        ]
+    ],
+    "checkver": {
+        "url": "https://www.teamviewer.com/en/download/portal/windows/",
+        "useragent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/101.0.4951.26 Safari/537.36",
+        "regex": "Current version[^\\d]*([\\d.]+)</span>"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://download.teamviewer.com/download/TeamViewerQS_x64.exe"
+            },
+            "32bit": {
+                "url": "https://download.teamviewer.com/download/TeamViewerQS.exe"
+            }
+        }
+    }
+}

@@ -1,8 +1,14 @@
 {
     "version": "0.4.2",
-    "description": "Fast, lightweight native Windows file explorer with tabs, dual pane, Git overlays, 3D/PDF quick look, archive browsing and a disk usage analyzer",
+    "description": "A fast, lightweight native Windows file explorer with tabs, dual pane, Git overlays, Quick Look and disk analysis.",
     "homepage": "https://github.com/shixiaozhong/VeloFiles",
     "license": "MIT",
+    "notes": [
+        "Settings, tabs and favorites are kept in %APPDATA%\\io.github.shixiaozhong.velofiles, linked to '$persist_dir\\AppData\\Roaming\\io.github.shixiaozhong.velofiles'.",
+        "The in-app updater is disabled for Scoop installations; use 'scoop update velofiles' to update.",
+        "The optional full-disk search service is installed from Settings > Tools; it runs as LocalSystem and uninstalling VeloFiles removes it (one UAC prompt).",
+        "Settings > General can also make VeloFiles the folder and Win+E handler; uninstalling restores Explorer's handlers."
+    ],
     "architecture": {
         "64bit": {
             "url": "https://github.com/shixiaozhong/VeloFiles/releases/download/v0.4.2/VeloFiles-0.4.2-windows-x86_64.zip",
@@ -10,40 +16,121 @@
             "extract_dir": "VeloFiles"
         }
     },
+    "bin": "VeloFiles.exe",
     "shortcuts": [
         [
             "VeloFiles.exe",
             "VeloFiles"
         ]
     ],
-    "persist_external": [
-        [
-            "$env:AppData\\io.github.shixiaozhong.velofiles",
-            "data",
-            "directory"
-        ]
-    ],
     "post_install": [
-        "$helper = (Resolve-Path \"$bucketsdir/*/scripts/persist-external.ps1\" -ErrorAction SilentlyContinue | Select-Object -First 1).Path",
-        "if (!$helper) { throw 'persist_external: persist-external.ps1 not found under scripts/ in any bucket' }",
-        ". $helper",
-        "Invoke-PersistExternalInstall"
+        "$data = Join-Path $env:APPDATA 'io.github.shixiaozhong.velofiles'",
+        "$target = \"$persist_dir\\AppData\\Roaming\\io.github.shixiaozhong.velofiles\"",
+        "New-Item -ItemType Directory -Path $target -Force | Out-Null",
+        "$exists = Test-Path -LiteralPath $data",
+        "if ($exists) {",
+        "    $item = Get-Item -LiteralPath $data -Force",
+        "    if (-not ($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint)) {",
+        "        $entries = @(Get-ChildItem -LiteralPath $data -Force)",
+        "        if ($entries.Count -gt 0) {",
+        "            if (@(Get-ChildItem -LiteralPath $target -Force).Count -eq 0) {",
+        "                $entries | Copy-Item -Destination $target -Recurse -Force -ErrorAction Stop",
+        "            } else {",
+        "                Move-Item -LiteralPath $data -Destination \"$data.original-$(Get-Date -Format 'yyyyMMddHHmmss')\" -ErrorAction Stop",
+        "            }",
+        "        }",
+        "        if (Test-Path -LiteralPath $data) { Remove-Item -LiteralPath $data -Recurse -Force -ErrorAction Stop }",
+        "        $exists = $false",
+        "    }",
+        "}",
+        "if (-not $exists) { New-DirectoryJunction $data $target | Out-Null }",
+        "# The portable build updates itself by default, which would replace Scoop-managed files; keep the",
+        "# user's other preferences and only turn automatic downloads off.",
+        "$storage = Join-Path $target 'storage.json'",
+        "$json = $null",
+        "if (Test-Path -LiteralPath $storage) {",
+        "    try {",
+        "        $doc = Get-Content -LiteralPath $storage -Raw | ConvertFrom-Json",
+        "        if ($null -eq $doc) { $doc = [pscustomobject]@{} }",
+        "        $prefs = @{}",
+        "        if ($doc.'explorer.prefs.v1') { $prefs = $doc.'explorer.prefs.v1' | ConvertFrom-Json -ErrorAction Stop }",
+        "        $prefs | Add-Member -NotePropertyName autoDownloadUpdates -NotePropertyValue $false -Force",
+        "        $doc | Add-Member -NotePropertyName 'explorer.prefs.v1' -NotePropertyValue ($prefs | ConvertTo-Json -Compress) -Force",
+        "        $json = $doc | ConvertTo-Json -Compress",
+        "    } catch {",
+        "        $json = $null",
+        "    }",
+        "} else {",
+        "    $json = @{ 'explorer.prefs.v1' = (@{ autoDownloadUpdates = $false } | ConvertTo-Json -Compress) } | ConvertTo-Json -Compress",
+        "}",
+        "if ($json) {",
+        "    try { [IO.File]::WriteAllText($storage, $json, (New-Object System.Text.UTF8Encoding($false))) }",
+        "    catch { warn 'VeloFiles settings are in use; turn off automatic updates in Settings > About.' }",
+        "} else {",
+        "    warn 'VeloFiles settings could not be read; turn off automatic updates in Settings > About.'",
+        "}"
     ],
     "pre_uninstall": [
-        "$helper = (Resolve-Path \"$bucketsdir/*/scripts/persist-external.ps1\" -ErrorAction SilentlyContinue | Select-Object -First 1).Path",
-        "if (!$helper) { throw 'persist_external: persist-external.ps1 not found under scripts/ in any bucket' }",
-        ". $helper",
-        "Invoke-PersistExternalUninstall"
+        "if ($cmd -ne 'uninstall') { return }",
+        "Get-Process -Name VeloFiles -ErrorAction SilentlyContinue | Stop-Process -Force",
+        "$base = (Split-Path -Parent $dir).ToLowerInvariant()",
+        "function Test-VeloFilesCommand($command) {",
+        "    if (-not $command) { return $false }",
+        "    $value = $command.ToLowerInvariant()",
+        "    return $value.Contains($base) -and $value.Contains('velofiles.exe')",
+        "}",
+        "# Turn off the per-user folder/Win+E handlers so Explorer handles them again.",
+        "$handlers = 'HKCU:\\Software\\Classes\\Folder\\shell\\open\\command', 'HKCU:\\Software\\Classes\\Folder\\shell\\explore\\command', 'HKCU:\\Software\\Classes\\Directory\\shell\\open\\command', 'HKCU:\\Software\\Classes\\CLSID\\{52205fd8-5dfb-447d-801a-d0b52f2e83e1}\\shell\\opennewwindow\\command'",
+        "foreach ($key in $handlers) {",
+        "    $command = (Get-ItemProperty -LiteralPath $key -Name '(default)' -ErrorAction SilentlyContinue).'(default)'",
+        "    if (Test-VeloFilesCommand $command) {",
+        "        Remove-Item -LiteralPath $key -Recurse -Force -ErrorAction SilentlyContinue",
+        "        $parent = Split-Path -Path $key -Parent",
+        "        $item = Get-Item -LiteralPath $parent -Force -ErrorAction SilentlyContinue",
+        "        if ($item -and $item.SubKeyCount -eq 0 -and $item.ValueCount -eq 0) { Remove-Item -LiteralPath $parent -Force -ErrorAction SilentlyContinue }",
+        "    }",
+        "}",
+        "# NSH stores the login item under the app id; drop any value that still points at VeloFiles.",
+        "$runKey = 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run'",
+        "$run = Get-Item -LiteralPath $runKey -ErrorAction SilentlyContinue",
+        "if ($run) {",
+        "    foreach ($name in $run.GetValueNames()) {",
+        "        if (Test-VeloFilesCommand ([string]$run.GetValue($name))) { Remove-ItemProperty -LiteralPath $runKey -Name $name -ErrorAction SilentlyContinue }",
+        "    }",
+        "}",
+        "# The optional search service runs as LocalSystem from %ProgramData%; it needs administrator rights to remove.",
+        "$service = Get-Service -Name VeloFilesIndexService -ErrorAction SilentlyContinue",
+        "if ($service) {",
+        "    $uninstaller = Join-Path $dir 'VeloFilesIndexService.exe'",
+        "    if (Test-Path -LiteralPath $uninstaller) {",
+        "        try { Start-Process -FilePath $uninstaller -ArgumentList '--uninstall' -Verb RunAs -Wait -WindowStyle Hidden -ErrorAction Stop } catch { }",
+        "    }",
+        "    if (Get-Service -Name VeloFilesIndexService -ErrorAction SilentlyContinue) {",
+        "        warn 'The VeloFiles search service is still installed and running; run \"$dir\\VeloFilesIndexService.exe\" --uninstall as administrator to remove it.'",
+        "    }",
+        "}",
+        "if (-not (Get-Service -Name VeloFilesIndexService -ErrorAction SilentlyContinue)) {",
+        "    Remove-Item -LiteralPath (Join-Path $env:ProgramData 'VeloFiles') -Recurse -Force -ErrorAction SilentlyContinue",
+        "}",
+        "# Unlink the settings junction, but only when it points at this install's persisted copy.",
+        "$item = Get-Item -LiteralPath (Join-Path $env:APPDATA 'io.github.shixiaozhong.velofiles') -Force -ErrorAction SilentlyContinue",
+        "if ($item -and $item.LinkType -eq 'Junction') {",
+        "    $current = @($item.Target)[0]",
+        "    $resolved = Get-Item -LiteralPath $current -Force -ErrorAction SilentlyContinue",
+        "    if ($resolved) { $current = $resolved.FullName }",
+        "    $expected = Get-Item -LiteralPath \"$persist_dir\\AppData\\Roaming\\io.github.shixiaozhong.velofiles\" -Force -ErrorAction SilentlyContinue",
+        "    if ($expected -and $current -eq $expected.FullName) { $item.Delete() }",
+        "}"
     ],
-    "notes": "VeloFiles can update itself in-app (Settings > About): turn off automatic updates and run 'scoop update velofiles'",
     "checkver": "github",
     "autoupdate": {
         "architecture": {
             "64bit": {
                 "url": "https://github.com/shixiaozhong/VeloFiles/releases/download/v$version/VeloFiles-$version-windows-x86_64.zip",
+                "extract_dir": "VeloFiles",
                 "hash": {
-                    "url": "https://api.github.com/repos/shixiaozhong/VeloFiles/releases/tags/v$version",
-                    "jsonpath": "$.assets[?(@.name=='VeloFiles-$version-windows-x86_64.zip')].digest"
+                    "url": "https://github.com/shixiaozhong/VeloFiles/releases/download/v$version/SHA256SUMS.txt",
+                    "regex": "(?m)^([a-fA-F0-9]{64})\\s+VeloFiles-$version-windows-x86_64\\.zip\\s*$"
                 }
             }
         }

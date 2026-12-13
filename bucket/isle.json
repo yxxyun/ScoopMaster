@@ -1,0 +1,42 @@
+{
+    "##": "Installer Type: Inno Setup",
+    "version": "1.8.3",
+    "description": "Windows 11 dynamic notch with music, notifications, calendar, clipboard, timers, and an AI assistant.",
+    "homepage": "https://github.com/zickrian/isle",
+    "license": "GPL-3.0-or-later",
+    "url": "https://github.com/zickrian/isle/releases/download/v1.8.3/isle-1.8.3-windows-x64-setup.exe",
+    "hash": "d7c0bf57ed052942d837661966dee6d22eedc659ef927de8bb290c2d8fbe6edf",
+    "installer": {
+        "args": [
+            "/VERYSILENT",
+            "/SUPPRESSMSGBOXES",
+            "/NORESTART",
+            "/SP-"
+        ]
+    },
+    "uninstaller": {
+        "script": [
+            "$uninstallKey = 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\{6E7C2A0B-1E5D-4F0C-9B4B-1D8A2F3C7E51}_is1'",
+            "$registration = Get-ItemProperty -LiteralPath $uninstallKey -ErrorAction SilentlyContinue",
+            "if (-not $registration) { Write-Host 'Isle is not registered as installed; no vendor uninstaller was found.'; return }",
+            "$installLocation = [Environment]::ExpandEnvironmentVariables([string]$registration.InstallLocation).TrimEnd('\\')",
+            "if ([string]::IsNullOrWhiteSpace($installLocation)) { throw 'Isle Inno Setup registration has no InstallLocation; refusing to guess.' }",
+            "$uninstaller = Join-Path $installLocation 'unins000.exe'",
+            "if (-not (Test-Path -LiteralPath $uninstaller -PathType Leaf)) { throw \"Isle Inno uninstaller is missing: $uninstaller\" }",
+            "$process = Start-Process -FilePath $uninstaller -ArgumentList @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART') -Wait -PassThru",
+            "if ($process.ExitCode -ne 0) { throw \"Isle Inno uninstaller exited with code $($process.ExitCode).\" }",
+            "if (Test-Path -LiteralPath $uninstallKey) { throw 'Isle Inno uninstall registration remains after uninstall.' }"
+        ]
+    },
+    "checkver": {
+        "github": "https://github.com/zickrian/isle"
+    },
+    "autoupdate": {
+        "url": "https://github.com/zickrian/isle/releases/download/v$version/isle-$version-windows-x64-setup.exe",
+        "hash": {
+            "url": "https://api.github.com/repos/zickrian/isle/releases/tags/v$version",
+            "jsonpath": "$.assets[?(@.name == '$basename')].digest"
+        }
+    },
+    "notes": "Nonportable: runs the official per-user Inno Setup installer under %LOCALAPPDATA%\\Programs\\Isle and uses the vendor's uninstall registration. Isle requires Windows 11 (build 22000 or newer). The silent uninstall test verified application and registry cleanup; profile-data retention was not tested."
+}

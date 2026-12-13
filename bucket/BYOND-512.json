@@ -1,0 +1,136 @@
+{
+    "version": "512.1488",
+    "description": "BYOND 512, a legacy line (last build 512.1488): client (Dream Seeker), server (Dream Daemon) and compiler (Dream Maker) for BYOND games. Portable, user folder in persist.",
+    "homepage": "https://www.byond.com/",
+    "license": {
+        "identifier": "Freeware",
+        "url": "https://www.byond.com/TOS"
+    },
+    "notes": [
+        "One BYOND package of this bucket at a time (BYOND-512 to BYOND-516, BYOND-Beta): every BYOND version",
+        "shares one user folder and the byond:// links. The user folder (keys, pager settings, savefiles, cache) is persisted:",
+        "  cmd:        %USERPROFILE%\\scoop\\persist\\BYOND-512\\data",
+        "  PowerShell: $env:USERPROFILE\\scoop\\persist\\BYOND-512\\data",
+        "HKCU\\Software\\Dantom\\BYOND\\userpath points there; 'scoop uninstall' restores the previous value.",
+        "A fresh install copies an existing user folder (Documents\\BYOND or another BYOND package's) in, without the cache.",
+        "",
+        "Needs the DirectX 9 extras (d3dx9_43.dll):",
+        "  scoop install -g gesu/DirectX-June2010",
+        "",
+        "File associations (.dm, .dmb, .dme, .dmf, .dmi, .dmm, .dms, .byond) and byond:// links are not set by default.",
+        "In cmd:",
+        "  reg import \"%USERPROFILE%\\scoop\\apps\\BYOND-512\\current\\install-associations.reg\"",
+        "In PowerShell:",
+        "  reg import \"$env:USERPROFILE\\scoop\\apps\\BYOND-512\\current\\install-associations.reg\"",
+        "'scoop uninstall' removes them again.",
+        "",
+        "BYOND_SYSTEM points to this BYOND (current), so tools such as auxtools find it without --byond.",
+        "",
+        "Update with 'scoop update BYOND-512', not with the pager's 'Pending Updates'.",
+        "BYOND 512 gets no more builds; for current games install gesu/BYOND (BYOND 516).",
+        "More: https://github.com/ges4/bucket/blob/HEAD/docs/packages/byond-512.md"
+    ],
+    "url": "https://www.byond.com/download/build/512/512.1488_byond.zip",
+    "hash": "06271a9f6ee81f7957138fac0b0e7fa29901318e641143c0b628ac15ec75ff36",
+    "extract_dir": "byond",
+    "suggest": {
+        "DirectX 9 extras": "gesu/DirectX-June2010"
+    },
+    "pre_install": [
+        "# Shared steps of the BYOND packages (scripts/byond/Byond.ps1): on a fresh install, stop if another BYOND",
+        "# package or upstream's installed BYOND is there, and warn about missing runtimes; then copy an existing",
+        "# user folder into the empty persisted one (per-user installs).",
+        "$tool = Join-Path (Find-BucketDirectory -Name $bucket -Root) 'scripts\\byond\\Byond.ps1'",
+        "if (!(Test-Path -LiteralPath $tool)) { error \"'$($tool -replace [regex]::Escape($env:USERPROFILE), '%USERPROFILE%')' is missing: run 'scoop update' to refresh the gesu bucket and try again.\"; break }",
+        "$steps = if ($cmd -eq 'install') { 'Check', 'Migrate' } else { @('Migrate') }",
+        "$messages = @(foreach ($step in $steps) {",
+        "    & $tool -Action $step -App $app -PersistDir $persist_dir -AppsDir \"$scoopdir\\apps\", \"$globaldir\\apps\" -Runtime D3DX9 -Global:$global",
+        "})",
+        "$messages | ForEach-Object { if ($_.Level -eq 'error') { error $_.Text } elseif ($_.Level -eq 'warn') { warn $_.Text } else { info $_.Text } }",
+        "if ($messages | Where-Object Level -eq 'error') { break }"
+    ],
+    "post_install": [
+        "# Point BYOND's user folder to persist (per-user installs) and write the optional file association",
+        "# templates (scripts/byond), aimed at 'current' so they survive 'scoop update' and 'scoop cleanup'.",
+        "$tool = Join-Path (Find-BucketDirectory -Name $bucket -Root) 'scripts\\byond\\Byond.ps1'",
+        "$templates = Split-Path $tool",
+        "$messages = @(",
+        "    & $tool -Action Register -App $app -PersistDir $persist_dir -Global:$global",
+        "    & $tool -Action Templates -App $app -Dir $dir -TemplateDir $templates -Global:$global",
+        ")",
+        "$messages | ForEach-Object { if ($_.Level -eq 'error') { error $_.Text } elseif ($_.Level -eq 'warn') { warn $_.Text } else { info $_.Text } }"
+    ],
+    "pre_uninstall": [
+        "# 'scoop update' and 'scoop uninstall' stop here, before anything is removed, if BYOND is running",
+        "# (scripts/common/Test-AppBusy.ps1). The pager often runs in the tray.",
+        "$busyCheck = Join-Path (Find-BucketDirectory -Name $bucket -Root) 'scripts\\common\\Test-AppBusy.ps1'",
+        "if (!(Test-Path -LiteralPath $busyCheck)) { warn \"Cannot check whether BYOND is running: '$($busyCheck -replace [regex]::Escape($env:USERPROFILE), '%USERPROFILE%')' is missing.\"; return }",
+        "$busy = @(& $busyCheck -ProcessName 'byond', 'dreamseeker', 'dreammaker', 'dreamdaemon', 'dm')",
+        "if ($busy) { error \"BYOND is running (check the tray for the pager). Close it and try again:`n  $($busy -join \"`n  \")\"; break }"
+    ],
+    "uninstaller": {
+        "script": [
+            "# Only on 'scoop uninstall', not on update: drop the associations if they were imported, and give",
+            "# BYOND's userpath back.",
+            "if ($cmd -ne 'uninstall') { return }",
+            "$hive = if ($global) { 'HKEY_LOCAL_MACHINE' } else { 'HKEY_CURRENT_USER' }",
+            "if ((Test-Path -LiteralPath \"Registry::$hive\\Software\\Classes\\BYOND.Scoop.dmb\") -and (Test-Path -LiteralPath \"$dir\\uninstall-associations.reg\")) {",
+            "    reg import \"$dir\\uninstall-associations.reg\" *> $null",
+            "}",
+            "$tool = Join-Path (Find-BucketDirectory -Name $bucket -Root) 'scripts\\byond\\Byond.ps1'",
+            "if (!(Test-Path -LiteralPath $tool)) { warn 'scripts\\byond\\Byond.ps1 is missing: BYOND''s userpath (HKCU\\Software\\Dantom\\BYOND) still points to persist.'; return }",
+            "& $tool -Action Unregister -App $app -PersistDir $persist_dir -Global:$global | ForEach-Object { info $_.Text }"
+        ]
+    },
+    "bin": [
+        [
+            "bin\\dm.exe",
+            "dm"
+        ],
+        [
+            "bin\\byond.exe",
+            "byond"
+        ],
+        [
+            "bin\\dreamseeker.exe",
+            "dreamseeker"
+        ],
+        [
+            "bin\\dreamdaemon.exe",
+            "dreamdaemon"
+        ],
+        [
+            "bin\\dreammaker.exe",
+            "dreammaker"
+        ]
+    ],
+    "shortcuts": [
+        [
+            "bin\\byond.exe",
+            "BYOND"
+        ],
+        [
+            "bin\\dreamseeker.exe",
+            "Dream Seeker"
+        ],
+        [
+            "bin\\dreamdaemon.exe",
+            "Dream Daemon"
+        ],
+        [
+            "bin\\dreammaker.exe",
+            "Dream Maker"
+        ]
+    ],
+    "env_set": {
+        "BYOND_SYSTEM": "$dir"
+    },
+    "persist": "data",
+    "checkver": {
+        "url": "https://www.byond.com/download/build/512/?C=N;O=D",
+        "regex": "(512\\.\\d{4})_byond\\.zip"
+    },
+    "autoupdate": {
+        "url": "https://www.byond.com/download/build/$majorVersion/$version_byond.zip"
+    }
+}

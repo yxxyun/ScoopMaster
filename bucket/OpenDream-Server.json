@@ -1,0 +1,109 @@
+{
+    "version": "20261207.1843",
+    "description": "OpenDream's server: runs games compiled from BYOND's DM language with OpenDream, an open-source reimplementation of BYOND on the Robust engine; players connect with the Space Station 14 launcher. Rolling build of upstream's main branch.",
+    "homepage": "https://github.com/OpenDreamProject/OpenDream",
+    "license": {
+        "identifier": "MIT",
+        "url": "https://github.com/OpenDreamProject/OpenDream/blob/HEAD/LICENSE"
+    },
+    "notes": [
+        "Command: opendream-server <game.json> (Robust.Server.exe with its data folder in persist).",
+        "server_config.toml (port 1212, hub advertising off) and the data folder are persisted:",
+        "  cmd:        %USERPROFILE%\\scoop\\persist\\OpenDream-Server",
+        "  PowerShell: $env:USERPROFILE\\scoop\\persist\\OpenDream-Server",
+        "OpenDream publishes no versions: the version is the time of the build on its rolling 'latest' release.",
+        "Needs the .NET 10 runtime: scoop install -g gesu/DotNet-Desktop-10 (elevated; global-only, so suggested).",
+        "More: https://github.com/ges4/bucket/blob/HEAD/docs/packages/opendream-server.md"
+    ],
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/OpenDreamProject/OpenDream/releases/download/latest/OpenDreamServer_win-x64.tar.gz",
+            "hash": "e5eed724169a07c6fab25bf55e53f63b6b7f3dea563279d9ac63018eaf49a453"
+        }
+    },
+    "extract_dir": "OpenDreamServer_win-x64",
+    "suggest": {
+        ".NET 10 runtime": "gesu/DotNet-Desktop-10",
+        "OpenDream compiler": "gesu/OpenDream-Compiler"
+    },
+    "pre_install": [
+        "# OpenDream is a framework-dependent .NET 10 build (Microsoft.NETCore.App 10.0).",
+        "$rt = @(\"$env:ProgramFiles\\dotnet\\shared\\Microsoft.NETCore.App\\*\") | Get-Item -ErrorAction SilentlyContinue | Where-Object { [version]($_.Name -replace '-.*') -ge [version]'10.0' }",
+        "if (!$rt) { warn \"$app needs the .NET 10 runtime, which was not found in %ProgramFiles%\\dotnet. Install it from an elevated shell: scoop install -g gesu/DotNet-Desktop-10\" }",
+        "# Other copies of these commands (scripts/common/Find-CommandConflict.ps1): another Scoop app with the same",
+        "# shims stops a fresh install, since installing or removing either one breaks the other; a copy installed",
+        "# without Scoop only gets a warning: both work, and whichever comes first on the PATH answers.",
+        "if ($cmd -eq 'install') {",
+        "  $bucketDir = if ($bucket) { Find-BucketDirectory -Name $bucket -Root } else { $null }",
+        "  $finder = if ($bucketDir) { Join-Path $bucketDir 'scripts\\common\\Find-CommandConflict.ps1' } else { $null }",
+        "  if ($finder -and (Test-Path -LiteralPath $finder)) {",
+        "    $found = @(& $finder -App $app -Command 'opendream-server' -ShimDir \"$scoopdir\\shims\", \"$globaldir\\shims\")",
+        "    $owners = @($found | Where-Object Kind -eq 'Scoop' | ForEach-Object Owner | Select-Object -Unique)",
+        "    if ($owners) {",
+        "      $list = $owners -join ', '",
+        "      error \"$app conflicts with $list, which is installed and owns the same commands (opendream-server). Run 'scoop uninstall $list' first. Scoop has already downloaded and unpacked ${app}: run 'scoop uninstall $app' or simply install again, which cleans that up.\"",
+        "      break",
+        "    }",
+        "    foreach ($copy in @($found | Where-Object Kind -eq 'Outside')) {",
+        "      $where = $copy.Path -replace [regex]::Escape($env:USERPROFILE), '%USERPROFILE%'",
+        "      warn \"Another $($copy.Command) is on the PATH, installed without Scoop: $where. Both work; whichever comes first on the PATH answers '$($copy.Command)'. Remove that copy if you want this one to answer.\"",
+        "    }",
+        "  }",
+        "}",
+        "# The tools are console programs that exit at once, so the Scoop Apps shortcut opens this micro-launcher.",
+        "$lines = @(",
+        "  '@ECHO OFF',",
+        "  ':: OpenDream server: shows what the commands do and how to run them, then waits for a key.',",
+        "  ':: Written by the gesu Scoop bucket at install time.',",
+        "  'ECHO OpenDream server (Robust.Server): runs a game compiled with OpenDream''s DMCompiler.',",
+        "  'ECHO.',",
+        "  'ECHO   opendream-server C:\\path\\to\\mygame.json',",
+        "  'ECHO       Serves the game on port 1212 (server_config.toml). Players connect with the',",
+        "  'ECHO       Space Station 14 launcher, which downloads the client from this server.',",
+        "  'ECHO.',",
+        "  'ECHO OpenDream cannot connect to BYOND servers, and BYOND''s client cannot connect to OpenDream.',",
+        "  'ECHO Settings: server_config.toml in %USERPROFILE%\\scoop\\persist\\OpenDream-Server',",
+        "  'ECHO.',",
+        "  'PAUSE',",
+        "  ''",
+        ")",
+        "[IO.File]::WriteAllText(\"$dir\\OpenDream-Server.cmd\", ($lines -join \"`r`n\"))"
+    ],
+    "pre_uninstall": [
+        "# 'scoop update' and 'scoop uninstall' stop here, before anything is removed, if the OpenDream server is running",
+        "# (scripts/common/Test-AppBusy.ps1).",
+        "$busyCheck = Join-Path (Find-BucketDirectory -Name $bucket -Root) 'scripts\\common\\Test-AppBusy.ps1'",
+        "if (!(Test-Path -LiteralPath $busyCheck)) { warn \"Cannot check whether the OpenDream server is running: '$($busyCheck -replace [regex]::Escape($env:USERPROFILE), '%USERPROFILE%')' is missing.\"; return }",
+        "$busy = @(& $busyCheck -ProcessName 'Robust.Server')",
+        "if ($busy) { error \"the OpenDream server is running. Close it and try again:`n  $($busy -join \"`n  \")\"; break }"
+    ],
+    "bin": [
+        [
+            "Robust.Server.exe",
+            "opendream-server",
+            "--config-file \"$dir\\server_config.toml\" --data-dir \"$dir\\data\""
+        ]
+    ],
+    "shortcuts": [
+        [
+            "OpenDream-Server.cmd",
+            "OpenDream Server"
+        ]
+    ],
+    "persist": [
+        "server_config.toml",
+        "data"
+    ],
+    "checkver": {
+        "url": "https://api.github.com/repos/OpenDreamProject/OpenDream/releases/tags/latest",
+        "regex": "\"name\":\\s*\"OpenDreamServer_win-x64\\.tar\\.gz\"[\\s\\S]*?\"updated_at\":\\s*\"(?<y>\\d{4})-(?<m>\\d\\d)-(?<d>\\d\\d)T(?<hh>\\d\\d):(?<mm>\\d\\d)",
+        "replace": "${y}${m}${d}.${hh}${mm}"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/OpenDreamProject/OpenDream/releases/download/latest/OpenDreamServer_win-x64.tar.gz"
+            }
+        }
+    }
+}

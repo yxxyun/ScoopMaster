@@ -1,13 +1,25 @@
 {
+    "##": "Windhawk —— Windows 程序定制与 mod 市场。上游仅提供 NSIS 安装器，本清单沿用 Scoop Extras 的 /portable 静默安装到 $dir（不写 Program Files、不装全局服务）。版本锁定 2.0 alpha/beta 通道（最新为 beta.1），checkver 用 releases.atom 覆盖 pre-release tag；稳定版 1.7.3 的 tag 带 v 前缀，如需回稳定版请改用 Scoop Extras 的 windhawk。",
     "version": "2.0.0-beta.1",
-    "description": "Customization marketplace for Windows programs.",
+    "description": "Windhawk —— Windows 程序定制与 mod 市场（2.0 beta 通道，含 alpha 系列改进）",
     "homepage": "https://windhawk.net/",
     "license": {
         "identifier": "GPL-3.0-or-later",
         "url": "https://github.com/ramensoftware/windhawk/blob/main/LICENSE"
     },
-    "url": "https://github.com/ramensoftware/windhawk/releases/download/2.0.0-beta.1/windhawk_setup_offline.exe",
-    "hash": "fd17e069bf60bba069b40b08801f9d1482f3538274d2de5097ee9af73ae03d83",
+    "notes": [
+        "2.0 alpha/beta 通道：当前版本 2.0.0-beta.1（2.0 alpha 1–8 的后续版本）；稳定版 1.7.3 请用 Scoop Extras 的 windhawk",
+        "上游仅发 NSIS 安装器；本清单用 /S /portable 静默装进 Scoop 目录，不写 Program Files、不注册全局服务",
+        "自带更新检查已关闭（AppData/settings.ini 的 DisableUpdateCheck=1），统一用 scoop update windhawk",
+        "配置与已装 mod 保存在 AppData（persist），scoop update/uninstall 不会丢失",
+        "安装包约 171 MiB（离线版，含编译器与 UI 运行时）"
+    ],
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/ramensoftware/windhawk/releases/download/2.0.0-beta.1/windhawk_setup_offline.exe",
+            "hash": "fd17e069bf60bba069b40b08801f9d1482f3538274d2de5097ee9af73ae03d83"
+        }
+    },
     "pre_install": [
         "if(!(test-path \"$persist_dir\\AppData\\settings.ini\")) {",
         "    New-Item -ItemType \"Directory\" -Path \"$dir\\AppData\" | Out-Null",
@@ -15,7 +27,6 @@
         "}"
     ],
     "post_install": [
-        "# Windhawk needs to apply permissive access attributes to AppData folder in order to work properly",
         "Start-Process -FilePath \"$dir\\$fname\" -ArgumentList @('/S', '/portable', \"/D=$dir\") -Wait",
         "Remove-Item -Path \"$dir\\$fname\" -Force",
         "startmenu_shortcut \"$dir\\windhawk.exe\" 'Windhawk' $null $null $global",
@@ -23,17 +34,19 @@
     ],
     "persist": "AppData",
     "post_uninstall": [
-        "# Remove shortcut and shim",
         "Write-Host \"`nRemoving shortcut $(friendly_path \"$(shortcut_folder $global)\\Windhawk.lnk\")\"",
         "Remove-Item \"$(shortcut_folder $global)\\Windhawk.lnk\" -Force -ErrorAction Ignore",
         "rm_shim 'windhawk' \"$(shimdir $global)\""
     ],
     "checkver": {
-        "url": "https://api.github.com/repos/ramensoftware/windhawk/releases",
-        "jsonpath": "$[0].tag_name",
-        "regex": "(?<tag>v?(?<version>[\\w\\.\\- ]+))"
+        "url": "https://github.com/ramensoftware/windhawk/releases.atom",
+        "regex": "releases/tag/(?:v)?([\\d.]+(?:-(?:alpha|beta)\\.\\d+)?)\""
     },
     "autoupdate": {
-        "url": "https://github.com/ramensoftware/windhawk/releases/download/$matchTag/windhawk_setup_offline.exe"
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/ramensoftware/windhawk/releases/download/$version/windhawk_setup_offline.exe"
+            }
+        }
     }
 }

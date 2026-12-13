@@ -1,0 +1,82 @@
+{
+    "version": "15.84.8",
+    "description": "TeamViewer Host: unattended incoming remote access. Installs the official machine-wide Host MSI, including the TeamViewer service.",
+    "homepage": "https://www.teamviewer.com/en-us/download/windows/",
+    "license": {
+        "identifier": "Shareware",
+        "url": "https://www.teamviewer.com/en/eula/"
+    },
+    "notes": [
+        "GLOBAL ONLY. The official Host MSI installs and starts the TeamViewer LocalSystem service in Program Files and registers firewall rules. It is not a portable program.",
+        "Use only on computers you administer. The MSI defaults its terms-of-use property to accepted; review the TeamViewer EULA and qualifying MSI deployment licence before installation.",
+        "No automatic account assignment, API token, Easy Access, settings import or unattended password is configured by Scoop. Configure access explicitly in the official Host UI; use account MFA and review access permissions.",
+        "Only one of TeamViewer Full Client, TeamViewer-Host and TeamViewer-Portable may be installed. An existing standalone installation or service is never taken over.",
+        "INSTALLDRIVERS=0 requests no optional drivers. On x86/x64 the MSI is also asked to block virtual monitor, VPN, printer, security-key and audio drivers. STARTWITHWINDOWS=0 requests no GUI autostart, but does not disable the service.",
+        "Update and uninstall from elevated native PowerShell; close all TeamViewer sessions first. Do not update through a connection that depends on TeamViewer.",
+        "Ownership is recorded in HKLM\\SOFTWARE\\gesu\\Scoop\\TeamViewer-Host. The MSI registration and service path must match before removal. An external update changing ProductCode stops Scoop's operation.",
+        "Settings and logs in Program Files, AppData and the registry are outside Scoop. The MSI is asked to retain settings; back them up yourself. Reinstallation may require resolving retained machine-wide settings.",
+        "Regional restrictions and vendor infrastructure dependency apply. For outgoing connections use gesu/TeamViewer instead; for attended support use gesu/TeamViewer-QuickSupport."
+    ],
+    "architecture": {
+        "32bit": {
+            "url": "https://download.teamviewer.com/download/version_15x/update/Update_msi_Host_15.84.8.zip",
+            "hash": "8a33e0e6604024517f27975dcb830e1e928d8fd9c512b5ea37c4a83185aef481"
+        },
+        "64bit": {
+            "url": "https://download.teamviewer.com/download/version_15x/update/Update_msi_Host_15.84.8_x64.zip",
+            "hash": "a0f8c389330201944482e4009f5075ddd0deadeafafca5635a8c5e187ca0bdd8"
+        },
+        "arm64": {
+            "url": "https://download.teamviewer.com/download/version_15x/update/Update_msi_Host_15.84.8_arm64.zip",
+            "hash": "75d4c306f55e0c75a253091a2d3e76c31693351b83d64f14a22e900095a1df2b"
+        }
+    },
+    "pre_install": [
+        "if (!$global -or !(is_admin)) { error 'TeamViewer installs a machine-wide service. Run scoop install -g gesu/TeamViewer-Host from elevated native PowerShell.'; break }",
+        "if ((installed 'TeamViewer' $false) -or (installed 'TeamViewer' $true) -or (installed 'TeamViewer-Portable' $false) -or (installed 'TeamViewer-Portable' $true)) { error 'Remove the other TeamViewer edition before installing Host.'; break }",
+        "$bucketDir = if ($bucket) { Find-BucketDirectory -Name $bucket -Root } else { $null }",
+        "$helper = if ($bucketDir) { Join-Path $bucketDir 'scripts\\teamviewer-host\\Manage-TeamViewer-Host.ps1' } else { $null }",
+        "if (!$helper -or !(Test-Path -LiteralPath $helper -PathType Leaf)) { error 'The TeamViewer management script is missing. Restore the gesu bucket and try again.'; break }",
+        "Copy-Item -LiteralPath $helper -Destination \"$dir\\Manage-TeamViewer-Host.ps1\" -Force -ErrorAction Stop",
+        "try { & \"$dir\\Manage-TeamViewer-Host.ps1\" -Action 'CheckInstall' -Operation $cmd -Architecture $ProcessorArchitecture -Version $manifest.version } catch { error ($_.Exception.Message -replace [regex]::Escape($env:USERPROFILE), '%USERPROFILE%'); break }"
+    ],
+    "installer": {
+        "script": [
+            "try { & \"$dir\\Manage-TeamViewer-Host.ps1\" -Action 'Install' -Operation $cmd -Architecture $ProcessorArchitecture -Version $manifest.version } catch { error ($_.Exception.Message -replace [regex]::Escape($env:USERPROFILE), '%USERPROFILE%'); break }"
+        ]
+    },
+    "pre_uninstall": [
+        "if (!$global -or !(is_admin)) { error 'TeamViewer requires elevated native PowerShell for update or uninstall.'; break }",
+        "if (!(Test-Path -LiteralPath \"$dir\\Manage-TeamViewer-Host.ps1\" -PathType Leaf)) { error 'The installed TeamViewer management script is missing. Do not remove the service manually without checking ownership.'; break }",
+        "try { & \"$dir\\Manage-TeamViewer-Host.ps1\" -Action 'PrepareRemove' -Operation $cmd -Architecture $ProcessorArchitecture -Version $manifest.version } catch { error ($_.Exception.Message -replace [regex]::Escape($env:USERPROFILE), '%USERPROFILE%'); break }"
+    ],
+    "uninstaller": {
+        "script": [
+            "if ($cmd -eq 'uninstall') { try { & \"$dir\\Manage-TeamViewer-Host.ps1\" -Action 'Remove' -Operation $cmd -Architecture $ProcessorArchitecture -Version $manifest.version } catch { error ($_.Exception.Message -replace [regex]::Escape($env:USERPROFILE), '%USERPROFILE%'); break } }"
+        ]
+    },
+    "shortcuts": [
+        [
+            "TeamViewer-Host.cmd",
+            "TeamViewer Host"
+        ]
+    ],
+    "checkver": {
+        "url": "https://www.teamviewer.com/en/download/portal/windows/",
+        "useragent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/101.0.4951.26 Safari/537.36",
+        "regex": "Current version[^\\d]*([\\d.]+)</span>"
+    },
+    "autoupdate": {
+        "architecture": {
+            "32bit": {
+                "url": "https://download.teamviewer.com/download/version_15x/update/Update_msi_Host_$version.zip"
+            },
+            "64bit": {
+                "url": "https://download.teamviewer.com/download/version_15x/update/Update_msi_Host_$version_x64.zip"
+            },
+            "arm64": {
+                "url": "https://download.teamviewer.com/download/version_15x/update/Update_msi_Host_$version_arm64.zip"
+            }
+        }
+    }
+}

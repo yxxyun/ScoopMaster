@@ -1,0 +1,80 @@
+{
+    "version": "1.7.6",
+    "description": "Ultra-light native desktop client for Meta Muse (muse.ai) with isolated multi-account switching, quota handoff, E2EE mobile sync and group chat.",
+    "homepage": "https://github.com/lucaisgrowing/muse-switcher",
+    "license": "MIT",
+    "notes": [
+        "Accounts, settings, skills and per-account browser profiles are kept in %APPDATA%\\MuseSwitcher, linked to '$persist_dir\\AppData\\Roaming\\MuseSwitcher'.",
+        "The main window's WebView2 profile is linked from '<install dir>\\muse-switcher.exe.WebView2' to '$persist_dir\\WebView2' so it survives updates.",
+        "The built-in updater downloads and runs the vendor installer, which would add a second per-user copy outside Scoop. Turn off 'auto check updates' in Settings and update with 'scoop update muse-switcher' instead of the in-app update button.",
+        "This build is not Authenticode-signed; SmartScreen may warn on first run.",
+        "Requires the Microsoft Edge WebView2 Runtime, which is preinstalled on Windows 10 and 11."
+    ],
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/lucaisgrowing/muse-switcher/releases/download/v1.7.6/Muse-Switcher-1.7.6-Windows-x64-setup.exe#/dl.7z",
+            "hash": "b3887590d21d981d77796eed07fff40c12453862ff2789aecbaf017fe8098471"
+        }
+    },
+    "pre_install": [
+        "Remove-Item \"$dir\\`$PLUGINSDIR\" -Recurse -Force -ErrorAction SilentlyContinue",
+        "Remove-Item \"$dir\\uninstall.exe\" -Force -ErrorAction SilentlyContinue"
+    ],
+    "bin": "muse-switcher.exe",
+    "shortcuts": [
+        [
+            "muse-switcher.exe",
+            "Muse Switcher"
+        ]
+    ],
+    "post_install": [
+        "$dirs = @(",
+        "    @(\"$env:APPDATA\\MuseSwitcher\", \"$persist_dir\\AppData\\Roaming\\MuseSwitcher\"),",
+        "    @(\"$dir\\muse-switcher.exe.WebView2\", \"$persist_dir\\WebView2\")",
+        ")",
+        "foreach ($pair in $dirs) {",
+        "    $source, $target = $pair",
+        "    if (!(Test-Path -LiteralPath $target)) { New-Item -ItemType Directory -Path $target -Force | Out-Null }",
+        "    if (Test-Path -LiteralPath $source) {",
+        "        $item = Get-Item -LiteralPath $source -Force",
+        "        if ($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) { continue }",
+        "        $entries = @(Get-ChildItem -LiteralPath $source -Force)",
+        "        if ($entries.Count -gt 0) {",
+        "            if (@(Get-ChildItem -LiteralPath $target -Force).Count -eq 0) {",
+        "                $entries | Copy-Item -Destination $target -Recurse -Force -ErrorAction Stop",
+        "            } else {",
+        "                $backup = \"$source.original-$(Get-Date -Format 'yyyyMMddHHmmss')\"",
+        "                Move-Item -LiteralPath $source -Destination $backup -ErrorAction Stop",
+        "            }",
+        "        }",
+        "    }",
+        "    if (Test-Path -LiteralPath $source) { Remove-Item -LiteralPath $source -Recurse -Force -ErrorAction Stop }",
+        "    New-DirectoryJunction $source $target | Out-Null",
+        "}"
+    ],
+    "pre_uninstall": [
+        "if ($cmd -ne 'uninstall') { return }",
+        "Get-Process -Name 'muse-switcher' -ErrorAction SilentlyContinue | ForEach-Object { $_.CloseMainWindow() | Out-Null }",
+        "Start-Sleep -Milliseconds 1500",
+        "Get-Process -Name 'muse-switcher' -ErrorAction SilentlyContinue | Stop-Process -Force",
+        "function Remove-MuseJunction($source, $target) {",
+        "    $item = Get-Item -LiteralPath $source -Force -ErrorAction SilentlyContinue",
+        "    if (-not $item -or $item.LinkType -ne 'Junction') { return }",
+        "    $current = @($item.Target)[0]",
+        "    $resolved = Get-Item -LiteralPath $current -Force -ErrorAction SilentlyContinue",
+        "    if ($resolved) { $current = $resolved.FullName }",
+        "    $expected = Get-Item -LiteralPath $target -Force -ErrorAction SilentlyContinue",
+        "    if ($expected -and $current -eq $expected.FullName) { $item.Delete() }",
+        "}",
+        "Remove-MuseJunction \"$env:APPDATA\\MuseSwitcher\" \"$persist_dir\\AppData\\Roaming\\MuseSwitcher\"",
+        "Remove-MuseJunction \"$dir\\muse-switcher.exe.WebView2\" \"$persist_dir\\WebView2\""
+    ],
+    "checkver": "github",
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/lucaisgrowing/muse-switcher/releases/download/v$version/Muse-Switcher-$version-Windows-x64-setup.exe#/dl.7z"
+            }
+        }
+    }
+}

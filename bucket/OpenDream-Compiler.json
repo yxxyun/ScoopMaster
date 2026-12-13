@@ -1,0 +1,86 @@
+{
+    "version": "20261207.1843",
+    "description": "OpenDream's DMCompiler: compiles games written in BYOND's DM language for the OpenDream server (an open-source reimplementation of BYOND). Rolling build of upstream's main branch.",
+    "homepage": "https://github.com/OpenDreamProject/OpenDream",
+    "license": {
+        "identifier": "MIT",
+        "url": "https://github.com/OpenDreamProject/OpenDream/blob/HEAD/LICENSE"
+    },
+    "notes": [
+        "Command: DMCompiler (DMCompiler mygame.dme writes mygame.json for opendream-server).",
+        "OpenDream publishes no versions: the version is the time of the build on its rolling 'latest' release.",
+        "Needs the .NET 10 runtime: scoop install -g gesu/DotNet-Desktop-10 (elevated; global-only, so suggested).",
+        "More: https://github.com/ges4/bucket/blob/HEAD/docs/packages/opendream-compiler.md"
+    ],
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/OpenDreamProject/OpenDream/releases/download/latest/DMCompiler_win-x64.tar.gz",
+            "hash": "a74fc5aae9ab91b5c60293a576eedd672d8c8b2d1f27593cd14729508e3bc813"
+        }
+    },
+    "extract_dir": "DMCompiler_win-x64",
+    "suggest": {
+        ".NET 10 runtime": "gesu/DotNet-Desktop-10",
+        "OpenDream server": "gesu/OpenDream-Server"
+    },
+    "pre_install": [
+        "# OpenDream is a framework-dependent .NET 10 build (Microsoft.NETCore.App 10.0).",
+        "$rt = @(\"$env:ProgramFiles\\dotnet\\shared\\Microsoft.NETCore.App\\*\") | Get-Item -ErrorAction SilentlyContinue | Where-Object { [version]($_.Name -replace '-.*') -ge [version]'10.0' }",
+        "if (!$rt) { warn \"$app needs the .NET 10 runtime, which was not found in %ProgramFiles%\\dotnet. Install it from an elevated shell: scoop install -g gesu/DotNet-Desktop-10\" }",
+        "# Other copies of these commands (scripts/common/Find-CommandConflict.ps1): another Scoop app with the same",
+        "# shims stops a fresh install, since installing or removing either one breaks the other; a copy installed",
+        "# without Scoop only gets a warning: both work, and whichever comes first on the PATH answers.",
+        "if ($cmd -eq 'install') {",
+        "  $bucketDir = if ($bucket) { Find-BucketDirectory -Name $bucket -Root } else { $null }",
+        "  $finder = if ($bucketDir) { Join-Path $bucketDir 'scripts\\common\\Find-CommandConflict.ps1' } else { $null }",
+        "  if ($finder -and (Test-Path -LiteralPath $finder)) {",
+        "    $found = @(& $finder -App $app -Command 'DMCompiler' -ShimDir \"$scoopdir\\shims\", \"$globaldir\\shims\")",
+        "    $owners = @($found | Where-Object Kind -eq 'Scoop' | ForEach-Object Owner | Select-Object -Unique)",
+        "    if ($owners) {",
+        "      $list = $owners -join ', '",
+        "      error \"$app conflicts with $list, which is installed and owns the same commands (DMCompiler). Run 'scoop uninstall $list' first. Scoop has already downloaded and unpacked ${app}: run 'scoop uninstall $app' or simply install again, which cleans that up.\"",
+        "      break",
+        "    }",
+        "    foreach ($copy in @($found | Where-Object Kind -eq 'Outside')) {",
+        "      $where = $copy.Path -replace [regex]::Escape($env:USERPROFILE), '%USERPROFILE%'",
+        "      warn \"Another $($copy.Command) is on the PATH, installed without Scoop: $where. Both work; whichever comes first on the PATH answers '$($copy.Command)'. Remove that copy if you want this one to answer.\"",
+        "    }",
+        "  }",
+        "}",
+        "# The tools are console programs that exit at once, so the Scoop Apps shortcut opens this micro-launcher.",
+        "$lines = @(",
+        "  '@ECHO OFF',",
+        "  ':: OpenDream DMCompiler: shows what the commands do and how to run them, then waits for a key.',",
+        "  ':: Written by the gesu Scoop bucket at install time.',",
+        "  'ECHO OpenDream DMCompiler: compiles DM code (.dme) for the OpenDream server, not for BYOND.',",
+        "  'ECHO.',",
+        "  'ECHO   DMCompiler mygame.dme',",
+        "  'ECHO       Writes mygame.json next to it; run it with: opendream-server mygame.json',",
+        "  'ECHO.',",
+        "  'ECHO Options: https://github.com/OpenDreamProject/OpenDream/wiki/Compiler-Options',",
+        "  'ECHO.',",
+        "  'PAUSE',",
+        "  ''",
+        ")",
+        "[IO.File]::WriteAllText(\"$dir\\OpenDream-Compiler.cmd\", ($lines -join \"`r`n\"))"
+    ],
+    "bin": "DMCompiler.exe",
+    "shortcuts": [
+        [
+            "OpenDream-Compiler.cmd",
+            "OpenDream DMCompiler"
+        ]
+    ],
+    "checkver": {
+        "url": "https://api.github.com/repos/OpenDreamProject/OpenDream/releases/tags/latest",
+        "regex": "\"name\":\\s*\"DMCompiler_win-x64\\.tar\\.gz\"[\\s\\S]*?\"updated_at\":\\s*\"(?<y>\\d{4})-(?<m>\\d\\d)-(?<d>\\d\\d)T(?<hh>\\d\\d):(?<mm>\\d\\d)",
+        "replace": "${y}${m}${d}.${hh}${mm}"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/OpenDreamProject/OpenDream/releases/download/latest/DMCompiler_win-x64.tar.gz"
+            }
+        }
+    }
+}

@@ -1,0 +1,84 @@
+{
+    "version": "2.18.0.alpha",
+    "description": "StrongDMM: a fast map editor for BYOND (.dmm maps of a .dme environment) with TGM support and a built-in map merger, layer filters, a screenshot tool and a variables editor.",
+    "homepage": "https://github.com/SpaiR/StrongDMM",
+    "license": {
+        "identifier": "GPL-3.0-only",
+        "url": "https://github.com/SpaiR/StrongDMM/blob/HEAD/LICENSE"
+    },
+    "notes": [
+        "StrongDMM updates itself by default (Preferences > Application > Auto Update), which replaces the exe in the",
+        "version folder until the next 'scoop update'. Turn Auto Update off and update with 'scoop update StrongDMM'.",
+        "Settings, layout, logs and map backups live in %APPDATA%\\StrongDMM (fixed in the program, not in persist).",
+        "",
+        "Optional: list StrongDMM under 'Open with' for .dme and .dmm (the defaults stay as they are). In cmd:",
+        "  reg import \"%USERPROFILE%\\scoop\\apps\\StrongDMM\\current\\install-associations.reg\"",
+        "In PowerShell:",
+        "  reg import \"$env:USERPROFILE\\scoop\\apps\\StrongDMM\\current\\install-associations.reg\"",
+        "More: https://github.com/ges4/bucket/blob/HEAD/docs/packages/strongdmm.md"
+    ],
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/SpaiR/StrongDMM/releases/download/v2.18.0.alpha/strongdmm-v2.18.0.alpha-x86_64-pc-windows-gnu.exe#/StrongDMM.exe",
+            "hash": "5960eb375814beb18f150cd34f99ff6d0f74601cdd66c9bfc09c67e14ed09efb"
+        }
+    },
+    "suggest": {
+        "BYOND": "gesu/BYOND"
+    },
+    "post_install": [
+        "# Optional file association templates (scripts/strongdmm), aimed at 'current' so they survive",
+        "# 'scoop update' and 'scoop cleanup'; HKLM for a global install. Nothing is imported here.",
+        "$templates = Join-Path (Find-BucketDirectory -Name $bucket -Root) 'scripts\\strongdmm'",
+        "$appDir = (Join-Path (Split-Path $dir) 'current') -replace '\\\\', '\\\\'",
+        "Get-ChildItem -LiteralPath $templates -Filter '*.reg' -File -ErrorAction SilentlyContinue | ForEach-Object {",
+        "    $content = Get-Content -LiteralPath $_.FullName -Encoding utf8",
+        "    if ($global) { $content = $content -replace 'HKEY_CURRENT_USER', 'HKEY_LOCAL_MACHINE' }",
+        "    $content -replace '\\{\\{app_dir\\}\\}', $appDir | Set-Content -LiteralPath (Join-Path $dir $_.Name) -Encoding unicode",
+        "}"
+    ],
+    "pre_uninstall": [
+        "# 'scoop update' and 'scoop uninstall' stop here, before anything is removed, if StrongDMM is running",
+        "# (scripts/common/Test-AppBusy.ps1).",
+        "$busyCheck = Join-Path (Find-BucketDirectory -Name $bucket -Root) 'scripts\\common\\Test-AppBusy.ps1'",
+        "if (!(Test-Path -LiteralPath $busyCheck)) { warn \"Cannot check whether StrongDMM is running: '$($busyCheck -replace [regex]::Escape($env:USERPROFILE), '%USERPROFILE%')' is missing.\"; return }",
+        "$busy = @(& $busyCheck -ProcessName 'StrongDMM')",
+        "if ($busy) { error \"StrongDMM is running. Close it and try again:`n  $($busy -join \"`n  \")\"; break }"
+    ],
+    "uninstaller": {
+        "script": [
+            "# Only on 'scoop uninstall': drop the associations if they were imported.",
+            "if ($cmd -ne 'uninstall') { return }",
+            "$hive = if ($global) { 'HKEY_LOCAL_MACHINE' } else { 'HKEY_CURRENT_USER' }",
+            "if ((Test-Path -LiteralPath \"Registry::$hive\\Software\\Classes\\StrongDMM.Scoop.dmm\") -and (Test-Path -LiteralPath \"$dir\\uninstall-associations.reg\")) {",
+            "    reg import \"$dir\\uninstall-associations.reg\" *> $null",
+            "}"
+        ]
+    },
+    "bin": [
+        [
+            "StrongDMM.exe",
+            "strongdmm"
+        ]
+    ],
+    "shortcuts": [
+        [
+            "StrongDMM.exe",
+            "StrongDMM"
+        ]
+    ],
+    "checkver": {
+        "github": "https://github.com/SpaiR/StrongDMM",
+        "regex": "/releases/tag/v([\\w.]+)"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/SpaiR/StrongDMM/releases/download/v$version/strongdmm-v$version-x86_64-pc-windows-gnu.exe#/StrongDMM.exe",
+                "hash": {
+                    "url": "https://github.com/SpaiR/StrongDMM/releases/download/v$version/strongdmm-v$version-x86_64-pc-windows-gnu.exe.sha256"
+                }
+            }
+        }
+    }
+}

@@ -1,39 +1,145 @@
 {
-    "$schema": "https://raw.githubusercontent.com/ScoopInstaller/Scoop/master/schema.json",
-    "version": "516.1656",
-    "description": "BYOND is a free software suite for creating and playing online games. (Beta version)",
-    "homepage": "https://secure.byond.com",
-    "license": "Proprietary",
-    "url": "https://www.byond.com/download/build/516/516.1656_byond.zip",
-    "hash": "04cb90fd5fc4eeef4129f80868bfe94c43a05f9bc9367dd1953daa5f43abc780",
-    "extract_dir": "byond",
-    "bin": "bin\\byond.exe",
-    "notes": "This relies on the normal BYOND package, to avoid conflicting persistent data, as you cannot have separate BYOND userdirs for stable and beta versions.",
-    "suggest": {
-        "vcredist": "extras/vcredist"
+    "version": "516.1689",
+    "description": "BYOND beta: the newest build BYOND publishes, the beta while there is one and the stable release otherwise. Client (Dream Seeker), server (Dream Daemon) and compiler (Dream Maker) for BYOND games such as Space Station 13. Portable, user folder in persist.",
+    "homepage": "https://www.byond.com/",
+    "license": {
+        "identifier": "Freeware",
+        "url": "https://www.byond.com/TOS"
     },
+    "notes": [
+        "One BYOND package of this bucket at a time (BYOND-512 to BYOND-516, BYOND-Beta): every BYOND version",
+        "shares one user folder and the byond:// links. The user folder (keys, pager settings, savefiles, cache) is persisted:",
+        "  cmd:        %USERPROFILE%\\scoop\\persist\\BYOND-Beta\\data",
+        "  PowerShell: $env:USERPROFILE\\scoop\\persist\\BYOND-Beta\\data",
+        "HKCU\\Software\\Dantom\\BYOND\\userpath points there; 'scoop uninstall' restores the previous value.",
+        "A fresh install copies an existing user folder (Documents\\BYOND or another BYOND package's) in, without the cache.",
+        "",
+        "Needs the Visual C++ v14 runtime (x86), the DirectX 9 extras (d3dx9_43.dll) and a WebView2 runtime:",
+        "  scoop install -g gesu/VCRedist-14 gesu/DirectX-June2010 gesu/WebView2-Runtime",
+        "",
+        "File associations (.dm, .dmb, .dme, .dmf, .dmi, .dmm, .dms, .byond) and byond:// links are not set by default.",
+        "In cmd:",
+        "  reg import \"%USERPROFILE%\\scoop\\apps\\BYOND-Beta\\current\\install-associations.reg\"",
+        "In PowerShell:",
+        "  reg import \"$env:USERPROFILE\\scoop\\apps\\BYOND-Beta\\current\\install-associations.reg\"",
+        "'scoop uninstall' removes them again.",
+        "",
+        "BYOND_SYSTEM points to this BYOND (current), so tools such as auxtools find it without --byond.",
+        "",
+        "Update with 'scoop update BYOND-Beta', not with the pager's 'Pending Updates'.",
+        "More: https://github.com/ges4/bucket/blob/HEAD/docs/packages/byond-beta.md"
+    ],
+    "url": "https://www.byond.com/download/build/516/516.1689_byond.zip",
+    "hash": "71f2c5126acca0740832e72d739282696583095969953bfb840fcc476149ccce",
+    "extract_dir": "byond",
+    "suggest": {
+        "Visual C++ v14 runtime": "gesu/VCRedist-14",
+        "DirectX 9 extras": "gesu/DirectX-June2010",
+        "WebView2 runtime": "gesu/WebView2-Runtime"
+    },
+    "pre_install": [
+        "# Shared steps of the BYOND packages (scripts/byond/Byond.ps1): on a fresh install, stop if another BYOND",
+        "# package or upstream's installed BYOND is there, and warn about missing runtimes; then copy an existing",
+        "# user folder into the empty persisted one (per-user installs).",
+        "$tool = Join-Path (Find-BucketDirectory -Name $bucket -Root) 'scripts\\byond\\Byond.ps1'",
+        "if (!(Test-Path -LiteralPath $tool)) { error \"'$($tool -replace [regex]::Escape($env:USERPROFILE), '%USERPROFILE%')' is missing: run 'scoop update' to refresh the gesu bucket and try again.\"; break }",
+        "$steps = if ($cmd -eq 'install') { 'Check', 'Migrate' } else { @('Migrate') }",
+        "$messages = @(foreach ($step in $steps) {",
+        "    & $tool -Action $step -App $app -PersistDir $persist_dir -AppsDir \"$scoopdir\\apps\", \"$globaldir\\apps\" -Runtime VC14, D3DX9, WebView2 -Global:$global",
+        "})",
+        "$messages | ForEach-Object { if ($_.Level -eq 'error') { error $_.Text } elseif ($_.Level -eq 'warn') { warn $_.Text } else { info $_.Text } }",
+        "if ($messages | Where-Object Level -eq 'error') { break }"
+    ],
+    "post_install": [
+        "# Point BYOND's user folder to persist (per-user installs) and write the optional file association",
+        "# templates (scripts/byond), aimed at 'current' so they survive 'scoop update' and 'scoop cleanup'.",
+        "$tool = Join-Path (Find-BucketDirectory -Name $bucket -Root) 'scripts\\byond\\Byond.ps1'",
+        "$templates = Split-Path $tool",
+        "$messages = @(",
+        "    & $tool -Action Register -App $app -PersistDir $persist_dir -Global:$global",
+        "    & $tool -Action Templates -App $app -Dir $dir -TemplateDir $templates -Global:$global",
+        ")",
+        "$messages | ForEach-Object { if ($_.Level -eq 'error') { error $_.Text } elseif ($_.Level -eq 'warn') { warn $_.Text } else { info $_.Text } }"
+    ],
+    "pre_uninstall": [
+        "# 'scoop update' and 'scoop uninstall' stop here, before anything is removed, if BYOND is running",
+        "# (scripts/common/Test-AppBusy.ps1). The pager often runs in the tray.",
+        "$busyCheck = Join-Path (Find-BucketDirectory -Name $bucket -Root) 'scripts\\common\\Test-AppBusy.ps1'",
+        "if (!(Test-Path -LiteralPath $busyCheck)) { warn \"Cannot check whether BYOND is running: '$($busyCheck -replace [regex]::Escape($env:USERPROFILE), '%USERPROFILE%')' is missing.\"; return }",
+        "$busy = @(& $busyCheck -ProcessName 'byond', 'dreamseeker', 'dreammaker', 'dreamdaemon', 'dm', 'dd')",
+        "if ($busy) { error \"BYOND is running (check the tray for the pager). Close it and try again:`n  $($busy -join \"`n  \")\"; break }"
+    ],
+    "uninstaller": {
+        "script": [
+            "# Only on 'scoop uninstall', not on update: drop the associations if they were imported, and give",
+            "# BYOND's userpath back.",
+            "if ($cmd -ne 'uninstall') { return }",
+            "$hive = if ($global) { 'HKEY_LOCAL_MACHINE' } else { 'HKEY_CURRENT_USER' }",
+            "if ((Test-Path -LiteralPath \"Registry::$hive\\Software\\Classes\\BYOND.Scoop.dmb\") -and (Test-Path -LiteralPath \"$dir\\uninstall-associations.reg\")) {",
+            "    reg import \"$dir\\uninstall-associations.reg\" *> $null",
+            "}",
+            "$tool = Join-Path (Find-BucketDirectory -Name $bucket -Root) 'scripts\\byond\\Byond.ps1'",
+            "if (!(Test-Path -LiteralPath $tool)) { warn 'scripts\\byond\\Byond.ps1 is missing: BYOND''s userpath (HKCU\\Software\\Dantom\\BYOND) still points to persist.'; return }",
+            "& $tool -Action Unregister -App $app -PersistDir $persist_dir -Global:$global | ForEach-Object { info $_.Text }"
+        ]
+    },
+    "bin": [
+        [
+            "bin\\dm.exe",
+            "dm"
+        ],
+        [
+            "bin\\dd.exe",
+            "byond-dd"
+        ],
+        [
+            "bin\\byond.exe",
+            "byond"
+        ],
+        [
+            "bin\\dreamseeker.exe",
+            "dreamseeker"
+        ],
+        [
+            "bin\\dreamdaemon.exe",
+            "dreamdaemon"
+        ],
+        [
+            "bin\\dreammaker.exe",
+            "dreammaker"
+        ]
+    ],
     "shortcuts": [
         [
             "bin\\byond.exe",
             "BYOND (Beta)"
         ],
         [
-            "bin\\dreamdaemon.exe",
-            "Dream Daemon (Beta)"
-        ],
-        [
             "bin\\dreamseeker.exe",
             "Dream Seeker (Beta)"
+        ],
+        [
+            "bin\\dreamdaemon.exe",
+            "Dream Daemon (Beta)"
         ],
         [
             "bin\\dreammaker.exe",
             "Dream Maker (Beta)"
         ]
     ],
+    "env_set": {
+        "BYOND_SYSTEM": "$dir"
+    },
+    "persist": "data",
     "checkver": {
-        "url": "https://secure.byond.com/download/version.txt",
-        "regex": "^(?<stable_major>[0-9]{3})\\.(?<stable_minor>[0-9]{4})[\\n\\r]{1,2}(?<beta_major>[0-9]{3})\\.(?<beta_minor>[0-9]{4})$",
-        "replace": "${beta_major}.${beta_minor}"
+        "script": [
+            "# version.txt has the stable build on its first line and, while there is a beta, the beta on its",
+            "# second. The last line is therefore the newest build, beta or not.",
+            "$text = (Invoke-WebRequest -Uri 'https://www.byond.com/download/version.txt' -UseBasicParsing).Content",
+            "$builds = @([regex]::Matches($text, '(?m)^\\s*(\\d{3}\\.\\d{4})\\s*$') | ForEach-Object { $_.Groups[1].Value })",
+            "if ($builds) { 'build ' + $builds[-1] }"
+        ],
+        "regex": "build ([\\d.]+)"
     },
     "autoupdate": {
         "url": "https://www.byond.com/download/build/$majorVersion/$version_byond.zip"
