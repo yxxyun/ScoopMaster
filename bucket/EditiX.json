@@ -1,0 +1,74 @@
+{
+    "version": "2027.270826",
+    "description": "XML editor with XSLT debugger, visual XSD schema editor, XQuery, XSL-FO, JSON and an optional local LLM assistant.",
+    "homepage": "https://www.editix.com/",
+    "license": {
+        "identifier": "GPL-3.0-or-later",
+        "url": "https://github.com/AlexandreBrillant/Editix-xml-editor/blob/HEAD/LICENSE-GPL3"
+    },
+    "notes": [
+        "EditiX needs Java 8 or newer with javaw on the PATH.",
+        "With Scoop: scoop bucket add java; scoop install java/temurin-jre",
+        "",
+        "Settings, recent files and projects live in %USERPROFILE%\\editix, outside the Scoop folder:",
+        "they survive updates and are kept on uninstall. A copy installed without Scoop uses the same folder.",
+        "",
+        "The shortcut starts EditiX through javaw (EditiX.cmd), so no console window stays open.",
+        "To see Java's error output, run run.bat from %USERPROFILE%\\scoop\\apps\\EditiX\\current instead."
+    ],
+    "suggest": {
+        "JRE": "java/temurin-jre"
+    },
+    "url": "https://www.editix.com/download/editix2027.zip",
+    "hash": "86691125f7338271098dc5d1c77263b1fcd9353adedce3b544f8f7471a1b95bf",
+    "extract_dir": "editix2027-binary",
+    "pre_install": [
+        "# Install and update stop while EditiX runs: it runs in javaw.exe from the Java folder,",
+        "# which Scoop's own 'is it running' check does not see.",
+        "$running = Get-CimInstance Win32_Process -Filter \"Name = 'java.exe' OR Name = 'javaw.exe'\" -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -match 'com\\.japisoft\\.editix' }",
+        "if ($running) { error \"EditiX is running (Java process $($running[0].ProcessId)). Close it and try again.\"; break }",
+        "",
+        "# Older EditiX releases came with a Windows installer. Both copies would share %USERPROFILE%\\editix.",
+        "if ($cmd -eq 'install' -and $env:GESU_ALLOW_EXISTING -ne '1') {",
+        "  $roots = 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall', 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall', 'HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall'",
+        "  $other = Get-ChildItem $roots -ErrorAction SilentlyContinue | Get-ItemProperty -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -match '^EditiX' } | Select-Object -First 1",
+        "  if ($other) {",
+        "    $where = \"$($other.InstallLocation)\" -replace [regex]::Escape($env:USERPROFILE), '%USERPROFILE%'",
+        "    error \"$($other.DisplayName) is already installed without Scoop ($where). Uninstall it first (Settings > Apps, or BCU); settings in %USERPROFILE%\\editix are kept. Or set `$env:GESU_ALLOW_EXISTING = '1' to keep both copies side by side. This failed install is cleaned up by the next 'scoop install', or by 'scoop uninstall EditiX'.\"",
+        "    break",
+        "  }",
+        "}",
+        "",
+        "# Launcher: the same command line as upstream's run.bat, but through javaw and from the app folder,",
+        "# so the shortcut opens no console window. Built from run.bat, so a changed classpath follows.",
+        "$run = Get-Content \"$dir\\run.bat\" | Where-Object { $_ -match '^(set CLASSPATH|java )' }",
+        "$run = $run -replace '^java ', 'START \"\" javaw ' -replace '^set ', 'SET ' -replace '%1$', '%*'",
+        "Set-Content \"$dir\\EditiX.cmd\" (@('@ECHO OFF', ':: EditiX launcher written by the gesu Scoop bucket (github.com/ges4/bucket).', 'PUSHD \"%~dp0\"') + $run + 'POPD') -Encoding Ascii",
+        "",
+        "# EditiX has no application icon of its own; use the bucket's.",
+        "$icon = Join-Path (Find-BucketDirectory -Name $bucket -Root) 'icons\\editix-alt.ico'",
+        "if (!(Test-Path -LiteralPath $icon)) { error \"Cannot copy the icon: '$($icon -replace [regex]::Escape($env:USERPROFILE), '%USERPROFILE%')' is missing.\"; break }",
+        "Copy-Item -LiteralPath $icon \"$dir\\EditiX.ico\""
+    ],
+    "pre_uninstall": [
+        "$running = Get-CimInstance Win32_Process -Filter \"Name = 'java.exe' OR Name = 'javaw.exe'\" -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -match 'com\\.japisoft\\.editix' }",
+        "if ($running) { error \"EditiX is running (Java process $($running[0].ProcessId)). Close it and try again.\"; break }"
+    ],
+    "shortcuts": [
+        [
+            "EditiX.cmd",
+            "EditiX",
+            "",
+            "EditiX.ico"
+        ]
+    ],
+    "checkver": {
+        "url": "https://www.editix.com/",
+        "regex": "Version (?<year>\\d{4}) - Build (?<build>\\d+)",
+        "replace": "${year}.${build}"
+    },
+    "autoupdate": {
+        "url": "https://www.editix.com/download/editix$matchYear.zip",
+        "extract_dir": "editix$matchYear-binary"
+    }
+}

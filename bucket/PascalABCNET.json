@@ -1,30 +1,107 @@
 {
-    "version": "3.11.1_3746",
-    "description": "IDE PascalABC.NET + Exercise book PT4. Some suggestions may not work.",
-    "homepage": "http://pascalabc.net/",
-    "license": "GPL-3.0-only",
-    "url": "http://pascalabc.net/downloads/PascalABCNETSetup.exe#/dl.7z",
-    "hash": "aaca8104286033c5ed8b93cebb9df2ec5d1b3f310d07c9cad377bfe9a2147bce",
-    "bin": "PascalABCNET.exe",
+    "version": "4.2.0.3992",
+    "description": "PascalABC.NET: Pascal for .NET with an IDE for teaching (form designer, checked tasks, Programming Taskbook PT4) and the pabcnetc command-line compiler. Classic .NET Framework edition; portable.",
+    "homepage": "https://pascalabc.net",
+    "license": {
+        "identifier": "LGPL-3.0-only",
+        "url": "https://github.com/pascalabcnet/pascalabcnet/blob/master/ReleaseGenerators/License_en.txt"
+    },
+    "notes": [
+        "Your programs, the samples and the IDE settings (PascalABCNET.ini) live in the persisted working folder:",
+        "  cmd:        %USERPROFILE%\\scoop\\persist\\PascalABCNET\\PABCWork.NET",
+        "  PowerShell: $env:USERPROFILE\\scoop\\persist\\PascalABCNET\\PABCWork.NET",
+        "The samples there are refreshed on every install and update: edit copies of them, not the originals.",
+        "Not done (upstream's installer does these): libraries in Lib are not put into the GAC and nothing is",
+        "precompiled with ngen (the first start is slower). .pas, .pys and .pabcproj files are not associated by",
+        "default; to open them with this PascalABC.NET (and get 'Compile' in their menu), execute:",
+        "In cmd:",
+        "  reg import \"%USERPROFILE%\\scoop\\apps\\PascalABCNET\\current\\install-associations.reg\"",
+        "In PowerShell:",
+        "  reg import \"$env:USERPROFILE\\scoop\\apps\\PascalABCNET\\current\\install-associations.reg\"",
+        "'scoop uninstall PascalABCNET' removes them again."
+    ],
+    "url": "https://pascalabc.net/downloads/PascalABCNETSetup.exe#/dl.7z",
+    "hash": "9becad62ba95656f416f91be5e2a985df89a11434eeb95171f6c7526cd3d8eb2",
+    "pre_install": [
+        "# A copy from upstream's installer can stay: it has its own folder and its own C:\\PABCWork.NET.",
+        "$roots = 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall', 'HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall'",
+        "$other = Get-ChildItem $roots -ErrorAction SilentlyContinue | Where-Object { $_.PSChildName -eq 'PascalABCNET' } | Select-Object -First 1",
+        "if ($other) {",
+        "    warn 'PascalABC.NET is also installed with upstream''s installer. Both copies work side by side; the Scoop copy uses its own working folder, and .pas files stay associated with the other copy.'",
+        "}",
+        "# NSIS setup unpacked by Scoop: drop the installer's own files, the GAC tool and the Russian .NET",
+        "# IntelliSense files meant for %WINDIR%.",
+        "Remove-Item -LiteralPath \"$dir\\`$PLUGINSDIR\", \"$dir\\`$WINDIR\", \"$dir\\gacutil.exe\", \"$dir\\gacutil.exe.config\", \"$dir\\gacutlrc.dll\" -Recurse -Force -ErrorAction SilentlyContinue",
+        "# The samples go to the working folder ($_1_ is upstream's C:\\PABCWork.NET). Keep a pristine copy",
+        "# in the app folder; post_install copies it into the persisted working folder.",
+        "Move-Item -LiteralPath \"$dir\\`$_1_\\Samples\" -Destination \"$dir\\Samples\" -Force",
+        "Remove-Item -LiteralPath \"$dir\\`$_1_\" -Recurse -Force -ErrorAction SilentlyContinue",
+        "New-Item -ItemType Directory -Path \"$dir\\PABCWork.NET\" -Force | Out-Null",
+        "# The IDE reads the working folder from pabcworknet.ini next to its exe; the whole file is the path,",
+        "# so it is written without a newline.",
+        "[System.IO.File]::WriteAllText(\"$dir\\pabcworknet.ini\", \"$dir\\PABCWork.NET\")"
+    ],
+    "post_install": [
+        "# Refresh upstream's samples in the working folder; the user's own files are left alone.",
+        "Copy-Item -LiteralPath \"$dir\\Samples\" -Destination \"$persist_dir\\PABCWork.NET\" -Recurse -Force",
+        "# Registry templates for the optional file associations (scripts/pascalabcnet), pointed at",
+        "# 'current' so they survive 'scoop update' and 'scoop cleanup'.",
+        "$templates = Join-Path (Find-BucketDirectory -Name $bucket -Root) 'scripts\\pascalabcnet'",
+        "if (!(Test-Path -LiteralPath $templates -PathType Container)) {",
+        "    warn \"Registry templates not found in '$($templates -replace [regex]::Escape($env:USERPROFILE), '%USERPROFILE%')', the file associations are unavailable.\"",
+        "    return",
+        "}",
+        "$appDir = (Join-Path (Split-Path $dir) 'current') -replace '\\\\', '\\\\'",
+        "Get-ChildItem -LiteralPath $templates -Filter '*.reg' -File | ForEach-Object {",
+        "    $content = Get-Content -LiteralPath $_.FullName -Encoding utf8",
+        "    if ($global) { $content = $content -replace 'HKEY_CURRENT_USER', 'HKEY_LOCAL_MACHINE' }",
+        "    $content -replace '\\{\\{app_dir\\}\\}', $appDir | Set-Content -LiteralPath \"$dir\\$($_.Name)\" -Encoding unicode",
+        "}"
+    ],
+    "pre_uninstall": [
+        "# 'scoop update' and 'scoop uninstall' stop here, before anything is removed, if the IDE or a program",
+        "# it started is running (scripts/common/Test-AppBusy.ps1).",
+        "$busyCheck = Join-Path (Find-BucketDirectory -Name $bucket -Root) 'scripts\\common\\Test-AppBusy.ps1'",
+        "if (!(Test-Path -LiteralPath $busyCheck)) { warn \"Cannot check whether PascalABC.NET is running: '$($busyCheck -replace [regex]::Escape($env:USERPROFILE), '%USERPROFILE%')' is missing.\"; return }",
+        "$busy = @(& $busyCheck -ProcessName 'PascalABCNET', 'pabcnetc', 'pabcnetcclear')",
+        "if ($busy) { error \"PascalABC.NET is running. Close it and try again:`n  $($busy -join \"`n  \")\"; break }"
+    ],
+    "uninstaller": {
+        "script": [
+            "# Only on 'scoop uninstall', not on update: drop the associations if they were imported.",
+            "if ($cmd -ne 'uninstall') { return }",
+            "if (Test-Path -LiteralPath \"$dir\\uninstall-associations.reg\") { reg import \"$dir\\uninstall-associations.reg\" *> $null }"
+        ]
+    },
+    "bin": [
+        "pabcnetc.exe",
+        "pabcnetcclear.exe"
+    ],
     "shortcuts": [
         [
             "PascalABCNET.exe",
             "PascalABC.NET"
         ]
     ],
-    "post_install": [
-        "Move-Item -Path \"$dir\\`$_1_\\Samples\" -Destination \"$dir\\`Samples\"",
-        "Remove-Item \"$dir\\`$PLUGINSDIR\", \"$dir\\Uninstall.exe\", \"$dir\\`$_1_\", \"$dir\\`$WINDIR\" -Recurse"
-    ],
+    "persist": "PABCWork.NET",
     "checkver": {
-        "url": "http://pascalabc.net/ssyilki-dlya-skachivaniya",
-        "regex": "\\(версия ([\\d.]+), сборка ([1-9]+)",
-        "replace": "$1_$2"
+        "script": [
+            "# The download URL has no version and upstream rebuilds it in place, and no page states the build",
+            "# number (Release/pabcversion.txt in the repository lags behind the published build), so read it",
+            "# from PascalABCNET.exe inside the setup.",
+            "$work = Join-Path ([System.IO.Path]::GetTempPath()) ('pabcnet-' + [guid]::NewGuid())",
+            "New-Item -ItemType Directory -Path $work | Out-Null",
+            "try {",
+            "    Invoke-WebRequest -Uri 'https://pascalabc.net/downloads/PascalABCNETSetup.exe' -OutFile \"$work\\setup.exe\" -UseBasicParsing",
+            "    & (Get-HelperPath -Helper 7zip) e \"$work\\setup.exe\" \"-o$work\" PascalABCNET.exe -y | Out-Null",
+            "    'version ' + (Get-Item -LiteralPath \"$work\\PascalABCNET.exe\").VersionInfo.FileVersion",
+            "} finally {",
+            "    Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue",
+            "}"
+        ],
+        "regex": "version ([\\d.]+)"
     },
     "autoupdate": {
-        "url": "http://pascalabc.net/downloads/PascalABCNETSetup.exe#/dl.7z",
-        "hash": {
-            "mode": "download"
-        }
+        "url": "https://pascalabc.net/downloads/PascalABCNETSetup.exe#/dl.7z"
     }
 }

@@ -1,0 +1,74 @@
+{
+    "version": "5.0.0",
+    "description": "Cosmopolitan C/C++ toolchain for building Actually Portable Executables for x86-64 and AArch64.",
+    "homepage": "https://github.com/jart/cosmopolitan",
+    "license": {
+        "identifier": "ISC",
+        "url": "https://github.com/jart/cosmopolitan/blob/HEAD/LICENSE"
+    },
+    "notes": [
+        "Commands: cosmocc, cosmoc++, cosmoar, cosmoranlib, cosmoinstall and cosmoaddr2line. Scoop Apps: cosmocc.",
+        "Uses Git for Windows (Git Bash) for the POSIX shell and utilities; the complete Cosmos userland is not installed.",
+        "The compiler's bin directory is added to PATH only inside its launchers. Generic GCC, make and Unix commands are not exported.",
+        "Use a Scoop root, working directory, temporary directory and compiler arguments without spaces. Prefer relative source/output paths.",
+        "The upstream archive includes GCC, Binutils and LLVM under their own licenses; see the bundled notices and README.",
+        "Windows support in this package is x64 only pending tests on other host architectures. Both x86-64 and AArch64 compilation targets are included.",
+        "Windows integration is not yet validated. Test a small C and C++ program in an isolated VM before using this package for production builds."
+    ],
+    "depends": "gesu/Git",
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/jart/cosmopolitan/releases/download/5.0.0/cosmocc-5.0.0.zip#/cosmocc.zip_",
+            "hash": "a452a98100902479a8f36eda9c2b5f99556784127799609b01bb4cffc345efe0"
+        }
+    },
+    "pre_install": [
+        "if (-not $bucket) { error 'Install cosmocc from the gesu bucket, not a standalone manifest: its extraction helper is required.'; break }",
+        "$bucketDir = Find-BucketDirectory -Name $bucket -Root",
+        "$finder = Join-Path $bucketDir 'scripts\\common\\Find-CommandConflict.ps1'",
+        "if ($cmd -eq 'install' -and (Test-Path -LiteralPath $finder)) {",
+        "    $found = @(& $finder -App $app -Command @('cosmocc', 'cosmoc++', 'cosmoar', 'cosmoranlib', 'cosmoinstall', 'cosmoaddr2line') -ShimDir \"$scoopdir\\shims\", \"$globaldir\\shims\")",
+        "    $owners = @($found | Where-Object Kind -eq 'Scoop' | ForEach-Object Owner | Select-Object -Unique)",
+        "    if ($owners) { error \"cosmocc conflicts with $($owners -join ', '), which owns compiler shims. Uninstall the conflicting Scoop package first. Scoop has already downloaded the archive; run 'scoop uninstall cosmocc' or install again to clean up.\"; break }",
+        "    foreach ($copy in @($found | Where-Object Kind -eq 'Outside')) {",
+        "        $where = $copy.Path -replace [regex]::Escape($env:USERPROFILE), '%USERPROFILE%'",
+        "        warn \"Another $($copy.Command) is on the PATH: $where. Whichever command comes first on PATH answers.\"",
+        "    }",
+        "}",
+        "$helper = Join-Path $bucketDir 'scripts\\cosmocc\\Install-Cosmocc.ps1'",
+        "if (-not (Test-Path -LiteralPath $helper -PathType Leaf)) { error 'The cosmocc extraction helper is missing. Update the gesu bucket and try again.'; break }",
+        "try {",
+        "    & $helper -Archive (Join-Path $dir 'cosmocc.zip_') -Destination $dir",
+        "} catch {",
+        "    $message = $_.Exception.Message -replace [regex]::Escape($env:USERPROFILE), '%USERPROFILE%'",
+        "    error \"cosmocc extraction failed: $message. Run 'scoop uninstall cosmocc' or retry the installation to clean up.\"",
+        "    break",
+        "}"
+    ],
+    "bin": [
+        "cosmocc.cmd",
+        "cosmoc++.cmd",
+        "cosmoar.cmd",
+        "cosmoranlib.cmd",
+        "cosmoinstall.cmd",
+        "cosmoaddr2line.cmd"
+    ],
+    "shortcuts": [
+        [
+            "cosmocc-info.cmd",
+            "cosmocc"
+        ]
+    ],
+    "checkver": "github",
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/jart/cosmopolitan/releases/download/$version/cosmocc-$version.zip#/cosmocc.zip_",
+                "hash": {
+                    "url": "https://api.github.com/repos/jart/cosmopolitan/releases/tags/$version",
+                    "regex": "\"name\"\\s*:\\s*\"cosmocc-$version\\.zip\"[\\s\\S]*?\"digest\"\\s*:\\s*\"sha256:($sha256)\""
+                }
+            }
+        }
+    }
+}

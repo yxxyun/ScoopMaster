@@ -1,0 +1,65 @@
+{
+    "version": "1.2.2",
+    "description": "Independent software understanding, modular testing and qualification workbench with optional ULVO integration",
+    "homepage": "https://github.com/Voidwalker-AT/UTAVO",
+    "license": "MIT",
+    "architecture": {
+        "64bit": {
+            "url": [
+                "https://github.com/Voidwalker-AT/UTAVO/releases/download/v1.2.2/UTAVO-v1.2.2-windows-x64-portable.zip",
+                "https://github.com/Voidwalker-AT/UTAVO/releases/download/v1.2.2/utavo-1.2.2-py3-none-any.whl"
+            ],
+            "hash": [
+                "560cab1c8cb4e15b6fd676e1ce4646ea59f232d22681a6530d1c04921bba0693",
+                "256b7926c8ed2ecc175e101f7a232fb9c7fa80d4c15b47cafa919a26594ada4d"
+            ]
+        }
+    },
+    "pre_install": [
+        "$py = $null",
+        "$pyCmd = Get-Command python -ErrorAction SilentlyContinue",
+        "if ($pyCmd) { $py = $pyCmd.Source }",
+        "if (-not $py) { throw 'UTAVO requires Python 3.11+ on PATH to provision its app-owned backend environment.' }",
+        "$venvDir = Join-Path $dir '.venv'",
+        "$venvPy = Join-Path $venvDir 'Scripts\\python.exe'",
+        "$whl = Join-Path $dir \"utavo-$version-py3-none-any.whl\"",
+        "if (-not (Test-Path $whl)) { throw \"Expected UTAVO wheel not found: $whl\" }",
+        "& $py -m venv --clear \"$venvDir\"",
+        "if ($LASTEXITCODE -ne 0) { throw 'Failed to create UTAVO app-owned virtual environment.' }",
+        "& $venvPy -m pip install --disable-pip-version-check --no-warn-script-location --force-reinstall \"$whl\"",
+        "if ($LASTEXITCODE -ne 0) { throw \"Failed to install UTAVO backend wheel $whl into app-owned venv.\" }",
+        "$venvExe = Join-Path $venvDir 'Scripts\\utavo.exe'",
+        "if (-not (Test-Path $venvExe)) { throw \"Expected UTAVO launcher not found in venv: $venvExe\" }",
+        "Copy-Item -Force \"$venvExe\" (Join-Path $dir 'utavo.exe')",
+        "Set-Content -Encoding Ascii (Join-Path $dir 'utavo.cmd') '@\"%~dp0.venv\\Scripts\\python.exe\" -m utavo %*'",
+        "$installedVer = (& (Join-Path $dir 'utavo.exe') --version 2>&1 | Out-String).Trim()",
+        "if ($LASTEXITCODE -ne 0 -or ($installedVer -notmatch [regex]::Escape($version))) { throw \"UTAVO backend version verification failed: got '$installedVer', expected '$version'.\" }"
+    ],
+    "bin": "utavo.exe",
+    "shortcuts": [
+        [
+            "utavo-desktop.exe",
+            "UTAVO Qualification Workbench"
+        ]
+    ],
+    "suggest": {
+        "ULVO (optional accelerated runtime provider)": "ulvo"
+    },
+    "checkver": {
+        "github": "https://github.com/Voidwalker-AT/UTAVO"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": [
+                    "https://github.com/Voidwalker-AT/UTAVO/releases/download/v$version/UTAVO-v$version-windows-x64-portable.zip",
+                    "https://github.com/Voidwalker-AT/UTAVO/releases/download/v$version/utavo-$version-py3-none-any.whl"
+                ]
+            }
+        },
+        "hash": {
+            "url": "https://github.com/Voidwalker-AT/UTAVO/releases/download/v$version/SHA256SUMS.txt"
+        }
+    }
+}
+

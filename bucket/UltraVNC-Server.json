@@ -1,0 +1,121 @@
+{
+    "version": "1.8.3.2",
+    "description": "UltraVNC remote desktop server, with optional manually configured Windows service. Global install only; incoming connections disabled initially.",
+    "homepage": "https://uvnc.com/",
+    "license": {
+        "identifier": "GPL-3.0-or-later",
+        "url": "https://github.com/ultravnc/UltraVNC/blob/HEAD/LICENSE"
+    },
+    "notes": [
+        "Global install only, from an elevated shell: scoop install -g gesu/UltraVNC-Server",
+        "No service, firewall rule, display driver or listener is activated during installation.",
+        "On first install, incoming VNC/HTTP/TLS listeners and file transfer are disabled in ultravnc.ini.",
+        "Open 'UltraVNC Server - Settings' from Scoop Apps as administrator; configure authentication and encryption before enabling access.",
+        "Do not expose VNC directly to the internet. Prefer a trusted VPN or restricted LAN.",
+        "Portable settings: %ProgramData%\\scoop\\persist\\UltraVNC-Server\\ultravnc.ini (default Scoop location).",
+        "Back up settings before uninstalling any existing UltraVNC server; no settings are imported automatically.",
+        "See the package page for optional service registration and required filesystem permission checks.",
+        "Do not use winvnc.exe -install: upstream registers an automatic-start service pointing to its own executable.",
+        "Before update/uninstall, close WinVNC and stop the package's service if registered.",
+        "Updates never restart a service automatically. Restart manually after checking the new version and configuration."
+    ],
+    "url": "https://uvnc.eu/download/1800/UltraVNC_1832.zip",
+    "hash": "8984e920169238de2a878ca3af71b7b8ac4feb3bbe295916dcd3ff1219456aad",
+    "architecture": {
+        "64bit": {
+            "extract_dir": "x64"
+        },
+        "32bit": {
+            "extract_dir": "x86"
+        }
+    },
+    "pre_install": [
+        "if (!(is_admin) -or !$global) { error 'UltraVNC-Server requires a global install from an elevated shell: scoop install -g gesu/UltraVNC-Server'; break }",
+        "$appRoot = Join-Path (appsdir $true) 'UltraVNC-Server'",
+        "$exe = Join-Path $appRoot 'current\\winvnc.exe'",
+        "$expected = '\"' + $exe + '\" -service'",
+        "$svcPath = (Get-ItemProperty -LiteralPath 'HKLM:\\SYSTEM\\CurrentControlSet\\Services\\uvnc_service' -Name ImagePath -ErrorAction SilentlyContinue).ImagePath",
+        "if ($svcPath -and ($svcPath -ne $expected -or $cmd -eq 'install')) { error \"An existing uvnc_service is registered. Remove the other service using its own uninstaller before proceeding. No service is taken over. Scoop has already downloaded and unpacked this package; run 'scoop uninstall -g UltraVNC-Server' or install again to clean up.\"; break }",
+        "$roots = 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall', 'HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall', 'HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall'",
+        "$other = Get-ChildItem -Path $roots -ErrorAction SilentlyContinue | Get-ItemProperty -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -like 'UltraVNC*' -and $_.DisplayName -notmatch '^UltraVNC\\s+(Viewer|Repeater|Launcher)\\b' } | Select-Object -First 1",
+        "if ($other -or (installed 'ultravnc')) { error \"An existing UltraVNC server or combined package is installed. Back up its configuration and uninstall that copy first. Scoop has already downloaded and unpacked this package; run 'scoop uninstall -g UltraVNC-Server' or install again to clean up.\"; break }",
+        "if (Get-Process -Name 'winvnc' -ErrorAction SilentlyContinue) { error \"WinVNC is running. Close it and stop any existing service before continuing. Scoop has already downloaded and unpacked this package; run 'scoop uninstall -g UltraVNC-Server' or install again to clean up.\"; break }",
+        "# Retain server DLLs, server languages, matching DSM plugin and capture engine; never install a driver.",
+        "foreach ($name in 'vncviewer.exe', 'repeater.exe', 'UVncVirtualDisplay64', 'UVncVirtualDisplay') {",
+        "  $item = Join-Path $dir $name",
+        "  if (Test-Path -LiteralPath $item) { Remove-Item -LiteralPath $item -Recurse -Force -ErrorAction Stop }",
+        "}",
+        "Get-ChildItem -LiteralPath (Join-Path $dir 'languages') -Filter 'vnclang_*.dll' -File -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction Stop",
+        "if (!(Test-Path -LiteralPath (Join-Path $dir 'ultravnc.portable'))) { New-Item -Path (Join-Path $dir 'ultravnc.portable') -ItemType File -ErrorAction Stop | Out-Null }",
+        "# Create an initial configuration before persist; Scoop restores existing settings on reinstall/update.",
+        "if (!(Test-Path -LiteralPath (Join-Path $dir 'ultravnc.ini'))) {",
+        "  @('[admin]', 'AuthRequired=1', 'ReverseAuthRequired=1', 'SocketConnect=0', 'HTTPConnect=0', 'EnableTLS=0', 'LoopbackOnly=1', 'AllowLoopback=1', 'FileTransferEnabled=0') | Set-Content -LiteralPath (Join-Path $dir 'ultravnc.ini') -Encoding ascii -ErrorAction Stop",
+        "}"
+    ],
+    "pre_uninstall": [
+        "if (!(is_admin) -or !$global) { error 'Run the global update/uninstall from an elevated shell.'; break }",
+        "$appRoot = Join-Path (appsdir $true) 'UltraVNC-Server'",
+        "$exe = Join-Path $appRoot 'current\\winvnc.exe'",
+        "$expected = '\"' + $exe + '\" -service'",
+        "$svcPath = (Get-ItemProperty -LiteralPath 'HKLM:\\SYSTEM\\CurrentControlSet\\Services\\uvnc_service' -Name ImagePath -ErrorAction SilentlyContinue).ImagePath",
+        "# Never stop a different installation's service.",
+        "if ($svcPath -eq $expected) {",
+        "  try {",
+        "    $svc = Get-Service -Name 'uvnc_service' -ErrorAction Stop",
+        "    if ($svc.Status -ne 'Stopped') { Stop-Service -Name 'uvnc_service' -ErrorAction Stop; $svc.WaitForStatus('Stopped', [TimeSpan]::FromSeconds(30)) }",
+        "  } catch { error 'Could not stop the package service. Stop uvnc_service manually before continuing.'; break }",
+        "} elseif ($svcPath -and $svcPath.IndexOf($appRoot + '\\', [StringComparison]::OrdinalIgnoreCase) -ge 0) {",
+        "  error 'uvnc_service uses a nonstandard path inside this package. Remove that registration manually before update/uninstall.'; break",
+        "}",
+        "if (Get-Process -Name 'winvnc' -ErrorAction SilentlyContinue) { error 'WinVNC is still running. Close the server tray window and stop its service before update/uninstall.'; break }"
+    ],
+    "uninstaller": {
+        "script": [
+            "if ($cmd -ne 'uninstall') { return }",
+            "$appRoot = Join-Path (appsdir $true) 'UltraVNC-Server'",
+            "$exe = Join-Path $appRoot 'current\\winvnc.exe'",
+            "$expected = '\"' + $exe + '\" -service'",
+            "$svcPath = (Get-ItemProperty -LiteralPath 'HKLM:\\SYSTEM\\CurrentControlSet\\Services\\uvnc_service' -Name ImagePath -ErrorAction SilentlyContinue).ImagePath",
+            "if ($svcPath -eq $expected) {",
+            "  sc.exe delete uvnc_service | Out-Null",
+            "  if ($LASTEXITCODE -ne 0) { throw 'Could not delete the package-owned uvnc_service. Remove it manually.' }",
+            "}"
+        ]
+    },
+    "bin": [
+        [
+            "winvnc.exe",
+            "ultravnc-server"
+        ]
+    ],
+    "shortcuts": [
+        [
+            "winvnc.exe",
+            "UltraVNC Server - Settings",
+            "-settings"
+        ],
+        [
+            "winvnc.exe",
+            "UltraVNC Server"
+        ]
+    ],
+    "persist": "ultravnc.ini",
+    "checkver": {
+        "url": "https://uvnc.com/downloads/ultravnc.html",
+        "script": [
+            "$page -match 'Latest release version: UltraVNC (?<version>[\\d.]+)'",
+            "$version = $matches.version",
+            "$cleanVersion = $version -replace '\\.'",
+            "$page -match 'href=\"(?<url>https://forum\\.uvnc\\.com/viewtopic\\.php\\?t=\\d+)\"'",
+            "$url = $matches.url",
+            "$page = Invoke-WebRequest -Uri $url -UseBasicParsing | Select-Object -ExpandProperty Content",
+            "$page -match \"href=`\"(?<url>https://uvnc\\.eu/download/.*/UltraVNC_$cleanVersion\\.zip)`\"\"",
+            "$url = $matches.url",
+            "Write-Output \"$version $url\""
+        ],
+        "regex": "(?<version>\\d+(?:\\.\\d+)+) https://uvnc\\.eu/download/(?<url>[^/]*)/"
+    },
+    "autoupdate": {
+        "url": "https://uvnc.eu/download/$matchUrl/UltraVNC_$cleanVersion.zip"
+    }
+}

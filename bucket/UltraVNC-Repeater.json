@@ -1,0 +1,97 @@
+{
+    "version": "1.8.3.2",
+    "description": "Standalone UltraVNC connection repeater with a web administration interface. Interactive user-mode only.",
+    "homepage": "https://uvnc.com/",
+    "license": {
+        "identifier": "GPL-3.0-or-later",
+        "url": "https://github.com/ultravnc/UltraVNC/blob/HEAD/LICENSE"
+    },
+    "notes": [
+        "Interactive user-mode only. No service, firewall rule or startup entry is created.",
+        "Starting Repeater opens network listeners; the upstream default ports are TCP 5901, 5500 and HTTP 80.",
+        "The HTTP administration interface is not HTTPS. Restrict inbound traffic BEFORE first launch;",
+        "do not expose the administration interface or an unrestricted relay to the internet.",
+        "On first launch the app creates settings2.txt and displays a random administrator password.",
+        "Keep that password private; the binary settings file contains it. Never create an empty settings2.txt.",
+        "Close Repeater completely (including its tray icon) before update/uninstall.",
+        "Settings and text/log files are copied to %USERPROFILE%\\scoop\\persist\\UltraVNC-Repeater",
+        "on update/uninstall and restored on the next install. This is a snapshot, not live persistence.",
+        "Back up current data separately before cleanup or a failed update. See the package page.",
+        "Do not use the upstream -install switch: service mode is not managed by this package."
+    ],
+    "url": "https://uvnc.eu/download/1800/UltraVNC_1832.zip",
+    "hash": "8984e920169238de2a878ca3af71b7b8ac4feb3bbe295916dcd3ff1219456aad",
+    "architecture": {
+        "64bit": {
+            "extract_dir": "x64"
+        },
+        "32bit": {
+            "extract_dir": "x86"
+        }
+    },
+    "pre_install": [
+        "if ($global) { error 'This interactive Repeater package requires a per-user installation. Run scoop install gesu/UltraVNC-Repeater without -g. The next install cleans up failed extraction.'; break }",
+        "if (Get-Service -Name 'repeater_service' -ErrorAction SilentlyContinue) { error 'An existing repeater_service is registered. Remove the other service with its own uninstaller first; the next install cleans up failed extraction.'; break }",
+        "if (Get-Process -Name 'repeater' -ErrorAction SilentlyContinue) { error 'A Repeater process is running. Close it completely before installing; the next install cleans up failed extraction.'; break }",
+        "$roots = 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall', 'HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall', 'HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall'",
+        "$other = Get-ChildItem -Path $roots -ErrorAction SilentlyContinue | Get-ItemProperty -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -like 'UltraVNC*' -and $_.DisplayName -notmatch '^UltraVNC\\s+(Viewer|Server|Launcher)\\b' } | Select-Object -First 1",
+        "if ($other -or (installed 'ultravnc')) { error 'An existing combined UltraVNC or Repeater installation was found. Back up its configuration and uninstall that copy first; the next install cleans up failed extraction.'; break }",
+        "# The official ZIP combines roles; retain only the standalone repeater.",
+        "if (!(Test-Path -LiteralPath (Join-Path $dir 'repeater.exe') -PathType Leaf)) { throw 'Expected repeater.exe is missing from the release archive.' }",
+        "Get-ChildItem -LiteralPath $dir -Force | Where-Object { $_.Name -ne 'repeater.exe' } | Remove-Item -Recurse -Force -ErrorAction Stop",
+        "# Restore only data, never an executable. A missing settings2.txt must remain missing on first run.",
+        "if (Test-Path -LiteralPath $persist_dir -PathType Container) {",
+        "  $config = Join-Path $persist_dir 'settings2.txt'",
+        "  if (Test-Path -LiteralPath $config) {",
+        "    if (!(Test-Path -LiteralPath $config -PathType Leaf) -or (Get-Item -LiteralPath $config).Length -lt 3176) { throw 'Saved Repeater settings2.txt is truncated or invalid. Back it up and resolve the problem before reinstalling.' }",
+        "  }",
+        "  Get-ChildItem -LiteralPath $persist_dir -File -Force | Where-Object { $_.Extension -in '.txt', '.log' } | Copy-Item -Destination $dir -Force -ErrorAction Stop",
+        "}"
+    ],
+    "pre_uninstall": [
+        "if (Get-Service -Name 'repeater_service' -ErrorAction SilentlyContinue) { error 'A repeater_service exists. Remove its registration with the appropriate uninstaller before continuing. Scoop will not modify it.'; break }",
+        "$busyCheck = Join-Path (Find-BucketDirectory -Name $bucket -Root) 'scripts\\common\\Test-AppBusy.ps1'",
+        "if (!(Test-Path -LiteralPath $busyCheck -PathType Leaf)) { error 'Shared Test-AppBusy.ps1 is missing; cannot safely save Repeater data.'; break }",
+        "$busy = @(& $busyCheck -ProcessName 'repeater' -Path $dir)",
+        "if ($busy) { error \"Close Repeater and release open files before continuing:`n  $($busy -join \"`n  \")\"; break }",
+        "# Snapshot mutable data after the process has stopped; Scoop purge removes this persist directory.",
+        "$config = Join-Path $dir 'settings2.txt'",
+        "if (Test-Path -LiteralPath $config) {",
+        "  if (!(Test-Path -LiteralPath $config -PathType Leaf) -or (Get-Item -LiteralPath $config).Length -lt 3176) { error 'Current Repeater settings2.txt is truncated or invalid; back it up and resolve the problem before continuing.'; break }",
+        "}",
+        "try {",
+        "  New-Item -Path $persist_dir -ItemType Directory -Force -ErrorAction Stop | Out-Null",
+        "  Get-ChildItem -LiteralPath $dir -File -Force | Where-Object { $_.Extension -in '.txt', '.log' } | Copy-Item -Destination $persist_dir -Force -ErrorAction Stop",
+        "} catch { error 'Could not save Repeater data. Back up the current files and retry.'; break }"
+    ],
+    "bin": [
+        [
+            "repeater.exe",
+            "ultravnc-repeater"
+        ]
+    ],
+    "shortcuts": [
+        [
+            "repeater.exe",
+            "UltraVNC Repeater"
+        ]
+    ],
+    "checkver": {
+        "url": "https://uvnc.com/downloads/ultravnc.html",
+        "script": [
+            "$page -match 'Latest release version: UltraVNC (?<version>[\\d.]+)'",
+            "$version = $matches.version",
+            "$cleanVersion = $version -replace '\\.'",
+            "$page -match 'href=\"(?<url>https://forum\\.uvnc\\.com/viewtopic\\.php\\?t=\\d+)\"'",
+            "$url = $matches.url",
+            "$page = Invoke-WebRequest -Uri $url -UseBasicParsing | Select-Object -ExpandProperty Content",
+            "$page -match \"href=`\"(?<url>https://uvnc\\.eu/download/.*/UltraVNC_$cleanVersion\\.zip)`\"\"",
+            "$url = $matches.url",
+            "Write-Output \"$version $url\""
+        ],
+        "regex": "(?<version>\\d+(?:\\.\\d+)+) https://uvnc\\.eu/download/(?<url>[^/]*)/"
+    },
+    "autoupdate": {
+        "url": "https://uvnc.eu/download/$matchUrl/UltraVNC_$cleanVersion.zip"
+    }
+}

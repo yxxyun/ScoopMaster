@@ -1,116 +1,23 @@
 {
-    "version": "7.8.40",
-    "description": "Kilo Code CLI: the Kilo Code AI coding agent in the terminal (TUI) and its local web console, with any model provider. Native build from the official npm packages.",
-    "homepage": "https://kilo.ai",
-    "license": {
-        "identifier": "MIT",
-        "url": "https://github.com/Kilo-Org/kilocode/blob/HEAD/LICENSE"
-    },
-    "notes": [
-        "Commands: kilo (and kilocode). The 'Kilo Code' shortcut in Scoop Apps opens it in your profile folder.",
-        "Config, sessions and keys live in your profile, outside Scoop: they survive updates and uninstall.",
-        "The VS Code / Cursor extension is a separate package: gesu/Kilo-Code-Extension."
-    ],
-    "architecture": {
-        "64bit": {
-            "url": [
-                "https://registry.npmjs.org/@kilocode/cli-windows-x64/-/cli-windows-x64-7.8.40.tgz#/cli-windows-x64.bin",
-                "https://registry.npmjs.org/@kilocode/cli-windows-x64-baseline/-/cli-windows-x64-baseline-7.8.40.tgz#/cli-windows-x64-baseline.bin"
-            ],
-            "hash": [
-                "sha512:0051261792d2011cdb062173868eb24504b1d630b430275c73b194474bca18e0058fe217683aa2ddad0ec48ba53f373caed006d11937181723e19002aa303fde",
-                "sha512:dc015e5cdf6d572acb377e0bcb60302127de7e98e84ef2f48144a6abd035b150ed1c261671b1eb770856640e012a3b4a22c654f19db113f09284a7800816f6f3"
-            ]
-        },
-        "arm64": {
-            "url": "https://registry.npmjs.org/@kilocode/cli-windows-arm64/-/cli-windows-arm64-7.8.40.tgz#/cli-windows-arm64.bin",
-            "hash": "sha512:2382664d549bcc63c95b4ed9c76f29c2b017ffdc67ec3b671434c3ce3e804b6011b41e97348ed6ec2f8e3330adc7d847d99cee5e4051b03ba328e678c1f1ad89"
-        }
-    },
-    "pre_install": [
-        "# Each npm tarball has package\\bin with kilo.exe, its web console and tree-sitter grammars. x64 has two builds:",
-        "# the regular one needs AVX2, the baseline one runs on any x64 CPU. Unpack the one this CPU can run.",
-        "$pick = 'cli-windows-arm64'",
-        "if ($architecture -ne 'arm64') {",
-        "  Add-Type -Namespace GesuKilo -Name Cpu -MemberDefinition '[DllImport(\"kernel32.dll\")] public static extern bool IsProcessorFeaturePresent(int feature);' -ErrorAction SilentlyContinue",
-        "  # 40: PF_AVX2_INSTRUCTIONS_AVAILABLE",
-        "  $pick = if ([GesuKilo.Cpu]::IsProcessorFeaturePresent(40)) { 'cli-windows-x64' } else { 'cli-windows-x64-baseline' }",
-        "}",
-        "tar.exe -xzf \"$dir\\$pick.bin\" -C $dir --strip-components=2 package/bin",
-        "if ($LASTEXITCODE -ne 0 -or !(Test-Path -LiteralPath \"$dir\\kilo.exe\")) { error \"Could not unpack $pick.bin (tar exit code $LASTEXITCODE).\"; break }",
-        "Get-ChildItem -LiteralPath $dir -Filter '*.bin' -File | Remove-Item -Force",
-        "# Other copies of the same commands (scripts/common/Find-CommandConflict.ps1): another Scoop app with the same shims",
-        "# stops a fresh install, since installing or removing either one breaks the other; a copy installed without",
-        "# Scoop only gets a warning: both work, and whichever comes first on the PATH answers.",
-        "if ($cmd -eq 'install') {",
-        "  $bucketDir = if ($bucket) { Find-BucketDirectory -Name $bucket -Root } else { $null }",
-        "  $finder = if ($bucketDir) { Join-Path $bucketDir 'scripts\\common\\Find-CommandConflict.ps1' } else { $null }",
-        "  if ($finder -and (Test-Path -LiteralPath $finder)) {",
-        "    $found = @(& $finder -App $app -Command 'kilo', 'kilocode' -ShimDir \"$scoopdir\\shims\", \"$globaldir\\shims\")",
-        "    $owners = @($found | Where-Object Kind -eq 'Scoop' | ForEach-Object Owner | Select-Object -Unique)",
-        "    if ($owners) {",
-        "      $list = $owners -join ', '",
-        "      error \"$app conflicts with $list, which is installed and owns the same commands (kilo, kilocode). Run 'scoop uninstall $list' first. Scoop has already downloaded and unpacked ${app}: run 'scoop uninstall $app' or simply install again, which cleans that up.\"",
-        "      break",
-        "    }",
-        "    foreach ($copy in @($found | Where-Object Kind -eq 'Outside')) {",
-        "      $where = $copy.Path -replace [regex]::Escape($env:USERPROFILE), '%USERPROFILE%'",
-        "      warn \"Another $($copy.Command) is on the PATH, installed without Scoop: $where. Both work; whichever comes first on the PATH answers '$($copy.Command)'. Remove that copy if you want this one to answer.\"",
-        "    }",
-        "  }",
-        "}"
-    ],
-    "installer": {
-        "script": [
-            "$lines = @('@ECHO OFF', ':: Kilo Code: starts the Kilo Code CLI in your profile folder.', ':: Written by the gesu Scoop bucket at install time.', 'CD /D \"%USERPROFILE%\"', 'CALL \"%~dp0kilo.exe\" %*', 'IF ERRORLEVEL 1 PAUSE', '')",
-            "[IO.File]::WriteAllText(\"$dir\\kilo-start.cmd\", ($lines -join \"`r`n\"))"
-        ]
-    },
-    "bin": [
-        "kilo.exe",
-        [
-            "kilo.exe",
-            "kilocode"
-        ]
-    ],
-    "shortcuts": [
-        [
-            "kilo-start.cmd",
-            "Kilo Code"
-        ]
-    ],
-    "checkver": {
-        "url": "https://registry.npmjs.org/@kilocode/cli/latest",
-        "jsonpath": "$.version"
-    },
-    "autoupdate": {
-        "architecture": {
-            "64bit": {
-                "url": [
-                    "https://registry.npmjs.org/@kilocode/cli-windows-x64/-/cli-windows-x64-$version.tgz#/cli-windows-x64.bin",
-                    "https://registry.npmjs.org/@kilocode/cli-windows-x64-baseline/-/cli-windows-x64-baseline-$version.tgz#/cli-windows-x64-baseline.bin"
-                ],
-                "hash": [
-                    {
-                        "url": "https://registry.npmjs.org/@kilocode/cli-windows-x64/$version",
-                        "regex": "sha512-$base64"
-                    },
-                    {
-                        "url": "https://registry.npmjs.org/@kilocode/cli-windows-x64-baseline/$version",
-                        "regex": "sha512-$base64"
-                    }
-                ]
-            },
-            "arm64": {
-                "url": "https://registry.npmjs.org/@kilocode/cli-windows-arm64/-/cli-windows-arm64-$version.tgz#/cli-windows-arm64.bin",
-                "hash": {
-                    "url": "https://registry.npmjs.org/@kilocode/cli-windows-arm64/$version",
-                    "regex": "sha512-$base64"
-                }
-            }
-        }
-    },
-    "suggest": {
-        "Editor extension": "gesu/Kilo-Code-Extension"
-    }
+	"version": "7.8.40",
+	"description": "The most complete CLI for agentic engineering",
+	"homepage": "https://kilo.ai/cli",
+	"license": "MIT",
+	"url": "http://www.gstatic.com/generate_204#/dummy",
+	"hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+	"bin": [["node_modules\\.bin\\kilo.ps1", "kilo"]],
+	"installer": {
+		"script": "pushd $original_dir; pnpm add @kilocode/cli@7.8.40; popd;"
+	},
+	"post_uninstall": "pnpm store prune",
+	"depends": ["pnpm", "nodejs"],
+	"checkver": {
+		"url": "https://registry.npmjs.org/@kilocode/cli/latest",
+		"jsonpath": "$.version"
+	},
+	"autoupdate": {
+		"installer": {
+			"script": "pushd $original_dir; pnpm add @kilocode/cli@$version; popd;"
+		}
+	}
 }

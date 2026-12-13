@@ -1,0 +1,92 @@
+{
+    "version": "1.8.3.2",
+    "description": "UltraVNC remote desktop viewer for Windows, with SecureVNCPlugin; portable client only.",
+    "homepage": "https://uvnc.com/",
+    "license": {
+        "identifier": "GPL-3.0-or-later",
+        "url": "https://github.com/ultravnc/UltraVNC/blob/HEAD/LICENSE"
+    },
+    "notes": [
+        "Viewer only. No server, repeater, launcher or driver is installed or started.",
+        "Default options.vnc is persisted for a normal writable Scoop install.",
+        "Per-host profiles in %APPDATA%\\UltraVNC are shared with other UltraVNC copies and are not removed.",
+        "A read-only global install can fall back to %APPDATA%\\UltraVNC for default options.",
+        "Use authenticated, encrypted connections; do not enable listen mode unless needed.",
+        "",
+        "Optional .vnc connection-file association (Open with):",
+        "In cmd:",
+        "  reg import \"%USERPROFILE%\\scoop\\apps\\UltraVNC-Viewer\\current\\install-associations.reg\"",
+        "In PowerShell:",
+        "  reg import \"$env:USERPROFILE\\scoop\\apps\\UltraVNC-Viewer\\current\\install-associations.reg\""
+    ],
+    "url": "https://uvnc.eu/download/1800/UltraVNC_1832.zip",
+    "hash": "8984e920169238de2a878ca3af71b7b8ac4feb3bbe295916dcd3ff1219456aad",
+    "architecture": {
+        "64bit": {
+            "extract_dir": "x64"
+        },
+        "32bit": {
+            "extract_dir": "x86"
+        }
+    },
+    "pre_install": [
+        "# The official archive combines several roles. Keep the viewer, its DSM plugin and viewer languages.",
+        "foreach ($name in 'winvnc.exe', 'repeater.exe', 'ddengine64.dll', 'ddengine.dll', 'vnchooks.dll', 'authadmin.dll', 'ldapauth9x.dll', 'ldapauthnt4.dll', 'workgrpdomnt4.dll', 'logmessages.dll', 'authSSP.dll', 'logging.dll', 'ldapauth.dll', 'UVncVirtualDisplay64', 'UVncVirtualDisplay') {",
+        "  $item = Join-Path $dir $name",
+        "  if (Test-Path -LiteralPath $item) { Remove-Item -LiteralPath $item -Recurse -Force -ErrorAction Stop }",
+        "}",
+        "Get-ChildItem -LiteralPath (Join-Path $dir 'languages') -Filter 'winvnclang_*.dll' -File -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction Stop",
+        "if (!(Test-Path -LiteralPath (Join-Path $dir 'options.vnc'))) { New-Item -Path (Join-Path $dir 'options.vnc') -ItemType File -ErrorAction Stop | Out-Null }",
+        "if ($cmd -eq 'install') {",
+        "  $roots = 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall', 'HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall', 'HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall'",
+        "  $other = Get-ChildItem -Path $roots -ErrorAction SilentlyContinue | Get-ItemProperty -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -like 'UltraVNC*' } | Select-Object -First 1",
+        "  if ($other -or (installed 'ultravnc')) { warn 'Another UltraVNC copy is installed. This viewer can coexist, but per-host settings in %APPDATA%\\UltraVNC are shared. No existing service or association is taken over.' }",
+        "}"
+    ],
+    "post_install": [
+        "$templates = Join-Path (Find-BucketDirectory -Name $bucket -Root) 'scripts\\ultravnc-viewer'",
+        "if (!(Test-Path -LiteralPath $templates -PathType Container)) { warn 'UltraVNC Viewer registry templates are missing; file association unavailable.'; return }",
+        "$app_dir = (Join-Path (Split-Path $dir) 'current').Replace('\\', '\\\\')",
+        "Get-ChildItem -LiteralPath $templates -Filter '*.reg' -File | ForEach-Object {",
+        "  $content = Get-Content -LiteralPath $_.FullName -Raw -Encoding utf8",
+        "  if ($global) { $content = $content -replace 'HKEY_CURRENT_USER', 'HKEY_LOCAL_MACHINE' }",
+        "  $content.Replace('{{app_dir}}', $app_dir) | Set-Content -LiteralPath (Join-Path $dir $_.Name) -Encoding unicode",
+        "}"
+    ],
+    "bin": [
+        [
+            "vncviewer.exe",
+            "ultravnc-viewer"
+        ]
+    ],
+    "shortcuts": [
+        [
+            "vncviewer.exe",
+            "UltraVNC Viewer"
+        ]
+    ],
+    "persist": "options.vnc",
+    "uninstaller": {
+        "script": [
+            "if ($cmd -eq 'uninstall' -and (Test-Path -LiteralPath \"$dir\\uninstall-associations.reg\")) { reg import \"$dir\\uninstall-associations.reg\" *> $null }"
+        ]
+    },
+    "checkver": {
+        "url": "https://uvnc.com/downloads/ultravnc.html",
+        "script": [
+            "$page -match 'Latest release version: UltraVNC (?<version>[\\d.]+)'",
+            "$version = $matches.version",
+            "$cleanVersion = $version -replace '\\.'",
+            "$page -match 'href=\"(?<url>https://forum\\.uvnc\\.com/viewtopic\\.php\\?t=\\d+)\"'",
+            "$url = $matches.url",
+            "$page = Invoke-WebRequest -Uri $url -UseBasicParsing | Select-Object -ExpandProperty Content",
+            "$page -match \"href=`\"(?<url>https://uvnc\\.eu/download/.*/UltraVNC_$cleanVersion\\.zip)`\"\"",
+            "$url = $matches.url",
+            "Write-Output \"$version $url\""
+        ],
+        "regex": "(?<version>\\d+(?:\\.\\d+)+) https://uvnc\\.eu/download/(?<url>[^/]*)/"
+    },
+    "autoupdate": {
+        "url": "https://uvnc.eu/download/$matchUrl/UltraVNC_$cleanVersion.zip"
+    }
+}
