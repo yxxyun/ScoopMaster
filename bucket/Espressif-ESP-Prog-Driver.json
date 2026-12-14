@@ -1,0 +1,95 @@
+{
+    "version": "1.0.0.0",
+    "description": "ESP-PROG FT2232 channel A WinUSB JTAG driver (0403:6010, MI_00). Staging only; generic FTDI ID can also match unrelated hardware.",
+    "homepage": "https://github.com/espressif/esp-win-usb-drivers",
+    "license": {
+        "identifier": "Apache-2.0",
+        "url": "https://github.com/espressif/esp-win-usb-drivers/blob/ESP-PROG_v1.0.0.0/drivers/esp-prog/LICENSE"
+    },
+    "notes": [
+        "Global install only, from an elevated x64 Windows shell: scoop install -g gesu/Espressif-ESP-Prog-Driver",
+        "Targets USB\\VID_0403&PID_6010&MI_00 only; no separate serial port driver.",
+        "WARNING: This is a generic FT2232 interface ID. Windows may select this WinUSB driver on later enumeration of other matching hardware. The package stages the INF only, without /install; do not install unless JTAG is needed.",
+        "Do not combine with the WROVER or Kaluga WinUSB alternatives; keep FTDI UART channel B unchanged.",
+        "Uninstall removes only owned matching published INFs, and refuses removal while in use.",
+        "",
+        "After connecting the device, check the selected driver version and published INF in PowerShell:",
+        "Get-CimInstance Win32_PnPSignedDriver | Where-Object { $_.DeviceID -like 'USB\\VID_0403&PID_6010&MI_00*' } | Format-Table DeviceName, DriverVersion, InfName",
+        "The filter targets the generic FT2232 channel A ID, which can match unrelated hardware. Staging does not imply that this driver is selected."
+    ],
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/espressif/esp-win-usb-drivers/releases/download/ESP-PROG_v1.0.0.0/ESP-PROG-v1.0.0.0.zip",
+            "hash": "b8992e8e06dd4cf228a0509da5f1b096ecf439cfd90697acf3152bb37ae3a8c5"
+        }
+    },
+    "pre_install": [
+        "if (!(is_admin)) { error \"$app installs a driver: run this from an elevated shell.\"; break }",
+        "if (!$global) { error \"$app installs a driver for every user: install it globally, 'scoop install -g gesu/$app'.\"; break }",
+        "$nativeArch = if ($env:PROCESSOR_ARCHITEW6432) { $env:PROCESSOR_ARCHITEW6432 } else { $env:PROCESSOR_ARCHITECTURE }",
+        "if ($nativeArch -ne 'AMD64') { throw 'This INF supports native x64 Windows only.' }",
+        "foreach ($file in 'esp-prog.inf', 'esp-prog.cat') {",
+        "  if (!(Test-Path -LiteralPath (Join-Path $dir $file) -PathType Leaf)) { throw \"$file is missing from the download of $app $version.\" }",
+        "}",
+        "$inf = Get-Content -LiteralPath (Join-Path $dir 'esp-prog.inf') -Raw",
+        "$ids = @([regex]::Matches($inf, '(?i)USB\\\\VID_[0-9A-F]{4}&PID_[0-9A-F]{4}(?:&MI_[0-9A-F]{2})?') | ForEach-Object Value | Sort-Object -Unique)",
+        "if ($ids.Count -ne 1 -or $ids[0] -ne 'USB\\VID_0403&PID_6010&MI_00') { throw 'Unexpected hardware IDs in the INF; refusing to stage the driver.' }",
+        "if ($inf -notmatch '(?im)^\\s*CatalogFile\\s*=\\s*esp-prog\\.cat\\s*$') { throw 'Unexpected catalog name.' }",
+        "$signature = Get-AuthenticodeSignature -LiteralPath (Join-Path $dir 'esp-prog.cat')",
+        "if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'Espressif Systems') { throw 'Expected a trusted Espressif catalog signature.' }",
+        "$alternatives = @(Get-ChildItem -LiteralPath (Join-Path $env:windir 'INF') -Filter 'oem*.inf' -File | Where-Object { Select-String -LiteralPath $_.FullName -Pattern '^\\s*CatalogFile\\s*=\\s*(esp32-s2-kaluga|esp-wrover-kit)\\.cat\\s*$' -Quiet })",
+        "if ($alternatives) { throw 'An alternative Espressif FT2232 WinUSB driver is already staged. Remove it manually only if no longer needed.' }"
+    ],
+    "installer": {
+        "script": [
+            "# Track only new published INFs whose bytes match the source INF.",
+            "$source = Join-Path $dir 'esp-prog.inf'",
+            "$hash = (Get-FileHash -LiteralPath $source -Algorithm SHA256).Hash",
+            "$store = Join-Path $env:windir 'INF'",
+            "$before = @(Get-ChildItem -LiteralPath $store -Filter 'oem*.inf' -File | ForEach-Object Name)",
+            "$null = New-Item -ItemType Directory -Force -Path $persist_dir",
+            "$list = Join-Path $persist_dir 'published-inf.txt'",
+            "& pnputil.exe /add-driver $source | Out-Host",
+            "$rc = $LASTEXITCODE",
+            "$matching = @(Get-ChildItem -LiteralPath $store -Filter 'oem*.inf' -File | Where-Object { (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash -eq $hash })",
+            "$added = @($matching | Where-Object Name -NotIn $before | ForEach-Object { \"$($_.Name)|$hash\" })",
+            "if ($added) { Add-Content -LiteralPath $list -Value $added }",
+            "if ($rc -notin 0, 259, 3010) { throw \"pnputil failed with exit code $rc.\" }",
+            "if (!$matching) { throw 'Could not verify the published driver INF in the Windows driver store.' }",
+            "if (!$added) { info 'The matching driver INF was already in the driver store; Scoop will not take ownership of it.' }",
+            "if ($rc -eq 3010) { warn 'Reboot to finish installing the driver.' }"
+        ]
+    },
+    "uninstaller": {
+        "script": [
+            "if (!(is_admin)) { throw \"$app removes a driver: run this from an elevated shell.\" }",
+            "if ($cmd -ne 'uninstall') { return }",
+            "$list = Join-Path $persist_dir 'published-inf.txt'",
+            "if (!(Test-Path -LiteralPath $list)) { info 'Scoop added no driver package, so there is nothing to remove.'; return }",
+            "$remaining = @()",
+            "foreach ($line in (Get-Content -LiteralPath $list | Select-Object -Unique)) {",
+            "  $inf, $hash = $line -split '\\|', 2",
+            "  if ($inf -notmatch '^oem[0-9]+\\.inf$' -or $hash -notmatch '^[0-9a-f]{64}$') { $remaining += $line; continue }",
+            "  $path = Join-Path \"$env:windir\\INF\" $inf",
+            "  if (!(Test-Path -LiteralPath $path -PathType Leaf)) { continue }",
+            "  # Published INF names may be reused. Never delete a different package.",
+            "  if ((Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash -ne $hash) { warn \"Skipping $inf because its contents changed.\"; continue }",
+            "  & pnputil.exe /delete-driver $inf | Out-Host",
+            "  if ($LASTEXITCODE -notin 0, 3010) { $remaining += $line; warn \"Could not remove $inf; close programming/debugging applications and retry.\" }",
+            "}",
+            "if ($remaining.Count) { Set-Content -LiteralPath $list -Value $remaining; throw 'Some driver packages could not be removed; ownership records retained.' }",
+            "Remove-Item -LiteralPath $list -Force"
+        ]
+    },
+    "checkver": {
+        "url": "https://github.com/espressif/esp-win-usb-drivers/releases",
+        "regex": "ESP-PROG_v([\\d.]+)"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/espressif/esp-win-usb-drivers/releases/download/ESP-PROG_v$version/ESP-PROG-v$version.zip"
+            }
+        }
+    }
+}

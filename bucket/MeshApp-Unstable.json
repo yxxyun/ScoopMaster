@@ -1,0 +1,108 @@
+{
+    "version": "2.4.2-unstable.34",
+    "description": "Unstable desktop client for Meshtastic and MeshCore networks with chat, maps, telemetry and RPC.",
+    "homepage": "https://meshapp.ru/",
+    "license": {
+        "identifier": "AGPL-3.0-only",
+        "url": "https://github.com/smikme/meshapp/blob/HEAD/LICENSE"
+    },
+    "notes": [
+        "Includes the upstream Java runtime; no separate Java installation is required.",
+        "The unsigned MSI is extracted with lessmsi, not installed. Both launcher configurations disable the managed payload launcher; use Scoop for updates.",
+        "The built-in update notification or manual download may still be available; do not run the upstream installer over this copy.",
+        "Data stays in %USERPROFILE%\\.meshapp (including nodedb.mv.db and connection profiles); existing data is not moved or deleted. Back it up before switching channels.",
+        "The stable and unstable packages share application data and cannot coexist. MeshAppRpcServer is available on PATH; no RPC service is started automatically.",
+        "VirusTotal and Windows runtime/autoupdate validation are pending."
+    ],
+    "depends": "main/lessmsi",
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/smikme/meshapp/releases/download/v2.4.2-unstable.34/MeshApp-v2.4.2-unstable.34-windows-x86_64.msi#/MeshApp.msi_",
+            "hash": "62ad16fc96ee6c532f8576a041cc98c683a080750fec3d2709f5c037ad300e5b"
+        }
+    },
+    "pre_install": [
+        "if ($cmd -eq 'install' -and (installed 'MeshApp')) { error \"$app conflicts with MeshApp. Uninstall that channel first and back up shared data. Run 'scoop uninstall $app' or install again to clean up the failed installation.\"; break }",
+        "if ($cmd -eq 'install') {",
+        "  $roots = 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall', 'HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall', 'HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall'",
+        "  $copy = Get-ChildItem $roots -ErrorAction SilentlyContinue | Get-ItemProperty -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -match '^MeshApp(?:\\s|$)' } | Select-Object -First 1",
+        "  if ($copy) { error \"An upstream MeshApp installation exists. Back up your data and uninstall it first. Run 'scoop uninstall $app' or install again to clean up the failed installation.\"; break }",
+        "  $bucketDir = if ($bucket) { Find-BucketDirectory -Name $bucket -Root } else { $null }",
+        "  $helper = if ($bucketDir) { Join-Path $bucketDir 'scripts\\common\\Test-AppBusy.ps1' } else { $null }",
+        "  $running = @(Get-Process -Name MeshApp, MeshAppRpcServer -ErrorAction SilentlyContinue)",
+        "  if ($running.Count) { error 'MeshApp or its RPC server is running. Close it and retry.'; break }",
+        "  if ($helper -and (Test-Path -LiteralPath $helper)) {",
+        "    $busy = @(& $helper -ProcessName MeshApp, MeshAppRpcServer -Path (Join-Path $env:USERPROFILE '.meshapp'))",
+        "    if ($busy.Count) { $busy | ForEach-Object { warn $_ }; error 'MeshApp data is in use. Close the program and retry.'; break }",
+        "  } else { warn 'MeshApp data-lock helper is unavailable; close other copies before continuing.' }",
+        "}",
+        "# Force lessmsi extraction without changing Scoop's global MSI extraction setting.",
+        "$lessmsi = Join-Path (appdir lessmsi $global) 'current\\lessmsi.exe'",
+        "if (!(Test-Path -LiteralPath $lessmsi)) { $lessmsi = Join-Path (appdir lessmsi (!$global)) 'current\\lessmsi.exe' }",
+        "if (!(Test-Path -LiteralPath $lessmsi)) { throw 'lessmsi executable is missing.' }",
+        "$msi = Join-Path $dir 'MeshApp.msi'",
+        "Rename-Item -LiteralPath (Join-Path $dir 'MeshApp.msi_') -NewName 'MeshApp.msi' -ErrorAction Stop",
+        "$dest = Join-Path $dir '_extract'",
+        "& $lessmsi x $msi \"$dest\\\"",
+        "if ($LASTEXITCODE) { throw \"lessmsi extraction failed ($LASTEXITCODE).\" }",
+        "$source = Join-Path $dest 'SourceDir\\MeshApp'",
+        "foreach ($required in 'MeshApp.exe', 'MeshAppRpcServer.exe', 'app\\MeshApp.cfg', 'app\\MeshAppRpcServer.cfg', 'runtime\\bin\\java.exe') {",
+        "  if (!(Test-Path -LiteralPath (Join-Path $source $required))) { throw \"Unexpected MSI layout: missing $required.\" }",
+        "}",
+        "Get-ChildItem -LiteralPath $source -Force | Move-Item -Destination $dir -ErrorAction Stop",
+        "Remove-Item -LiteralPath $dest -Recurse -Force -ErrorAction Stop",
+        "Remove-Item -LiteralPath $msi -Force -ErrorAction Stop",
+        "foreach ($name in 'MeshApp.cfg', 'MeshAppRpcServer.cfg') {",
+        "  $cfg = Join-Path $dir \"app\\$name\"",
+        "  $content = [IO.File]::ReadAllText($cfg)",
+        "  if ($content -notmatch '(?m)^\\[JavaOptions\\]\\r?$') { throw \"Missing JavaOptions section in $name.\" }",
+        "  if ($content -notmatch '(?m)^java-options=-Dmeshapp\\.payloadLauncher\\.disabled=true\\r?$') {",
+        "    $content = $content.Replace('[JavaOptions]', \"[JavaOptions]`r`njava-options=-Dmeshapp.payloadLauncher.disabled=true\")",
+        "    [IO.File]::WriteAllText($cfg, $content)",
+        "  }",
+        "}"
+    ],
+    "pre_uninstall": [
+        "$bucketDir = if ($bucket) { Find-BucketDirectory -Name $bucket -Root } else { $null }",
+        "$helper = if ($bucketDir) { Join-Path $bucketDir 'scripts\\common\\Test-AppBusy.ps1' } else { $null }",
+        "$running = @(Get-Process -Name MeshApp, MeshAppRpcServer -ErrorAction SilentlyContinue)",
+        "if ($running.Count) { error 'MeshApp or its RPC server is running. Close it and retry.'; break }",
+        "if ($helper -and (Test-Path -LiteralPath $helper)) {",
+        "  $busy = @(& $helper -ProcessName MeshApp, MeshAppRpcServer -Path (Join-Path $env:USERPROFILE '.meshapp'))",
+        "  if ($busy.Count) { $busy | ForEach-Object { warn $_ }; error 'MeshApp data is in use. Close the program and retry.'; break }",
+        "} else { warn 'MeshApp data-lock helper is unavailable; close other copies before continuing.' }"
+    ],
+    "bin": [
+        "MeshApp.exe",
+        "MeshAppRpcServer.exe"
+    ],
+    "shortcuts": [
+        [
+            "MeshApp.exe",
+            "MeshApp (Unstable)"
+        ]
+    ],
+    "checkver": {
+        "url": "https://api.github.com/repos/smikme/meshapp/releases",
+        "script": [
+            "$releases = $page | ConvertFrom-Json",
+            "$release = $releases | Where-Object { $_.prerelease -and !$_.draft -and $_.tag_name -match '^v\\d+\\.\\d+\\.\\d+-unstable\\.\\d+(?:\\+build\\.\\d+)?$' -and ($_.assets.name -contains ('MeshApp-' + $_.tag_name + '-windows-x86_64.msi')) } | Select-Object -First 1",
+            "if ($release) {",
+            "  $v = $release.tag_name.Substring(1)",
+            "  \"$v $([uri]::EscapeDataString($v))\"",
+            "}"
+        ],
+        "regex": "^([\\d.]+(?:-unstable\\.\\d+)?(?:\\+build\\.\\d+)?)\\s+(?<encoded>\\S+)$"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/smikme/meshapp/releases/download/v$matchEncoded/MeshApp-v$matchEncoded-windows-x86_64.msi#/MeshApp.msi_",
+                "hash": {
+                    "url": "https://api.github.com/repos/smikme/meshapp/releases/tags/v$matchEncoded",
+                    "jsonpath": "$.assets[?(@.name == 'MeshApp-v$version-windows-x86_64.msi')].digest"
+                }
+            }
+        }
+    }
+}

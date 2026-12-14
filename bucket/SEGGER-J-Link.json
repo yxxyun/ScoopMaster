@@ -1,0 +1,141 @@
+{
+    "version": "10.12",
+    "description": "SEGGER J-Link Software and Documentation Pack: Commander, J-Flash, GDB server, RTT, SWO and probe tools. Extracts the licensed local installer.",
+    "homepage": "https://www.segger.com/downloads/jlink/",
+    "license": {
+        "identifier": "Proprietary",
+        "url": "https://www.segger.com/downloads/jlink/"
+    },
+    "notes": [
+        "For original SEGGER or authorized OEM probes only, subject to the applicable SEGGER licence. Some features require a separate probe licence.",
+        "Download JLink_Windows_V1012_x86_64.exe or JLink_Windows_V1012_arm64.exe from SEGGER after accepting the terms. Leave the file in Downloads or Scoop cache.",
+        "The manifest downloads the bucket LICENSE as a placeholder; the installer must match the pinned architecture-specific SHA-256 and valid SEGGER Authenticode signature.",
+        "The installer is extracted, never executed. No automatic USB driver staging, external DLL replacement, service registration or hardware action.",
+        "Use WinUSB with supported probes, especially on ARM64. The x64 archive contains optional legacy driver files, which are not run.",
+        "Applications may offer probe firmware updates on connection. Review those prompts. Close J-Link tools before update or uninstall.",
+        "Keep projects, logs and custom device definitions outside the app folder. SEGGER's AppData data and registry settings are not managed by Scoop.",
+        "Optional J-Flash .jflash Open with association (not the default): import install-associations.reg in the current package folder. Uninstall removes only this package's association.",
+        "Windows x64/ARM64. x64 Commander startup verified; ARM64 runtime, hardware binding, full GUI suite and clean-machine behavior not yet tested."
+    ],
+    "architecture": {
+        "64bit": {
+            "url": "https://raw.githubusercontent.com/ges4/bucket/7459aa8a609a302bb7bfbade260a5a944af78d1f/LICENSE",
+            "hash": "6b0382b16279f26ff69014300541967a356a666eb0b91b422f6862f6b7dad17e"
+        },
+        "arm64": {
+            "url": "https://raw.githubusercontent.com/ges4/bucket/7459aa8a609a302bb7bfbade260a5a944af78d1f/LICENSE",
+            "hash": "6b0382b16279f26ff69014300541967a356a666eb0b91b422f6862f6b7dad17e"
+        }
+    },
+    "depends": "gesu/7zip",
+    "pre_install": [
+        "$root = Find-BucketDirectory -Name $bucket -Root",
+        "$conflict = Join-Path $root 'scripts\\common\\Find-CommandConflict.ps1'",
+        "$commands = 'JLink', 'JFlash', 'JFlashSPI_CL', 'JLinkGDBServerCL', 'JLinkRTTClient', 'JLinkRTTLogger', 'JLinkRemoteServerCL', 'JLinkSWOViewerCL', 'JRun'",
+        "$other = @(& $conflict -App $app -Command $commands -ShimDir \"$scoopdir\\shims\", \"$globaldir\\shims\")",
+        "foreach ($item in $other) {",
+        "    if ($item.Kind -eq 'Scoop') { throw \"Shim $($item.Command) belongs to $($item.Owner); remove the conflict first.\" }",
+        "    warn \"Outside Scoop command $($item.Command) may take precedence on PATH.\"",
+        "}",
+        "$roots = 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall', 'HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall', 'HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall'",
+        "$existing = @(Get-ChildItem $roots -ErrorAction SilentlyContinue | Get-ItemProperty -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -match 'SEGGER.*J.Link|^J.Link.*Software' })",
+        "if ($existing) { warn 'An upstream J-Link installation was found; it is not taken over. IDEs may continue to use its DLL and settings.' }",
+        "$tool = Join-Path $root 'scripts\\segger-j-link\\Install-JLink.ps1'",
+        "& $tool -Action Prepare -Version $version -Architecture $architecture -Destination $dir | ForEach-Object { info $_ }"
+    ],
+    "bin": [
+        "JLink.exe",
+        "JFlash.exe",
+        "JFlashSPI_CL.exe",
+        "JLinkGDBServerCL.exe",
+        "JLinkRTTClient.exe",
+        "JLinkRTTLogger.exe",
+        "JLinkRemoteServerCL.exe",
+        "JLinkSWOViewerCL.exe",
+        "JRun.exe"
+    ],
+    "shortcuts": [
+        [
+            "SEGGER-J-Link.cmd",
+            "SEGGER J-Link Commander"
+        ],
+        [
+            "JFlash.exe",
+            "SEGGER J-Flash"
+        ],
+        [
+            "JFlashLite.exe",
+            "SEGGER J-Flash Lite"
+        ],
+        [
+            "JFlashSPI.exe",
+            "SEGGER J-Flash SPI"
+        ],
+        [
+            "JLinkConfig.exe",
+            "SEGGER J-Link Configurator"
+        ],
+        [
+            "JLinkGDBServer.exe",
+            "SEGGER J-Link GDB Server"
+        ],
+        [
+            "JLinkRTTViewer.exe",
+            "SEGGER J-Link RTT Viewer"
+        ],
+        [
+            "JLinkSWOViewer.exe",
+            "SEGGER J-Link SWO Viewer"
+        ],
+        [
+            "JLinkRemoteServer.exe",
+            "SEGGER J-Link Remote Server"
+        ],
+        [
+            "JLinkLicenseManager.exe",
+            "SEGGER J-Link License Manager"
+        ],
+        [
+            "JMem.exe",
+            "SEGGER J-Mem"
+        ],
+        [
+            "JScope.exe",
+            "SEGGER J-Scope"
+        ]
+    ],
+    "post_install": [
+        "$templates = Join-Path (Find-BucketDirectory -Name $bucket -Root) 'scripts\\segger-j-link'",
+        "$appDir = (Join-Path (Split-Path $dir) 'current') -replace '\\\\', '\\\\'",
+        "foreach ($name in 'install-associations.reg', 'uninstall-associations.reg') {",
+        "    $content = Get-Content -LiteralPath (Join-Path $templates $name) -Encoding utf8",
+        "    if ($global) { $content = $content -replace 'HKEY_CURRENT_USER', 'HKEY_LOCAL_MACHINE' }",
+        "    $content -replace '\\{\\{app_dir\\}\\}', $appDir | Set-Content -LiteralPath (Join-Path $dir $name) -Encoding unicode",
+        "}"
+    ],
+    "pre_uninstall": [
+        "$root = Find-BucketDirectory -Name $bucket -Root",
+        "$busy = Join-Path $root 'scripts\\common\\Test-AppBusy.ps1'",
+        "if (Test-Path -LiteralPath $busy) {",
+        "    $processes = @(Get-ChildItem -LiteralPath $dir -Filter '*.exe' -File | ForEach-Object BaseName)",
+        "    $blocked = @(& $busy -ProcessName $processes -Path $dir)",
+        "    if ($blocked) { throw \"Close J-Link programs or open files before proceeding: $($blocked -join '; ')\" }",
+        "}",
+        "if ($cmd -eq 'update') {",
+        "    $tool = Join-Path $root 'scripts\\segger-j-link\\Install-JLink.ps1'",
+        "    $installedArch = (Get-Content -LiteralPath (Join-Path $dir '_gesu-architecture.txt') -Raw).Trim()",
+        "    $null = & $tool -Action Check -Version $version -Architecture $installedArch",
+        "}"
+    ],
+    "uninstaller": {
+        "script": [
+            "if ($cmd -ne 'uninstall') { return }",
+            "$registryRoot = if ($global) { 'HKLM:' } else { 'HKCU:' }",
+            "$progId = Join-Path $registryRoot 'Software\\Classes\\SEGGER-J-Link.Scoop.jflash'",
+            "if ((Test-Path -LiteralPath $progId) -and (Test-Path -LiteralPath \"$dir\\uninstall-associations.reg\")) {",
+            "    reg.exe import \"$dir\\uninstall-associations.reg\" *> $null",
+            "    if ($LASTEXITCODE -ne 0) { throw 'Could not remove the optional J-Flash association.' }",
+            "}"
+        ]
+    }
+}

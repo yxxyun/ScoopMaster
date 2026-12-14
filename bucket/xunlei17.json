@@ -1,0 +1,43 @@
+{
+  "version": "25.1.60.1786",
+  "description": "迅雷官方客户端（迅雷17）：BT/磁力/种子/HTTP 下载与云盘。官方离线包解包安装，免安装、免管理员；任务库 junction 到 persist，升级卸载不丢。",
+  "homepage": "https://pc.xunlei.com/",
+  "license": "Proprietary",
+  "url": "https://down.sandai.net/thunder_pc/ThunderSetup25.1.60.1786xl.exe",
+  "pre_install": [
+    "$setup = Get-ChildItem -Path $dir -Filter 'ThunderSetup*.exe' -File | Select-Object -First 1",
+    "if (!$setup) { throw '离线包没有落到安装目录，无法解包' }",
+    "$tmp = Join-Path $dir '_unpack'",
+    "Expand-7zipArchive -Path $setup.FullName -DestinationPath $tmp",
+    "$inner = Join-Path $tmp 'ThunderProgram.7z'",
+    "if (!(Test-Path $inner)) { throw \"离线包布局已变：外层解包后没有 ThunderProgram.7z（$tmp）\" }",
+    "Expand-7zipArchive -Path $inner -DestinationPath $dir",
+    "Remove-Item $tmp, $setup.FullName -Recurse -Force -ErrorAction SilentlyContinue",
+    "if (!(Test-Path (Join-Path $dir 'thunder.exe'))) { throw '解包后未找到 thunder.exe，离线包布局可能已变' }"
+  ],
+  "post_install": [
+    "$appdir = Split-Path $dir",
+    "$live = Join-Path $appdir 'profiles'",
+    "$store = Join-Path $persist_dir 'profiles'",
+    "$item = Get-Item $live -Force -ErrorAction SilentlyContinue",
+    "if ($item -and $item.LinkType) { [System.IO.Directory]::Delete($live); $item = $null }",
+    "if ($item) { New-Item -ItemType Directory -Path $persist_dir -Force | Out-Null; if (!(Test-Path $store)) { Move-Item $live $store; Write-Host \"Migrated Thunder profiles to $store\" } }",
+    "if (!(Test-Path $store)) { New-Item -ItemType Directory -Path $store -Force | Out-Null }",
+    "if (!(Test-Path $live)) { New-Item -ItemType Junction -Path $live -Target $store | Out-Null; Write-Host \"Linked $live => $store\" }"
+  ],
+  "bin": ["thunder.exe"],
+  "shortcuts": [
+    ["thunder.exe", "迅雷"]
+  ],
+  "notes": [
+    "任务库与设置在 apps\\xunlei17\\profiles（迅雷固定写在 exe 上一级的 profiles），post_install 已 junction 到 persist\\xunlei17\\profiles；scoop update / uninstall 不丢，只有 uninstall -p 会连数据一起删。",
+    "管理员身份启动会静默退出；纯解压不注册文件关联与浏览器接管，需要时在客户端设置里手动开。"
+  ],
+  "checkver": {
+    "url": "https://client-version-quality.xunlei.com/ci/v1/public/versionManage/versions/latest?clientId=XW-G4v1H72tgfJym&showChannelUrl=true",
+    "regex": "\"versionName\"\\s*:\\s*\"(?<version>[\\d.]+)\""
+  },
+  "autoupdate": {
+    "url": "https://down.sandai.net/thunder_pc/ThunderSetup$versionxl.exe"
+  }
+}

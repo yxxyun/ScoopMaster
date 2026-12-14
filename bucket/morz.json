@@ -1,10 +1,20 @@
 {
     "version": "0.1.17",
-    "description": "WYSIWYG Markdown editor built with Rust and Tauri 2, offering a Typora-style writing experience with Obsidian-style wiki links and syntax.",
-    "homepage": "https://morz.app",
+    "description": "WYSIWYG Markdown editor with wiki links, table formulas, and PDF/Word export",
+    "homepage": "https://morz.app/",
     "license": "MIT",
-    "url": "https://github.com/cumany/Morz/releases/download/v0.1.17/Morz_0.1.17_portable.zip",
-    "hash": "87619d46984949580f2769a0bd05c362d04dcd1ca024d42bf85737968266af39",
+    "notes": [
+        "Portable build. Settings and themes are stored in %APPDATA%\\com.morz.editor, which is redirected to the Scoop persist directory.",
+        "Automatic update checking is on by default; disable it under Settings > General > Updates.",
+        "The first launch registers a 'Open with Morz' context menu pointing at the current executable path.",
+        "Downloads and version detection use the official morz.app CDN, not the GitHub repository."
+    ],
+    "architecture": {
+        "64bit": {
+            "url": "https://dl.morz.app/v0.1.17/Morz_0.1.17_portable.7z",
+            "hash": "33298c2e5200758c18b933bdc21693e98f10d7da9b4dc2ec2c2a252d088b2975"
+        }
+    },
     "bin": "morz.exe",
     "shortcuts": [
         [
@@ -12,11 +22,42 @@
             "Morz"
         ]
     ],
+    "persist": "data",
+    "post_install": [
+        "$morzData = Join-Path $env:APPDATA 'com.morz.editor'",
+        "$store = Join-Path $persist_dir 'data'",
+        "if (Test-Path -LiteralPath $morzData) {",
+        "    $item = Get-Item -LiteralPath $morzData -Force",
+        "    if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) {",
+        "        [System.IO.Directory]::Delete($morzData)",
+        "    } elseif (Test-Path -LiteralPath $store) {",
+        "        Get-ChildItem -LiteralPath $morzData -Force | Move-Item -Destination $store -Force",
+        "        [System.IO.Directory]::Delete($morzData)",
+        "    } else {",
+        "        Move-Item -LiteralPath $morzData -Destination $store -Force",
+        "    }",
+        "}",
+        "if (-not (Test-Path -LiteralPath $store)) { New-Item -ItemType Directory -Path $store -Force | Out-Null }",
+        "New-Item -Path $morzData -ItemType Junction -Value $store -Force | Out-Null"
+    ],
+    "pre_uninstall": [
+        "$morzData = Join-Path $env:APPDATA 'com.morz.editor'",
+        "if (Test-Path -LiteralPath $morzData) {",
+        "    $item = Get-Item -LiteralPath $morzData -Force",
+        "    if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) {",
+        "        [System.IO.Directory]::Delete($morzData)",
+        "    }",
+        "}"
+    ],
     "checkver": {
-        "github": "https://github.com/cumany/Morz"
+        "url": "https://dl.morz.app/updates/free.json",
+        "regex": "\"version\":\\s*\"([\\d.]+)\""
     },
     "autoupdate": {
-        "url": "https://github.com/cumany/Morz/releases/download/v$version/Morz_$version_portable.zip"
-    },
-    "notes": "Portable build: settings and data are stored in %APPDATA%\\com.morz.editor. Keep morz-portable.marker next to morz.exe."
+        "architecture": {
+            "64bit": {
+                "url": "https://dl.morz.app/v$version/Morz_$version_portable.7z"
+            }
+        }
+    }
 }

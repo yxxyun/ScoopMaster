@@ -1,0 +1,89 @@
+{
+    "version": "2.7.11",
+    "description": "Official Meshtastic Python CLI for configuring nodes, sending messages and reading telemetry over serial, TCP or Bluetooth LE.",
+    "homepage": "https://github.com/meshtastic/python",
+    "license": {
+        "identifier": "GPL-3.0-only",
+        "url": "https://github.com/meshtastic/python/blob/HEAD/LICENSE.md"
+    },
+    "notes": [
+        "Command: meshtastic. Run meshtastic --help for all options.",
+        "Installed from the official PyPI wheel with the cli extra into a private uv-managed Python 3.13 environment.",
+        "Install and update need internet access to download Python and dependencies. Dependencies are not locked.",
+        "",
+        "USB serial: list COM ports with PowerShell:",
+        "Get-PnpDevice -PresentOnly -Class Ports",
+        "Install gesu/SiLabs-CP210x-Driver globally from an elevated shell only if a CP210x device needs the driver.",
+        "TCP example: meshtastic --host <node-ip> --info",
+        "Serial example: meshtastic --port COM3 --info",
+        "",
+        "Node configuration stays on the device; exports are saved to a path you choose.",
+        "The Scoop Apps shortcut shows help and waits for a key."
+    ],
+    "depends": "uv",
+    "url": "https://files.pythonhosted.org/packages/86/8d/8f89a75f195aca9241208f2fb26c76ea18d51f2e43fee252875ac4debc85/meshtastic-2.7.11-py3-none-any.whl",
+    "hash": "adb020f2cd7ace53896c6bf487f2d2136498dd88052c41a2aa6fb7a4634971b5",
+    "pre_install": [
+        "if ($cmd -eq 'install') {",
+        "  $bucketDir = if ($bucket) { Find-BucketDirectory -Name $bucket -Root } else { $null }",
+        "  $finder = if ($bucketDir) { Join-Path $bucketDir 'scripts\\common\\Find-CommandConflict.ps1' } else { $null }",
+        "  if ($finder -and (Test-Path -LiteralPath $finder)) {",
+        "    $found = @(& $finder -App $app -Command 'meshtastic' -ShimDir \"$scoopdir\\shims\", \"$globaldir\\shims\")",
+        "    $owners = @($found | Where-Object Kind -eq 'Scoop' | ForEach-Object Owner | Select-Object -Unique)",
+        "    if ($owners) {",
+        "      $list = $owners -join ', '",
+        "      error \"$app conflicts with $list, which owns the meshtastic shim. Uninstall the conflicting Scoop app first. Run 'scoop uninstall $app' or install again to clean up the failed installation.\"",
+        "      break",
+        "    }",
+        "    foreach ($copy in @($found | Where-Object Kind -eq 'Outside')) {",
+        "      $where = $copy.Path -replace [regex]::Escape($env:USERPROFILE), '%USERPROFILE%'",
+        "      warn \"Another meshtastic executable is on the PATH: $where. Both copies can coexist; the first on the PATH wins.\"",
+        "    }",
+        "  }",
+        "}",
+        "Set-Content -LiteralPath \"$dir\\Meshtastic-CLI.cmd\" -Value @('@ECHO OFF', ':: Meshtastic CLI: Scoop Apps launcher.', 'ECHO Meshtastic CLI - configure nodes, send messages and read telemetry.', 'ECHO.', 'CALL \"%~dp0venv\\Scripts\\meshtastic.exe\" --help', 'ECHO.', 'PAUSE') -Encoding ASCII"
+    ],
+    "installer": {
+        "script": [
+            "# Install the already hash-checked wheel, including the official CLI extra.",
+            "$uv = \"$(appdir uv $global)\\current\\uv.exe\"",
+            "$wheel = Get-Item -LiteralPath (Join-Path $dir \"meshtastic-$version-py3-none-any.whl\") -ErrorAction Stop",
+            "$requirement = \"meshtastic[cli] @ $(([uri]$wheel.FullName).AbsoluteUri)\"",
+            "$vars = 'UV_PYTHON_INSTALL_DIR', 'UV_PYTHON_INSTALL_BIN', 'UV_PYTHON_INSTALL_REGISTRY'",
+            "$previous = @{}",
+            "foreach ($name in $vars) { $previous[$name] = [Environment]::GetEnvironmentVariable($name, 'Process') }",
+            "$env:UV_PYTHON_INSTALL_DIR = \"$dir\\python\"",
+            "$env:UV_PYTHON_INSTALL_BIN = '0'",
+            "$env:UV_PYTHON_INSTALL_REGISTRY = '0'",
+            "try {",
+            "  & $uv venv \"$dir\\venv\" --managed-python --python 3.13",
+            "  if ($LASTEXITCODE) { throw \"uv venv failed with exit code $LASTEXITCODE\" }",
+            "  & $uv pip install --python \"$dir\\venv\\Scripts\\python.exe\" $requirement",
+            "  if ($LASTEXITCODE) { throw \"uv pip install failed with exit code $LASTEXITCODE\" }",
+            "  & \"$dir\\venv\\Scripts\\meshtastic.exe\" --help | Out-Null",
+            "  if ($LASTEXITCODE) { throw \"Meshtastic CLI smoke test failed with exit code $LASTEXITCODE\" }",
+            "} finally {",
+            "  foreach ($name in $vars) { [Environment]::SetEnvironmentVariable($name, $previous[$name], 'Process') }",
+            "}"
+        ]
+    },
+    "bin": "venv\\Scripts\\meshtastic.exe",
+    "shortcuts": [
+        [
+            "Meshtastic-CLI.cmd",
+            "Meshtastic CLI"
+        ]
+    ],
+    "checkver": {
+        "url": "https://pypi.org/pypi/meshtastic/json",
+        "jsonpath": "$.urls[?(@.packagetype == 'bdist_wheel')].url",
+        "regex": "https://files\\.pythonhosted\\.org/packages/(?<path>[0-9a-f]{2}/[0-9a-f]{2}/[0-9a-f]{60})/meshtastic-(?<version>\\d+(?:\\.\\d+)+)-py3-none-any\\.whl"
+    },
+    "autoupdate": {
+        "url": "https://files.pythonhosted.org/packages/$matchPath/meshtastic-$version-py3-none-any.whl",
+        "hash": {
+            "url": "https://pypi.org/pypi/meshtastic/$version/json",
+            "jsonpath": "$.urls[?(@.packagetype == 'bdist_wheel')].digests.sha256"
+        }
+    }
+}

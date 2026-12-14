@@ -1,0 +1,79 @@
+{
+    "version": "2.3.11",
+    "description": "Arduino IDE 2: development environment for Arduino-compatible boards, with a board and library manager, debugger and serial monitor.",
+    "homepage": "https://www.arduino.cc/en/software/",
+    "license": {
+        "identifier": "AGPL-3.0-or-later",
+        "url": "https://github.com/arduino/arduino-ide/blob/HEAD/LICENSE.txt"
+    },
+    "notes": [
+        "Use Scoop to update the IDE. In Preferences, search for arduino.checkForUpdates and disable it",
+        "if you do not want update notifications. This also disables automatic board and library update checks.",
+        "Do not install IDE updates from within the IDE. Board and library updates remain available manually.",
+        "",
+        "The ZIP needs no installer. Arduino CLI is bundled; no separate CLI or USB driver is installed.",
+        "Settings: %USERPROFILE%\\.arduinoIDE; user data: %APPDATA%\\arduino-ide;",
+        "board packages: %LOCALAPPDATA%\\Arduino15; default sketchbook: Documents\\Arduino.",
+        "These folders are outside Scoop, survive updates and uninstallation, and may be shared with other IDE copies.",
+        "",
+        "Optional .ino Open with registration (does not change the default):",
+        "In cmd:",
+        "reg import \"%USERPROFILE%\\scoop\\apps\\Arduino-IDE-2\\current\\install-associations.reg\"",
+        "In PowerShell:",
+        "reg import \"$env:USERPROFILE\\scoop\\apps\\Arduino-IDE-2\\current\\install-associations.reg\"",
+        "For a global installation, use %ProgramData% (cmd) or $env:ProgramData (PowerShell) instead of %USERPROFILE%."
+    ],
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/arduino/arduino-ide/releases/download/2.3.11/arduino-ide_2.3.11_Windows_64bit.zip",
+            "hash": "c52f6bb6ae8ca511875d28b76d552c835a2f8c4dc0ef823614e0a107021a0544"
+        }
+    },
+    "pre_install": [
+        "if (Get-Process -Name \"Arduino IDE\" -ErrorAction SilentlyContinue) { error \"Close Arduino IDE before installing. The next install cleans up the failed installation.\"; break }",
+        "if ($cmd -eq 'install') {",
+        "    $roots = 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall', 'HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall', 'HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall'",
+        "    $others = @(Get-ChildItem $roots -ErrorAction SilentlyContinue | Get-ItemProperty -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -eq 'Arduino IDE' })",
+        "    $otherScoop = @(@($scoopdir, $globaldir) | Where-Object { $_ } | ForEach-Object { Join-Path $_ 'apps\\arduino\\current\\Arduino IDE.exe' } | Where-Object { Test-Path -LiteralPath $_ })",
+        "    if ($others -or $otherScoop) {",
+        "        if ($env:GESU_ALLOW_EXISTING -ne '1') { error \"Another Arduino IDE 2 installation was found (standalone or Scoop arduino). Remove it first or set GESU_ALLOW_EXISTING=1 to keep both copies. They share user data. The next 'scoop install $app' cleans up this failed install (or run 'scoop uninstall $app').\"; break }",
+        "        warn 'Another Arduino IDE 2 installation remains in place. Both copies share user data.'",
+        "    }",
+        "}"
+    ],
+    "post_install": [
+        "$templates = Join-Path (Find-BucketDirectory -Name $bucket -Root) 'scripts\\arduino-ide-2'",
+        "if (!(Test-Path -LiteralPath $templates -PathType Container)) { warn 'Registry templates not found; optional associations are unavailable.'; return }",
+        "$appDir = (Join-Path (Split-Path $dir) 'current').Replace('\\', '\\\\')",
+        "Get-ChildItem -LiteralPath $templates -Filter '*.reg' -File | ForEach-Object {",
+        "    $content = Get-Content -LiteralPath $_.FullName -Raw -Encoding utf8",
+        "    if ($global) { $content = $content.Replace('HKEY_CURRENT_USER', 'HKEY_LOCAL_MACHINE') }",
+        "    $content.Replace('{{app_dir}}', $appDir) | Set-Content -LiteralPath (Join-Path $dir $_.Name) -Encoding unicode",
+        "}"
+    ],
+    "pre_uninstall": [
+        "if (Get-Process -Name \"Arduino IDE\" -ErrorAction SilentlyContinue) { error \"Close Arduino IDE before updating or uninstalling.\"; break }"
+    ],
+    "uninstaller": {
+        "script": [
+            "if ($cmd -ne 'uninstall') { return }",
+            "if (Test-Path -LiteralPath \"$dir\\uninstall-associations.reg\") { reg import \"$dir\\uninstall-associations.reg\" *> $null; if ($LASTEXITCODE -ne 0) { warn \"Could not remove optional Arduino IDE file associations.\" } }"
+        ]
+    },
+    "shortcuts": [
+        [
+            "Arduino IDE.exe",
+            "Arduino IDE 2"
+        ]
+    ],
+    "checkver": {
+        "github": "https://github.com/arduino/arduino-ide"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/arduino/arduino-ide/releases/download/$version/arduino-ide_$version_Windows_64bit.zip"
+            }
+        }
+    }
+}

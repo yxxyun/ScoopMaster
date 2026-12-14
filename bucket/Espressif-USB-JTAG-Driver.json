@@ -1,0 +1,95 @@
+{
+    "version": "6.1.7600.16386",
+    "description": "Espressif ESP32 USB JTAG WinUSB driver for the built-in USB Serial/JTAG peripheral (303A:1001, interface 2).",
+    "homepage": "https://github.com/espressif/esp-win-usb-drivers",
+    "license": {
+        "identifier": "Unknown",
+        "url": "https://github.com/espressif/esp-win-usb-drivers/blob/HEAD/drivers/esp32-usb-jtag/README.md"
+    },
+    "notes": [
+        "Global install only, from an elevated shell: scoop install -g gesu/Espressif-USB-JTAG-Driver",
+        "Installs the signed USB_JTAG_debug_unit.inf with pnputil for USB\\VID_303A&PID_1001&MI_02. The serial COM port (MI_00) is not targeted.",
+        "Windows x86 and x64 only: the archive does not include ARM driver files.",
+        "Windows may already provide WinUSB; this package is for JTAG debugging, not required for serial flashing.",
+        "Close OpenOCD and other JTAG applications before removing the driver. Uninstall removes only matching published INFs recorded as added by Scoop.",
+        "",
+        "After connecting the device, check the active driver version and published INF in PowerShell:",
+        "Get-CimInstance Win32_PnPSignedDriver | Where-Object { $_.DeviceID -like 'USB\\VID_303A&PID_1001&MI_02*' } | Format-Table DeviceName, DriverVersion, InfName"
+    ],
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/espressif/esp-win-usb-drivers/releases/download/ESP32-USB-JTAG_v6.1.7600.16386/ESP32.USB.JTAG-v6.1.7600.16386.zip",
+            "hash": "92fe5974e521a94c0ebe4f402aef6866dcef0b69770c93bef90fcee8bcdcee50"
+        },
+        "32bit": {
+            "url": "https://github.com/espressif/esp-win-usb-drivers/releases/download/ESP32-USB-JTAG_v6.1.7600.16386/ESP32.USB.JTAG-v6.1.7600.16386.zip",
+            "hash": "92fe5974e521a94c0ebe4f402aef6866dcef0b69770c93bef90fcee8bcdcee50"
+        }
+    },
+    "pre_install": [
+        "if (!(is_admin)) { error \"$app installs a driver: run this from an elevated shell.\"; break }",
+        "if (!$global) { error \"$app installs a driver for every user: install it globally, 'scoop install -g gesu/$app'.\"; break }",
+        "$nativeArch = if ($env:PROCESSOR_ARCHITEW6432) { $env:PROCESSOR_ARCHITEW6432 } else { $env:PROCESSOR_ARCHITECTURE }",
+        "if ($nativeArch -notin 'AMD64', 'x86') { error \"$app supports only x86 and x64 Windows.\"; break }",
+        "foreach ($file in 'USB_JTAG_debug_unit.inf', 'USB_JTAG_debug_unit.cat') {",
+        "  if (!(Test-Path -LiteralPath (Join-Path $dir $file) -PathType Leaf)) { throw \"$file is missing from the download of $app $version.\" }",
+        "}",
+        "$inf = Get-Content -LiteralPath \"$dir\\USB_JTAG_debug_unit.inf\" -Raw",
+        "if ($inf -notmatch '(?im)^\\s*DeviceID\\s*=\\s*\"VID_303A&PID_1001&MI_02\"\\s*$' -or $inf -match '(?i)VID_303A&PID_1001&MI_00') { throw 'Unexpected device ID in the JTAG INF; refusing to install.' }"
+    ],
+    "installer": {
+        "script": [
+            "# Track only new published INFs whose bytes match the source INF.",
+            "$source = Join-Path $dir 'USB_JTAG_debug_unit.inf'",
+            "$hash = (Get-FileHash -LiteralPath $source -Algorithm SHA256).Hash",
+            "$store = Join-Path $env:windir 'INF'",
+            "$before = @(Get-ChildItem -LiteralPath $store -Filter 'oem*.inf' -File | ForEach-Object Name)",
+            "$null = New-Item -ItemType Directory -Force -Path $persist_dir",
+            "$list = Join-Path $persist_dir 'published-inf.txt'",
+            "& pnputil.exe /add-driver $source /install | Out-Host",
+            "$rc = $LASTEXITCODE",
+            "$matching = @(Get-ChildItem -LiteralPath $store -Filter 'oem*.inf' -File | Where-Object { (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash -eq $hash })",
+            "$added = @($matching | Where-Object Name -NotIn $before | ForEach-Object { \"$($_.Name)|$hash\" })",
+            "if ($added) { Add-Content -LiteralPath $list -Value $added }",
+            "if ($rc -notin 0, 259, 3010) { throw \"pnputil failed with exit code $rc.\" }",
+            "if (!$matching) { throw 'Could not verify the published JTAG INF in the Windows driver store.' }",
+            "if (!$added) { info 'The matching JTAG INF was already in the driver store; Scoop will not take ownership of it.' }",
+            "if ($rc -eq 3010) { warn 'Reboot to finish installing the driver.' }"
+        ]
+    },
+    "uninstaller": {
+        "script": [
+            "if (!(is_admin)) { throw \"$app removes a driver: run this from an elevated shell.\" }",
+            "if ($cmd -ne 'uninstall') { return }",
+            "$list = Join-Path $persist_dir 'published-inf.txt'",
+            "if (!(Test-Path -LiteralPath $list)) { info 'Scoop added no driver package, so there is nothing to remove.'; return }",
+            "$remaining = @()",
+            "foreach ($line in (Get-Content -LiteralPath $list | Select-Object -Unique)) {",
+            "  $inf, $hash = $line -split '\\|', 2",
+            "  if ($inf -notmatch '^oem[0-9]+\\.inf$' -or $hash -notmatch '^[0-9a-f]{64}$') { $remaining += $line; continue }",
+            "  $path = Join-Path \"$env:windir\\INF\" $inf",
+            "  if (!(Test-Path -LiteralPath $path -PathType Leaf)) { continue }",
+            "  # Published INF names may be reused. Never delete a different package.",
+            "  if ((Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash -ne $hash) { warn \"Skipping $inf because its contents changed.\"; continue }",
+            "  & pnputil.exe /delete-driver $inf /uninstall | Out-Host",
+            "  if ($LASTEXITCODE -notin 0, 3010) { $remaining += $line; warn \"Could not remove $inf; close JTAG applications and retry.\" }",
+            "}",
+            "if ($remaining.Count) { Set-Content -LiteralPath $list -Value $remaining; throw 'Some driver packages could not be removed; ownership records retained.' }",
+            "Remove-Item -LiteralPath $list -Force"
+        ]
+    },
+    "checkver": {
+        "url": "https://github.com/espressif/esp-win-usb-drivers/releases",
+        "regex": "ESP32-USB-JTAG_v([\\d.]+)"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/espressif/esp-win-usb-drivers/releases/download/ESP32-USB-JTAG_v$version/ESP32.USB.JTAG-v$version.zip"
+            },
+            "32bit": {
+                "url": "https://github.com/espressif/esp-win-usb-drivers/releases/download/ESP32-USB-JTAG_v$version/ESP32.USB.JTAG-v$version.zip"
+            }
+        }
+    }
+}

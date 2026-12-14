@@ -1,44 +1,54 @@
 {
-    "version": "3.7.153",
-    "description": "A Windows document reader based on SumatraPDF, adding Chinese ebook support, local OCR, PDF page editing, TOC recognition, annotations and read aloud",
+    "##": "Upstream publishes the full package (fonts + offline dictionary) only in some releases; the versions in between ship just the main EXE. checkver therefore cannot use releases/latest, and a plain api.github.com url would be anonymous and rate limited, so it queries the release list with a token and reports the newest release that actually contains the full archive. per_page must stay at 100 - the gap between full packages has already been 43 releases (3.7.43 -> 3.7.87). Like every checkver.script, it must return rather than throw: an uncaught throw aborts the bucket-wide checkver run.",
+    "version": "3.7.156",
+    "description": "Unofficial fork of SumatraPDF, a document reader (PDF, EPUB, MOBI, and more) with improvements for Chinese ebooks, offline lookup, themes, and smart PDF dark mode",
     "homepage": "https://github.com/dengxibo/sumatrapdf-plus",
-    "license": "GPL-3.0-only",
+    "license": "GPL-3.0-only OR BSD-2-Clause",
+    "notes": [
+        "Full package includes fonts and offline dictionary for double-click word lookup.",
+        "This is a community fork of SumatraPDF (GPLv3), not an official release from sumatrapdfreader.org."
+    ],
     "architecture": {
         "64bit": {
-            "url": "https://github.com/dengxibo/sumatrapdf-plus/releases/download/3.7.153/SumatraPDF-Plus.exe",
-            "hash": "d7aa9cd77a820d79938a5930352a534040f003dfbad347abb803bd14d9f3802e"
+            "url": "https://github.com/dengxibo/sumatrapdf-plus/releases/download/3.7.156/Sumatra.PDF.Plus.MainProgram+dictionary.zip",
+            "hash": "f7c3b4c41f806bb92d1a6babf7be6bdd7f36a073d244716738d6594de5f8d55d"
         }
     },
-    "bin": "SumatraPDF-Plus.exe",
+    "pre_install": [
+        "$file = 'SumatraPDF-settings.txt'",
+        "if (!(Test-Path \"$persist_dir\\$file\")) {",
+        "    Write-Host 'File' $file 'does not exist. Creating.' -f Yellow",
+        "    Set-Content \"$dir\\$file\" 'CheckForUpdates = false' -Encoding Ascii",
+        "}",
+        "Get-ChildItem \"$dir\\SumatraPDF-*.exe\" | Rename-Item -NewName 'SumatraPDF.exe'"
+    ],
     "shortcuts": [
         [
-            "SumatraPDF-Plus.exe",
-            "SumatraPDF Plus"
+            "SumatraPDF.exe",
+            "Sumatra PDF Plus"
         ]
     ],
     "persist": [
         "SumatraPDF-settings.txt",
-        "sumatrapdfcache",
-        "Annotations",
-        "dict",
-        "ocr",
-        "fonts",
-        "opencc"
+        "sumatrapdfcache"
     ],
-    "pre_install": "if (!(Test-Path \"$persist_dir\\SumatraPDF-settings.txt\")) { New-Item \"$dir\\SumatraPDF-settings.txt\" -ItemType File -Force | Out-Null }",
-    "notes": [
-        "Optional resources are read from the install folder and kept across updates: 'dict' (dictionaries), 'ocr' (RapidOCR/PP-OCR models + onnxruntime.dll), 'fonts', 'opencc'.",
-        "They are persisted, so drop files into the matching folder under 'scoop\\persist\\sumatrapdf-plus'."
-    ],
-    "checkver": "github",
+    "checkver": {
+        "script": [
+            "$headers = @{ 'User-Agent' = 'Scoop' }",
+            "$token = if (Get-Command Get-GitHubToken -ErrorAction SilentlyContinue) { Get-GitHubToken }",
+            "if ($token) { $headers['Authorization'] = \"Bearer $token\" }",
+            "$releases = try { Invoke-RestMethod -Headers $headers -Uri 'https://api.github.com/repos/dengxibo/sumatrapdf-plus/releases?per_page=100' } catch { return }",
+            "$release = $releases | Where-Object { -not $_.draft -and -not $_.prerelease -and ($_.assets.name -contains 'Sumatra.PDF.Plus.MainProgram+dictionary.zip') } | Select-Object -First 1",
+            "if (-not $release) { return }",
+            "Write-Output $release.tag_name"
+        ],
+        "regex": "([\\d.]+)"
+    },
     "autoupdate": {
         "architecture": {
             "64bit": {
-                "url": "https://github.com/dengxibo/sumatrapdf-plus/releases/download/$version/SumatraPDF-Plus.exe"
+                "url": "https://github.com/dengxibo/sumatrapdf-plus/releases/download/$version/Sumatra.PDF.Plus.MainProgram+dictionary.zip"
             }
-        },
-        "hash": {
-            "mode": "download"
         }
     }
 }

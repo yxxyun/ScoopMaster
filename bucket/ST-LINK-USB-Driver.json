@@ -1,0 +1,60 @@
+{
+    "version": "2.0.2",
+    "description": "STMicroelectronics STSW-LINK009 USB debug, bridge and virtual COM port drivers for ST-LINK probes. Stages the user-downloaded signed ZIP.",
+    "homepage": "https://www.st.com/en/development-tools/stsw-link009.html",
+    "license": {
+        "identifier": "Proprietary",
+        "url": "https://www.st.com/en/development-tools/stsw-link009.html"
+    },
+    "notes": [
+        "Global install only in an elevated shell: scoop install -g gesu/ST-LINK-USB-Driver",
+        "Download STSW-LINK009 2.0.2 from the official product page after accepting the applicable terms. Leave the ZIP in Downloads or Scoop cache.",
+        "The manifest downloads the bucket LICENSE as a placeholder, not the driver; the local vendor archive must match the pinned SHA-256.",
+        "Stages only the three original INFs using PnPUtil. Windows may ask you to confirm the publisher; do not select Always trust unless you intend to change the trust store.",
+        "No forced binding, certificate import, vendor DPInst, firmware update or automatic driver update. Windows may select staged drivers at later enumeration.",
+        "Uninstall removes only newly recorded matching OEM INFs without /force or /uninstall. Preexisting copies and in-use drivers are not forcibly removed.",
+        "Windows x86/x64 only. Authenticode passed; SignTool kernel policy failed. No WHQL claim. Device binding remains untested."
+    ],
+    "architecture": {
+        "32bit": {
+            "url": "https://raw.githubusercontent.com/ges4/bucket/7459aa8a609a302bb7bfbade260a5a944af78d1f/LICENSE",
+            "hash": "6b0382b16279f26ff69014300541967a356a666eb0b91b422f6862f6b7dad17e"
+        },
+        "64bit": {
+            "url": "https://raw.githubusercontent.com/ges4/bucket/7459aa8a609a302bb7bfbade260a5a944af78d1f/LICENSE",
+            "hash": "6b0382b16279f26ff69014300541967a356a666eb0b91b422f6862f6b7dad17e"
+        }
+    },
+    "pre_install": [
+        "if (!(is_admin) -or !$global) { throw 'Install globally in an elevated shell: scoop install -g gesu/ST-LINK-USB-Driver' }",
+        "$tool = Join-Path (Find-BucketDirectory -Name $bucket -Root) 'scripts\\st-link-usb-driver\\Install-STLink.ps1'",
+        "& $tool -Action Prepare -Version $version -Destination $dir -OwnershipDirectory $persist_dir | ForEach-Object { info $_ }"
+    ],
+    "installer": {
+        "script": [
+            "warn 'Disconnect ST-LINK probes before staging. Windows may ask for publisher confirmation.'",
+            "& (Join-Path $dir '_gesu-st-link.ps1') -Action Stage -Version $version -Destination $dir -OwnershipDirectory $persist_dir | ForEach-Object { info $_ }"
+        ]
+    },
+    "pre_uninstall": [
+        "if (!(is_admin) -or !$global) { throw 'Use an elevated shell for the global driver package.' }",
+        "if ($cmd -eq 'update') {",
+        "    $tool = Join-Path (Find-BucketDirectory -Name $bucket -Root) 'scripts\\st-link-usb-driver\\Install-STLink.ps1'",
+        "    $null = & $tool -Action Check -Version $version",
+        "}"
+    ],
+    "uninstaller": {
+        "script": [
+            "if ($cmd -ne 'uninstall') { return }",
+            "$tool = Join-Path $dir '_gesu-st-link.ps1'",
+            "if (!(Test-Path -LiteralPath $tool -PathType Leaf)) { throw 'Removal helper missing; inspect the recorded driver ownership before uninstalling.' }",
+            "& $tool -Action Remove -OwnershipDirectory $persist_dir"
+        ]
+    },
+    "shortcuts": [
+        [
+            "ST-LINK-USB-Driver.cmd",
+            "ST-LINK USB Driver"
+        ]
+    ]
+}

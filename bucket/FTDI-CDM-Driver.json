@@ -1,0 +1,103 @@
+{
+    "version": "2.12.36.20",
+    "description": "FTDI Combined Driver Model (CDM): D2XX and Virtual COM Port drivers for genuine FTDI USB devices. Stage only.",
+    "homepage": "https://ftdichip.com/drivers/vcp-drivers/",
+    "license": {
+        "identifier": "Proprietary",
+        "url": "https://ftdichip.com/drivers/vcp-drivers/"
+    },
+    "notes": [
+        "Global install only, elevated shell: scoop install -g gesu/FTDI-CDM-Driver",
+        "For genuine FTDI components only; the upstream INF licence warns of possible irreversible damage to non-genuine chips.",
+        "ATAC-supplied desktop archives, pinned SHA-256; official FTDI byte equivalence is not established.",
+        "Stages FTDIBUS and FTDIPORT without /install or /force. Windows may select them on later enumeration.",
+        "Refuses installation when a competing generic FT2232 MI_00 WinUSB INF is staged. Does not remove ESP-Prog or alter existing bindings explicitly.",
+        "Uninstall removes only newly recorded matching INFs, in reverse order, without /force or /uninstall. In-use packages are left intact.",
+        "No certificate import, setup executable or automatic update. Windows x86, x64, ARM64.",
+        "Check the selected driver: Get-CimInstance Win32_PnPSignedDriver | Where-Object { $_.DeviceID -like 'USB\\VID_0403*' -or $_.DeviceID -like 'FTDIBUS\\*' } | Format-Table DeviceName, DriverVersion, InfName"
+    ],
+    "architecture": {
+        "64bit": {
+            "url": "https://www.atac.com.tw/wp-content/uploads/CDM-v2.12.36.20-WHQL-Certified.zip",
+            "hash": "e8ebf401d06994183694d78e5855ed5ab026bdfa8c3d4e4ccde09ec238a0eaf1"
+        },
+        "32bit": {
+            "url": "https://www.atac.com.tw/wp-content/uploads/CDM-v2.12.36.20-WHQL-Certified.zip",
+            "hash": "e8ebf401d06994183694d78e5855ed5ab026bdfa8c3d4e4ccde09ec238a0eaf1"
+        },
+        "arm64": {
+            "url": "https://www.atac.com.tw/wp-content/uploads/CDM-v2.12.36.20-for-ARM64-WHQL-Certified.zip",
+            "hash": "a1db1476615326e9d03033f918f4a0762913e2eba4c1fbeec466d99112fb0c79"
+        }
+    },
+    "pre_install": [
+        "if (!(is_admin)) { throw 'Install from an elevated shell.' }",
+        "if (!$global) { throw 'Install globally: scoop install -g gesu/FTDI-CDM-Driver' }",
+        "$nativeArch = if ($env:PROCESSOR_ARCHITEW6432) { $env:PROCESSOR_ARCHITEW6432 } else { $env:PROCESSOR_ARCHITECTURE }",
+        "if ($nativeArch -notin 'AMD64', 'x86', 'ARM64') { throw 'Unsupported native Windows architecture.' }",
+        "$root = if ($nativeArch -eq 'ARM64') { Join-Path $dir 'ARM64\\Release' } else { $dir }",
+        "$expected = if ($nativeArch -eq 'ARM64') { @{ ftdibus = '9193a11af993bab444d3ab3ee23e365bf4634ed62fe91a995a8bd6ef4e908c71'; ftdiport = '7b020067ef299af4bb666c42ae6bc9603980852c96a1b8d3b3a57fbfed897d9d' } } else { @{ ftdibus = '9c8c5f39953965e7ac205826346898f974bd0916d487528c5d7925ba122b98a2'; ftdiport = 'ef52d16fc306bbaab384c767e5b8c4c7babcf622099fda9cb8d9d72651760209' } }",
+        "foreach ($name in 'ftdibus', 'ftdiport') {",
+        "  $source = Join-Path $root \"$name.inf\"",
+        "  $catalog = Join-Path $root \"$name.cat\"",
+        "  if (!(Test-Path -LiteralPath $source -PathType Leaf) -or !(Test-Path -LiteralPath $catalog -PathType Leaf)) { throw \"Missing signed files for $name.\" }",
+        "  if ((Get-FileHash -LiteralPath $source -Algorithm SHA256 -ErrorAction Stop).Hash -ne $expected[$name]) { throw \"Unexpected INF hash for $name.\" }",
+        "  $signature = Get-AuthenticodeSignature -LiteralPath $catalog",
+        "  if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'Microsoft Windows Hardware Compatibility Publisher') { throw \"Expected a trusted Microsoft catalog for $name.\" }",
+        "}",
+        "# Refuse to stage the generic FTDI package while a known competing WinUSB INF is present.",
+        "$conflicts = @(Get-ChildItem -LiteralPath (Join-Path $env:windir 'INF') -Filter 'oem*.inf' -File -ErrorAction Stop | Where-Object {",
+        "  $content = Get-Content -LiteralPath $_.FullName -Raw -ErrorAction Stop",
+        "  $content -match 'USB\\\\VID_0403&PID_6010&MI_00' -and $content -match '\\bWinUSB\\b'",
+        "})",
+        "if ($conflicts) { throw 'A competing FT2232 channel A WinUSB INF is staged. Review the active driver and driver store before installing FTDI CDM.' }",
+        "warn 'For genuine FTDI components only. FTDI warns that non-genuine components may be irretrievably damaged. Staging can affect future PnP driver selection.'"
+    ],
+    "installer": {
+        "script": [
+            "# Stage the bus and port INFs separately, in that order. Never force a binding.",
+            "$nativeArch = if ($env:PROCESSOR_ARCHITEW6432) { $env:PROCESSOR_ARCHITEW6432 } else { $env:PROCESSOR_ARCHITECTURE }",
+            "$root = if ($nativeArch -eq 'ARM64') { Join-Path $dir 'ARM64\\Release' } else { $dir }",
+            "$store = Join-Path $env:windir 'INF'",
+            "$null = New-Item -ItemType Directory -Force -Path $persist_dir -ErrorAction Stop",
+            "$list = Join-Path $persist_dir 'published-inf.txt'",
+            "foreach ($name in 'ftdibus', 'ftdiport') {",
+            "  $source = Join-Path $root \"$name.inf\"",
+            "  $hash = (Get-FileHash -LiteralPath $source -Algorithm SHA256 -ErrorAction Stop).Hash",
+            "  $before = @(Get-ChildItem -LiteralPath $store -Filter 'oem*.inf' -File -ErrorAction Stop | ForEach-Object Name)",
+            "  & pnputil.exe /add-driver $source | Out-Host",
+            "  $rc = $LASTEXITCODE",
+            "  $matching = @(Get-ChildItem -LiteralPath $store -Filter 'oem*.inf' -File -ErrorAction Stop | Where-Object { (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256 -ErrorAction Stop).Hash -eq $hash })",
+            "  $added = @($matching | Where-Object Name -NotIn $before | ForEach-Object { \"$($_.Name)|$hash\" })",
+            "  if ($added) { Add-Content -LiteralPath $list -Value $added -ErrorAction Stop }",
+            "  if ($rc -notin 0, 259, 3010) { throw \"pnputil failed for $name with exit code $rc; any recorded additions remain in the ownership file.\" }",
+            "  if (!$matching) { throw \"Could not verify the published $name INF.\" }",
+            "  if (!$added) { info \"Matching $name already exists; not taking ownership.\" }",
+            "  if ($rc -eq 3010) { warn 'Reboot may be required.' }",
+            "}"
+        ]
+    },
+    "uninstaller": {
+        "script": [
+            "if (!(is_admin)) { throw \"$app removes a driver: run this from an elevated shell.\" }",
+            "if ($cmd -ne 'uninstall') { return }",
+            "$list = Join-Path $persist_dir 'published-inf.txt'",
+            "if (!(Test-Path -LiteralPath $list)) { info 'Scoop added no driver package, so there is nothing to remove.'; return }",
+            "$remaining = @()",
+            "$records = @(Get-Content -LiteralPath $list | Select-Object -Unique)",
+            "[Array]::Reverse($records)",
+            "foreach ($line in $records) {",
+            "  $inf, $hash = $line -split '\\|', 2",
+            "  if ($inf -notmatch '^oem[0-9]+\\.inf$' -or $hash -notmatch '^[0-9a-f]{64}$') { $remaining += $line; continue }",
+            "  $path = Join-Path \"$env:windir\\INF\" $inf",
+            "  if (!(Test-Path -LiteralPath $path -PathType Leaf)) { continue }",
+            "  # Published INF names may be reused. Never delete a different package.",
+            "  if ((Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash -ne $hash) { warn \"Skipping $inf because its contents changed.\"; continue }",
+            "  & pnputil.exe /delete-driver $inf | Out-Host",
+            "  if ($LASTEXITCODE -notin 0, 3010) { $remaining += $line; warn \"Could not remove $inf; disconnect matching FTDI devices and retry.\" }",
+            "}",
+            "if ($remaining.Count) { [Array]::Reverse($remaining); Set-Content -LiteralPath $list -Value $remaining; throw 'Some driver packages could not be removed; ownership records retained.' }",
+            "Remove-Item -LiteralPath $list -Force"
+        ]
+    }
+}

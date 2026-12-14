@@ -1,0 +1,56 @@
+{
+    "version": "0.4.0",
+    "description": "Pre-release of the official Meshtastic desktop network management client, with experimental Bluetooth LE support.",
+    "homepage": "https://github.com/meshtastic/network-management-client",
+    "license": {
+        "identifier": "GPL-3.0-only",
+        "url": "https://github.com/meshtastic/network-management-client/blob/HEAD/LICENSE"
+    },
+    "notes": [
+        "The official unsigned NSIS installer is extracted, not executed. A working WebView2 runtime must already be available.",
+        "Settings are expected in %APPDATA%\\org.meshtastic.network-management\\config.bin; logs in %LOCALAPPDATA%\\org.meshtastic.network-management\\logs. These are outside Scoop and remain on uninstall.",
+        "The stable and pre-release channels share application data. Back up your settings before switching channels.",
+        "VirusTotal verdict and Windows runtime behavior have not yet been verified."
+    ],
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/meshtastic/network-management-client/releases/download/v0.4.0/Meshtastic.Network.Management.Client_0.4.0_x64-setup.exe#/dl.7z",
+            "hash": "66fd9c7659b8693eee16b5b49a7a0832f424612d00c068f45839b440966a3501"
+        }
+    },
+    "pre_install": [
+        "if ($cmd -eq 'install' -and (installed 'Meshtastic-Network-Management-Client')) { error \"$app conflicts with Meshtastic-Network-Management-Client. Uninstall the other channel first; back up shared AppData settings. Run 'scoop uninstall $app' or install again to clean up the failed installation.\"; break }",
+        "if ($cmd -eq 'install') {",
+        "  $roots = 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall', 'HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall', 'HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall'",
+        "  $copy = Get-ChildItem $roots -ErrorAction SilentlyContinue | Get-ItemProperty -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -eq 'Meshtastic Network Management Client' } | Select-Object -First 1",
+        "  if ($copy) { error \"An upstream installation of Meshtastic Network Management Client was found. Uninstall it first after backing up its settings. Run 'scoop uninstall $app' or install again to clean up the failed installation.\"; break }",
+        "}",
+        "Remove-Item -LiteralPath (Join-Path $dir '$PLUGINSDIR'), (Join-Path $dir 'uninstall.exe') -Recurse -Force -ErrorAction SilentlyContinue"
+    ],
+    "shortcuts": [
+        [
+            "Meshtastic Network Management Client.exe",
+            "Meshtastic Network Management Client (Pre-release)"
+        ]
+    ],
+    "checkver": {
+        "url": "https://api.github.com/repos/meshtastic/network-management-client/releases",
+        "script": [
+            "$releases = $page | ConvertFrom-Json",
+            "$release = $releases | Where-Object { $_.prerelease -and !$_.draft -and $_.tag_name -match '^v\\d+(?:\\.\\d+)+(?:-[\\w.-]+)?$' -and ($_.assets.name -contains ('Meshtastic.Network.Management.Client_' + $_.tag_name.Substring(1) + '_x64-setup.exe')) } | Select-Object -First 1",
+            "if ($release) { $release.tag_name }"
+        ],
+        "regex": "^v([\\d.]+(?:-[\\w.-]+)?)$"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/meshtastic/network-management-client/releases/download/v$version/Meshtastic.Network.Management.Client_$version_x64-setup.exe#/dl.7z",
+                "hash": {
+                    "url": "https://api.github.com/repos/meshtastic/network-management-client/releases/tags/v$version",
+                    "jsonpath": "$.assets[?(@.name == 'Meshtastic.Network.Management.Client_$version_x64-setup.exe')].digest"
+                }
+            }
+        }
+    }
+}

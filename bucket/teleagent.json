@@ -1,0 +1,46 @@
+{
+  "version": "3.2.0",
+  "description": "星辰超级智能体 TeleAgent 桌面版 —— 中电信人工智能科技（北京）自研 AI Agent 客户端：本地处理 Excel / PPT / 文档 / 信息搜集等办公任务，支持技能扩展、长期记忆与定时任务",
+  "homepage": "https://www.teleai.com.cn/product/super-agent",
+  "license": "Freeware",
+  "url": "https://agent.teleai.com.cn/superCowork/sapi/api/download/redirect/win-x64",
+  "pre_install": [
+    "if (Get-Process -Name 'TeleAgent' -ErrorAction SilentlyContinue) { throw '检测到 TeleAgent 正在运行，请先完全退出（含系统托盘图标）后重新执行 scoop install，否则用户数据无法安全迁移' }",
+    "$pkg = Get-ChildItem \"$dir\" -File | Sort-Object Length -Descending | Select-Object -First 1; if (!$pkg -or $pkg.Length -lt 100MB) { throw \"未找到有效安装包（下载可能被服务端拒绝或为 0 字节）。请先执行 scoop cache rm teleagent 清掉坏缓存后重试；若仍失败，执行 scoop config aria2-enabled false 换普通下载再装。目录: $dir\" }; 7z x -y \"-o$dir\\_s\" $pkg.FullName | Out-Null",
+    "7z x -y \"-o$dir\\_s\\app\" (Get-ChildItem \"$dir\\_s\" -Recurse -Filter 'app-64.7z' | Select-Object -First 1).FullName | Out-Null",
+    "Get-ChildItem \"$dir\\_s\\app\" -Force | Move-Item -Destination \"$dir\\\" -Force",
+    "Remove-Item \"$dir\\_s\" -Recurse -Force",
+    "Get-ChildItem \"$dir\" -File | Where-Object { $_.Name -ne 'TeleAgent.exe' -and $_.Length -gt 400MB } | Remove-Item -Force -ErrorAction SilentlyContinue",
+    "if (!(Test-Path \"$dir\\TeleAgent.exe\")) { throw '安装包解包失败：未找到 TeleAgent.exe' }",
+    "$homeDir = (Get-Item -LiteralPath '~').FullName; $link = Join-Path $homeDir '.config\\TeleAgent'; $target = Join-Path $persist_dir 'data\\config'; if (!(Test-Path -LiteralPath $target)) { New-Item -ItemType Directory -Path $target -Force | Out-Null }; New-Item -ItemType Directory -Path (Split-Path -Parent $link) -Force | Out-Null; $cur = Get-Item -LiteralPath $link -Force -ErrorAction SilentlyContinue; if ($cur) { if ($cur.LinkType) { if ((@($cur.Target) -join '') -ne $target) { $cur.Delete() } } else { Copy-Item -Path ($link + '\\*') -Destination $target -Recurse -Force -ErrorAction Stop; Remove-Item -LiteralPath $link -Recurse -Force } }; if (!(Test-Path -LiteralPath $link)) { New-Item -ItemType Junction -Path $link -Target $target -ErrorAction Stop | Out-Null }",
+    "$homeDir = (Get-Item -LiteralPath '~').FullName; $link = Join-Path $homeDir '.local\\share\\TeleAgent'; $target = Join-Path $persist_dir 'data\\share'; if (!(Test-Path -LiteralPath $target)) { New-Item -ItemType Directory -Path $target -Force | Out-Null }; New-Item -ItemType Directory -Path (Split-Path -Parent $link) -Force | Out-Null; $cur = Get-Item -LiteralPath $link -Force -ErrorAction SilentlyContinue; if ($cur) { if ($cur.LinkType) { if ((@($cur.Target) -join '') -ne $target) { $cur.Delete() } } else { Copy-Item -Path ($link + '\\*') -Destination $target -Recurse -Force -ErrorAction Stop; Remove-Item -LiteralPath $link -Recurse -Force } }; if (!(Test-Path -LiteralPath $link)) { New-Item -ItemType Junction -Path $link -Target $target -ErrorAction Stop | Out-Null }"
+  ],
+  "shortcuts": [
+    [
+      "TeleAgent.exe",
+      "TeleAgent"
+    ]
+  ],
+  "uninstaller": {
+    "script": [
+      "$homeDir = (Get-Item -LiteralPath '~').FullName; $link = Join-Path $homeDir '.config\\TeleAgent'; $cur = Get-Item -LiteralPath $link -Force -ErrorAction SilentlyContinue; if ($cur -and $cur.LinkType -and ((@($cur.Target) -join '') -eq (Join-Path $persist_dir 'data\\config'))) { $cur.Delete() }",
+      "$homeDir = (Get-Item -LiteralPath '~').FullName; $link = Join-Path $homeDir '.local\\share\\TeleAgent'; $cur = Get-Item -LiteralPath $link -Force -ErrorAction SilentlyContinue; if ($cur -and $cur.LinkType -and ((@($cur.Target) -join '') -eq (Join-Path $persist_dir 'data\\share'))) { $cur.Delete() }"
+    ]
+  },
+  "notes": [
+    "用户数据目录已建立目录链接，指向 $persist_dir\\data：%USERPROFILE%\\.config\\TeleAgent → data\\config；%USERPROFILE%\\.local\\share\\TeleAgent（含「TeleAgent的工作空间」、技能、记忆与登录态）→ data\\share。直接双击 exe、开机自启或任意方式启动都读写同一份数据，升级、重装不丢失。",
+    "安装或升级前请先完全退出 TeleAgent（含系统托盘图标）：迁移现有数据需要独占访问，检测到进程在运行会中止安装。",
+    "此前用官网安装包装在别处（如 F:\\TeleAgent）的旧版本：数据目录是全局路径，装完本包后旧版本也会读写 persist 里的同一份数据。建议改用 Scoop 版并删除旧版，避免两份互相覆盖。",
+    "卸载时自动移除这两个链接（数据保留在 persist 目录）；卸载后其他来源的 TeleAgent 会重新初始化空数据，需要时请从 $persist_dir\\data 手动回迁。",
+    "请勿使用应用内「检查更新」：electron-updater 会原地覆盖 Scoop 目录，与版本管理脱钩。升级请执行 scoop update teleagent。",
+    "下载走官网重定向入口 /api/download/redirect/win-x64（与官网「立即下载」按钮同源）。注意：electron-updater 私有源（downloads/TeleAgent-<版本>-x64.exe）只认官方客户端带 x-app-version 等私有请求头的下载，aria2/curl 裸请求只会得到 0 字节，不可用作 url。",
+    "下载入口固定指向最新版，版本检测也走同一入口（checkver.redirect 模式，从 302 链最终地址的包文件名取版本号），版本源与下载源同源，无滞后错位；官网发新版后跑 update.ps1 即同步。",
+    "官方下载页 https://www.teleai.com.cn/product/super-agent。版本源不要改回：官方更新日志页（https://www.teleai.com.cn/doc/YMP2z8La01W7T5qIHEww/vl1kQ5tUwikhl5urqiuD，文档快照，更新滞后于发布，标题格式还不统一）；electron-updater 的 latest.yml（packages/latest.yml 自 2026-07 起停在 2.0.3）。",
+    "安装包约 500 MB（NSIS 内嵌 7z，解压后约 1.5 GB），首次下载较慢属正常。"
+  ],
+  "checkver": {
+    "url": "https://agent.teleai.com.cn/superCowork/sapi/api/download/redirect/win-x64",
+    "regex": "TeleAgent-(?<version>\\d+\\.\\d+(?:\\.\\d+)?(?:-[0-9A-Za-z.]+)?)-x64\\.exe",
+    "redirect": true
+  }
+}

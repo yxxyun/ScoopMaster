@@ -1,0 +1,62 @@
+{
+    "version": "1.8.19",
+    "description": "Arduino IDE 1: legacy Java-based development environment for Arduino-compatible boards. Portable mode.",
+    "homepage": "https://www.arduino.cc/en/software/",
+    "license": {
+        "identifier": "GPL-2.0-or-later",
+        "url": "https://github.com/arduino/Arduino/blob/1.8.19/license.txt"
+    },
+    "notes": [
+        "Legacy IDE: use gesu/Arduino-IDE-2 for the current IDE.",
+        "Portable settings, boards, libraries and the default sketchbook are kept in the persisted portable folder.",
+        "No USB drivers are installed. This package is user-only (no -g).",
+        "No existing Arduino settings are copied automatically.",
+        "Legacy IDE 1.8.19 is the final 1.x release; no automatic upgrade to 2.x.",
+        "Bundled legacy USB drivers are not installed; use current drivers for your hardware.",
+        "Portable data: %USERPROFILE%\\scoop\\persist\\Arduino-IDE-1\\portable.",
+        "The default sketchbook is portable, but sketches saved elsewhere are not managed by Scoop.",
+        "Optional .ino Open with registration (does not change the default):",
+        "In cmd:",
+        "reg import \"%USERPROFILE%\\scoop\\apps\\Arduino-IDE-1\\current\\install-associations.reg\"",
+        "In PowerShell:",
+        "reg import \"$env:USERPROFILE\\scoop\\apps\\Arduino-IDE-1\\current\\install-associations.reg\""
+    ],
+    "url": "https://downloads.arduino.cc/arduino-1.8.19-windows.zip",
+    "hash": "c704a821089eab2588f1deae775916219b1517febd1dd574ff29958dca873945",
+    "extract_dir": "arduino-1.8.19",
+    "pre_install": [
+        "if ($global) { error 'Arduino IDE 1 uses a writable portable folder; install without -g. The next install cleans up the failed installation.'; break }",
+        "if (Get-Process -Name 'arduino', 'arduino_debug' -ErrorAction SilentlyContinue) { error 'Close Arduino IDE 1 before installing, updating or uninstalling.'; break }",
+        "$roots = 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall', 'HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall', 'HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall'",
+        "$others = @(Get-ChildItem $roots -ErrorAction SilentlyContinue | Get-ItemProperty -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -match '^Arduino(?: IDE)?(?: 1\\.[\\d.]+)?$' -and ($_.DisplayName -match ' 1\\.' -or $_.DisplayVersion -match '^1\\.') })",
+        "if ($others) { warn 'A standalone Arduino IDE 1 installation was found. The Scoop copy uses its own portable folder; no existing settings are copied.' }",
+        "if (!(Test-Path -LiteralPath \"$dir\\arduino.exe\" -PathType Leaf)) { error 'Expected Arduino executable not found.'; break }",
+        "New-Item -ItemType Directory -Path \"$dir\\portable\" -Force | Out-Null"
+    ],
+    "post_install": [
+        "$templates = Join-Path (Find-BucketDirectory -Name $bucket -Root) 'scripts\\arduino-ide-1'",
+        "if (!(Test-Path -LiteralPath $templates -PathType Container)) { warn 'Registry templates not found; optional associations are unavailable.'; return }",
+        "$appDir = (Join-Path (Split-Path $dir) 'current').Replace('\\', '\\\\')",
+        "Get-ChildItem -LiteralPath $templates -Filter '*.reg' -File | ForEach-Object {",
+        "    $content = Get-Content -LiteralPath $_.FullName -Raw -Encoding utf8",
+        "    if ($global) { $content = $content.Replace('HKEY_CURRENT_USER', 'HKEY_LOCAL_MACHINE') }",
+        "    $content.Replace('{{app_dir}}', $appDir) | Set-Content -LiteralPath (Join-Path $dir $_.Name) -Encoding unicode",
+        "}"
+    ],
+    "pre_uninstall": [
+        "if (Get-Process -Name 'arduino', 'arduino_debug' -ErrorAction SilentlyContinue) { error 'Close Arduino IDE 1 before installing, updating or uninstalling.'; break }"
+    ],
+    "uninstaller": {
+        "script": [
+            "if ($cmd -ne 'uninstall') { return }",
+            "if (Test-Path -LiteralPath \"$dir\\uninstall-associations.reg\") { reg import \"$dir\\uninstall-associations.reg\" *> $null; if ($LASTEXITCODE -ne 0) { warn \"Could not remove optional Arduino IDE file associations.\" } }"
+        ]
+    },
+    "shortcuts": [
+        [
+            "arduino.exe",
+            "Arduino IDE 1"
+        ]
+    ],
+    "persist": "portable"
+}
