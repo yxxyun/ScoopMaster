@@ -1,0 +1,72 @@
+{
+    "version": "2.0.6",
+    "description": "Configuration utility for Seeed SenseCAP Sensor Hub data loggers. Portable.",
+    "homepage": "https://github.com/Seeed-Solution/SenseCAP-Sensor-Hub-Configuration-Tool-NG",
+    "license": {
+        "identifier": "MIT",
+        "url": "https://github.com/Seeed-Solution/SenseCAP-Sensor-Hub-Configuration-Tool-NG/blob/v2.0.6/LICENSE"
+    },
+    "notes": [
+        "The official portable NSIS wrapper is unpacked, not executed (x64 and x86).",
+        "The wrapper and application EXE use an Apple Developer ID certificate; Windows reports UnknownError because the certificate chain is not trusted. Do not import the certificate.",
+        "The scheduled application updater is disabled using a hash-pinned ASAR patch. Electron 10 is unsupported. VirusTotal status is unverified.",
+        "New versions require manual patch review; automatic manifest updates are intentionally disabled.",
+        "Electron settings are expected under %APPDATA%\\Sensor Hub Configuration Tool NG; the exact folder is not verified. AppData is outside Scoop persist.",
+        "No USB drivers are installed. Use the driver appropriate for the device. Keep firmware and exported settings outside the app directory."
+    ],
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/Seeed-Solution/SenseCAP-Sensor-Hub-Configuration-Tool-NG/releases/download/v2.0.6/Sensor-Hub-Configuration-Tool-NG-2.0.6.exe#/dl.7z",
+            "hash": "a93aa0bad950e18d03fdfc156df9efe303471bc75316e54b9dd2240532ffca4e"
+        },
+        "32bit": {
+            "url": "https://github.com/Seeed-Solution/SenseCAP-Sensor-Hub-Configuration-Tool-NG/releases/download/v2.0.6/Sensor-Hub-Configuration-Tool-NG-2.0.6.exe#/dl.7z",
+            "hash": "a93aa0bad950e18d03fdfc156df9efe303471bc75316e54b9dd2240532ffca4e"
+        }
+    },
+    "pre_install": [
+        "$bucketDir = if ($bucket) { Find-BucketDirectory -Name $bucket -Root } else { $null }",
+        "$patcher = if ($bucketDir) { Join-Path $bucketDir 'scripts\\common\\Disable-SenseCAPUpdater.ps1' } else { $null }",
+        "if (!$patcher -or !(Test-Path -LiteralPath $patcher -PathType Leaf)) { error \"Verified updater patch helper is missing. Restore the bucket and install again, or run 'scoop uninstall $app'.\"; break }",
+        "$busyCheck = Join-Path $bucketDir 'scripts\\common\\Test-AppBusy.ps1'",
+        "if (Test-Path -LiteralPath $busyCheck) { $busy = @(& $busyCheck -ProcessName 'Sensor Hub Configuration Tool NG'); if ($busy) { error \"Sensor Hub Configuration Tool NG is running. Close it and retry. The next 'scoop install $app' or 'scoop uninstall $app' cleans up the failed install.\"; break } }",
+        "$roots = 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall', 'HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall', 'HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall'",
+        "$other = Get-ChildItem $roots -ErrorAction SilentlyContinue | Get-ItemProperty -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -match '^Sensor Hub Configuration Tool NG(?:\\s+[\\d.]+)?$' } | Select-Object -First 1",
+        "if ($other) {",
+        "  $where = if ($other.InstallLocation) { \" in '$($other.InstallLocation -replace [regex]::Escape($env:USERPROFILE), '%USERPROFILE%')'\" } else { '' }",
+        "  error \"Sensor Hub Configuration Tool NG is already installed with upstream's installer$where. Back up your settings and remove that copy first. Install again or run 'scoop uninstall $app' to clean up the failed installation.\"",
+        "  break",
+        "}",
+        "# Extract only the selected architecture from the portable NSIS wrapper.",
+        "$payloadName = if ($ProcessorArchitecture -eq '32bit') { 'app-32.7z' } elseif ($ProcessorArchitecture -eq '64bit') { 'app-64.7z' } else { $null }",
+        "if (!$payloadName) { error 'Unsupported payload architecture.'; break }",
+        "$payload = Join-Path (Join-Path $dir '$PLUGINSDIR') $payloadName",
+        "if (!(Test-Path -LiteralPath $payload -PathType Leaf)) { error \"Missing $payloadName; upstream archive layout changed.\"; break }",
+        "Expand-7zipArchive -Path $payload -DestinationPath $dir",
+        "if (!(Test-Path -LiteralPath (Join-Path $dir 'Sensor Hub Configuration Tool NG.exe') -PathType Leaf)) { error 'Application executable is missing after extraction.'; break }",
+        "$asar = Join-Path $dir 'resources\\app.asar'",
+        "if (!(Test-Path -LiteralPath $asar -PathType Leaf) -or (Get-FileHash -LiteralPath $asar -Algorithm SHA256).Hash -ne '6e34fb3994a828bfa452b263479d546cf8c39e7c2e1b816e82f53f53ba65739d') { error 'Unreviewed app.asar; installation stopped before applying the patch.'; break }",
+        "try {",
+        "  $result = & $patcher -Path $asar -Apply -Confirm:$false",
+        "  if (!$result.Applied -or (Get-FileHash -LiteralPath $asar -Algorithm SHA256).Hash -ne '8ee38d040ea87976656a97f5ffd1ff059d83a5119eb7bfc33ca8553977078964') { throw 'Patched ASAR verification failed.' }",
+        "} catch {",
+        "  $reason = $_.Exception.Message -replace [regex]::Escape($env:USERPROFILE), '%USERPROFILE%'",
+        "  error \"Cannot apply verified updater patch: $reason. Install again or run 'scoop uninstall $app' to clean up the failed installation.\"",
+        "  break",
+        "}",
+        "Remove-Item -LiteralPath (Join-Path $dir '$PLUGINSDIR'), (Join-Path $dir '$R0') -Recurse -Force -ErrorAction SilentlyContinue"
+    ],
+    "pre_uninstall": [
+        "$bucketDir = if ($bucket) { Find-BucketDirectory -Name $bucket -Root } else { $null }",
+        "$busyCheck = if ($bucketDir) { Join-Path $bucketDir 'scripts\\common\\Test-AppBusy.ps1' } else { $null }",
+        "if (!$busyCheck -or !(Test-Path -LiteralPath $busyCheck)) { warn 'Cannot check whether Sensor Hub Configuration Tool NG is running: bucket helper missing.'; return }",
+        "$busy = @(& $busyCheck -ProcessName 'Sensor Hub Configuration Tool NG')",
+        "if ($busy) { error \"Sensor Hub Configuration Tool NG is running. Close it and try again:`n  $($busy -join \"`n  \")\"; break }"
+    ],
+    "shortcuts": [
+        [
+            "Sensor Hub Configuration Tool NG.exe",
+            "Sensor Hub Configuration Tool NG"
+        ]
+    ]
+}

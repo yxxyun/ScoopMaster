@@ -1,0 +1,106 @@
+{
+    "version": "1.4.1",
+    "description": "RTL-SDR Blog fork of Osmocom RTL-SDR: command-line receiver utilities and the Windows rtlsdr library, including support for Blog V3, V4 and V4L dongles.",
+    "homepage": "https://github.com/rtlsdrblog/rtl-sdr-blog",
+    "license": {
+        "identifier": "GPL-2.0-or-later",
+        "url": "https://github.com/rtlsdrblog/rtl-sdr-blog/blob/HEAD/COPYING"
+    },
+    "notes": [
+        "The eight rtl_* commands are on the PATH; the RTL-SDR Blog shortcut in Scoop Apps lists them.",
+        "A supported USB receiver needs a compatible USB driver; use gesu/Zadig to install WinUSB if necessary.",
+        "This package does not install a USB driver, modify other SDR applications or add rtlsdr.dll to the global PATH.",
+        "The EEPROM and Bias-T utilities can change device settings or power external hardware. Use them only when needed.",
+        "Output files are written to user-selected locations; no application settings are persisted by Scoop."
+    ],
+    "suggest": {
+        "USB driver installer": "gesu/Zadig"
+    },
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/rtlsdrblog/rtl-sdr-blog/releases/download/V1.4.1/Release.zip",
+            "hash": "33d843f872ff317a43cb95300d011aa44a78ca9cfc1578f40a9b91fa90b88ea5",
+            "extract_dir": "x64"
+        },
+        "32bit": {
+            "url": "https://github.com/rtlsdrblog/rtl-sdr-blog/releases/download/V1.4.1/Release.zip",
+            "hash": "33d843f872ff317a43cb95300d011aa44a78ca9cfc1578f40a9b91fa90b88ea5",
+            "extract_dir": "x86"
+        }
+    },
+    "pre_install": [
+        "# Check for another Scoop app owning these shims, or another copy on the PATH.",
+        "if ($cmd -eq 'install') {",
+        "  $bucketDir = if ($bucket) { Find-BucketDirectory -Name $bucket -Root } else { $null }",
+        "  $finder = if ($bucketDir) { Join-Path $bucketDir 'scripts\\common\\Find-CommandConflict.ps1' } else { $null }",
+        "  if ($finder -and (Test-Path -LiteralPath $finder)) {",
+        "    $found = @(& $finder -App $app -Command 'rtl_adsb', 'rtl_biast', 'rtl_eeprom', 'rtl_fm', 'rtl_power', 'rtl_sdr', 'rtl_tcp', 'rtl_test' -ShimDir \"$scoopdir\\shims\", \"$globaldir\\shims\")",
+        "    $owners = @($found | Where-Object Kind -eq 'Scoop' | ForEach-Object Owner | Select-Object -Unique)",
+        "    if ($owners) {",
+        "      $list = $owners -join ', '",
+        "      error \"$app conflicts with $list, which owns one or more RTL-SDR shims. Uninstall the conflicting apps first. Scoop has already downloaded and unpacked ${app}: run 'scoop uninstall $app' or simply install again, which cleans that up.\"",
+        "      break",
+        "    }",
+        "    foreach ($copy in @($found | Where-Object Kind -eq 'Outside')) {",
+        "      $where = $copy.Path -replace [regex]::Escape($env:USERPROFILE), '%USERPROFILE%'",
+        "      warn \"Another $($copy.Command) is on the PATH, installed without Scoop: $where. Whichever comes first on the PATH answers.\"",
+        "    }",
+        "  }",
+        "}",
+        "# Create the Scoop Apps launcher before shortcuts are installed. Do not access hardware automatically.",
+        "$lines = @(",
+        "  '@ECHO OFF',",
+        "  ':: RTL-SDR Blog command-line tools.',",
+        "  \"ECHO RTL-SDR Blog $version\",",
+        "  'ECHO Commands available on the PATH:',",
+        "  'ECHO   rtl_adsb     ADS-B decoder',",
+        "  'ECHO   rtl_biast    Bias-T control',",
+        "  'ECHO   rtl_eeprom   EEPROM utility',",
+        "  'ECHO   rtl_fm       FM demodulator',",
+        "  'ECHO   rtl_power    Spectrum measurements',",
+        "  'ECHO   rtl_sdr      I/Q recording',",
+        "  'ECHO   rtl_tcp      I/Q streaming over TCP',",
+        "  'ECHO   rtl_test     Receiver test',",
+        "  'ECHO.',",
+        "  'ECHO Use Zadig to install WinUSB for a supported receiver if necessary.',",
+        "  'ECHO Run rtl_test to test an attached receiver. Press Ctrl+C to stop.',",
+        "  'ECHO Run the individual commands without arguments for usage.',",
+        "  'PAUSE'",
+        ")",
+        "[IO.File]::WriteAllText(\"$dir\\RTL-SDR-Blog.cmd\", ($lines -join \"`r`n\") + \"`r`n\")"
+    ],
+    "bin": [
+        "rtl_adsb.exe",
+        "rtl_biast.exe",
+        "rtl_eeprom.exe",
+        "rtl_fm.exe",
+        "rtl_power.exe",
+        "rtl_sdr.exe",
+        "rtl_tcp.exe",
+        "rtl_test.exe"
+    ],
+    "shortcuts": [
+        [
+            "RTL-SDR-Blog.cmd",
+            "RTL-SDR Blog"
+        ]
+    ],
+    "checkver": {
+        "url": "https://api.github.com/repos/rtlsdrblog/rtl-sdr-blog/releases/latest",
+        "jsonpath": "$.tag_name",
+        "regex": "^V([\\d.]+)$"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/rtlsdrblog/rtl-sdr-blog/releases/download/V$version/Release.zip"
+            },
+            "32bit": {
+                "url": "https://github.com/rtlsdrblog/rtl-sdr-blog/releases/download/V$version/Release.zip"
+            }
+        },
+        "hash": {
+            "mode": "github"
+        }
+    }
+}

@@ -1,0 +1,64 @@
+{
+    "version": "2.27.1",
+    "description": "Windows taskbar widget for monitoring AI coding service usage limits and reset times, including Claude Code and Codex.",
+    "homepage": "https://github.com/CodeZeno/Claude-Code-Usage-Monitor",
+    "license": {
+        "identifier": "MIT",
+        "url": "https://github.com/CodeZeno/Claude-Code-Usage-Monitor/blob/HEAD/LICENSE"
+    },
+    "notes": [
+        "The upstream executable is unsigned. It reads local credentials for enabled providers; enable only providers you trust.",
+        "Settings and themes are in %APPDATA%\\ClaudeCodeUsageMonitor, outside Scoop, and remain on uninstall.",
+        "Exit the widget and dashboard before updating or uninstalling. Use 'scoop update Claude-Code-Usage-Monitor', not the built-in updater.",
+        "If Windows startup is enabled, disable it in the app before updating or uninstalling and re-enable it after an update if needed.",
+        "At least one supported provider must be installed and signed in; Claude Code itself is optional."
+    ],
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/CodeZeno/Claude-Code-Usage-Monitor/releases/download/v2.27.1/claude-code-usage-monitor.exe",
+            "hash": "6a5881ba943d23a2c77fa43eae037eb74853c0f8fc3d08311886eb9a60a4b48c"
+        }
+    },
+    "pre_install": [
+        "if ($cmd -eq 'install') {",
+        "  if (Get-Process -Name 'claude-code-usage-monitor' -ErrorAction SilentlyContinue) { error \"Close all Claude Code Usage Monitor windows and tray instances before continuing. On a failed fresh install, run 'scoop uninstall $app' or install again to clean up.\"; break }",
+        "  $roots = 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall', 'HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall', 'HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall'",
+        "  $other = Get-ChildItem $roots -ErrorAction SilentlyContinue | Get-ItemProperty -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -eq 'Claude Code Usage Monitor' } | Select-Object -First 1",
+        "  if ($other) { error \"Another installed copy of Claude Code Usage Monitor was found. Uninstall it first; settings are shared. Scoop has already downloaded the file: run 'scoop uninstall $app' or install again to clean up.\"; break }",
+        "  $finder = Join-Path (Find-BucketDirectory -Name $bucket -Root) 'scripts\\common\\Find-CommandConflict.ps1'",
+        "  if (Test-Path -LiteralPath $finder) {",
+        "    $found = @(& $finder -App $app -Command 'claude-code-usage-monitor' -ShimDir \"$scoopdir\\shims\", \"$globaldir\\shims\")",
+        "    if ($found) { error \"Another copy of claude-code-usage-monitor is on the PATH. Remove that copy first; both installations share settings and startup registration. Run 'scoop uninstall $app' or install again to clean up.\"; break }",
+        "  }",
+        "}"
+    ],
+    "pre_uninstall": "if (Get-Process -Name 'claude-code-usage-monitor' -ErrorAction SilentlyContinue) { error \"Close all Claude Code Usage Monitor windows and tray instances before continuing. On a failed fresh install, run 'scoop uninstall $app' or install again to clean up.\"; break }",
+    "bin": "claude-code-usage-monitor.exe",
+    "shortcuts": [
+        [
+            "claude-code-usage-monitor.exe",
+            "Claude Code Usage Monitor"
+        ],
+        [
+            "claude-code-usage-monitor.exe",
+            "Claude Code Usage Monitor - Dashboard",
+            "--dashboard"
+        ]
+    ],
+    "checkver": {
+        "url": "https://api.github.com/repos/CodeZeno/Claude-Code-Usage-Monitor/releases/latest",
+        "jsonpath": "$.tag_name",
+        "regex": "^v([\\d.]+)$"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/CodeZeno/Claude-Code-Usage-Monitor/releases/download/v$version/claude-code-usage-monitor.exe",
+                "hash": {
+                    "url": "https://api.github.com/repos/CodeZeno/Claude-Code-Usage-Monitor/releases/tags/v$version",
+                    "jsonpath": "$.assets[?(@.name == 'claude-code-usage-monitor.exe')].digest"
+                }
+            }
+        }
+    }
+}

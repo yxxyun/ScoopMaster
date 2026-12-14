@@ -1,0 +1,79 @@
+{
+    "version": "2026.10.18",
+    "description": "Osmocom tools and library for using FL2000-based USB 3.0 VGA adapters as software-controlled DACs.",
+    "homepage": "https://osmocom.org/projects/osmo-fl2k/wiki",
+    "license": {
+        "identifier": "GPL-2.0-or-later",
+        "url": "https://github.com/osmocom/osmo-fl2k/blob/HEAD/COPYING"
+    },
+    "notes": [
+        "Version 2026.10.18 identifies the official Windows archive date, not the source or binary version.",
+        "Upstream Windows builds are stale; updates are disabled pending a reliable build and version source.",
+        "A compatible FL2000 device and USB driver are required. Zadig is suggested; no driver is installed automatically.",
+        "These tools output signals, including fl2k_test. Use only in a controlled and authorised test environment.",
+        "The Scoop Apps shortcut lists the commands without accessing hardware. Bundled DLLs stay beside the executables."
+    ],
+    "suggest": {
+        "USB driver installer": "gesu/Zadig"
+    },
+    "architecture": {
+        "64bit": {
+            "url": "https://ftp.osmocom.org/binaries/windows/osmo-fl2k/osmo-fl2k-64bit-20261018.zip",
+            "hash": "dfb9c5b1171a38facd9764267771961357ea11ca1070ceb44ad5796156ea0f35",
+            "extract_dir": "osmo-fl2k-64bit-20261018"
+        },
+        "32bit": {
+            "url": "https://ftp.osmocom.org/binaries/windows/osmo-fl2k/osmo-fl2k-32bit-20261018.zip",
+            "hash": "edcc8dfed6a4d333772679fc985c3ee72dbd344cde2ea490171fd12838665794",
+            "extract_dir": "osmo-fl2k-32bit-20261018"
+        }
+    },
+    "pre_install": [
+        "# Check for another Scoop app owning these shims, or another copy on the PATH.",
+        "if ($cmd -eq 'install') {",
+        "  $bucketDir = if ($bucket) { Find-BucketDirectory -Name $bucket -Root } else { $null }",
+        "  $finder = if ($bucketDir) { Join-Path $bucketDir 'scripts\\common\\Find-CommandConflict.ps1' } else { $null }",
+        "  if ($finder -and (Test-Path -LiteralPath $finder)) {",
+        "    $found = @(& $finder -App $app -Command 'fl2k_file', 'fl2k_fm', 'fl2k_tcp', 'fl2k_test' -ShimDir \"$scoopdir\\shims\", \"$globaldir\\shims\")",
+        "    $owners = @($found | Where-Object Kind -eq 'Scoop' | ForEach-Object Owner | Select-Object -Unique)",
+        "    if ($owners) {",
+        "      $list = $owners -join ', '",
+        "      error \"$app conflicts with $list, which owns one or more osmo-fl2k shims. Uninstall the conflicting apps first. Scoop has already downloaded and unpacked ${app}: run 'scoop uninstall $app' or simply install again, which cleans that up.\"",
+        "      break",
+        "    }",
+        "    foreach ($copy in @($found | Where-Object Kind -eq 'Outside')) {",
+        "      $where = $copy.Path -replace [regex]::Escape($env:USERPROFILE), '%USERPROFILE%'",
+        "      warn \"Another $($copy.Command) is on the PATH, installed without Scoop: $where. Whichever comes first on the PATH answers.\"",
+        "    }",
+        "  }",
+        "}",
+        "# List the commands without opening a device or emitting a signal.",
+        "$lines = @(",
+        "  '@ECHO OFF',",
+        "  ':: osmo-fl2k command-line tools.',",
+        "  \"ECHO osmo-fl2k (archive $version)\",",
+        "  'ECHO Commands available on the PATH:',",
+        "  'ECHO   fl2k_file    Sample file output',",
+        "  'ECHO   fl2k_fm      FM modulation',",
+        "  'ECHO   fl2k_tcp     TCP sample input',",
+        "  'ECHO   fl2k_test    Clock accuracy test',",
+        "  'ECHO.',",
+        "  'ECHO These tools transmit signals. Use only in a controlled and authorised test environment.',",
+        "  'ECHO No hardware is opened by this shortcut.',",
+        "  'PAUSE'",
+        ")",
+        "[IO.File]::WriteAllText(\"$dir\\osmo-fl2k.cmd\", ($lines -join \"`r`n\") + \"`r`n\")"
+    ],
+    "bin": [
+        "fl2k_file.exe",
+        "fl2k_fm.exe",
+        "fl2k_tcp.exe",
+        "fl2k_test.exe"
+    ],
+    "shortcuts": [
+        [
+            "osmo-fl2k.cmd",
+            "osmo-fl2k"
+        ]
+    ]
+}

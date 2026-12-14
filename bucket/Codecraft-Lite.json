@@ -1,0 +1,69 @@
+{
+    "version": "1.1.0",
+    "description": "Scratch 3-based block programming editor for Arduino, Grove Zero, micro:bit and other educational hardware. Portable.",
+    "homepage": "https://github.com/Seeed-Studio/CodeCraft",
+    "license": {
+        "identifier": "Apache-2.0",
+        "url": "https://github.com/Seeed-Studio/CodeCraft/blob/HEAD/LICENSE"
+    },
+    "notes": [
+        "The official unsigned NSIS setup is unpacked, not executed. The Windows build is x64 only.",
+        "Install without -g: the compiler may write into the application directory.",
+        "Configuration, libraries, downloaded packages and image cache live in %USERPROFILE%\\CodecraftPC.",
+        "Electron settings are expected in %APPDATA%\\Codecraft-Lite. These folders are outside Scoop persist.",
+        "Use scoop update Codecraft-Lite instead of the in-app updater, which can run a standalone installer.",
+        "USB drivers are not installed automatically. Install the driver required by your board separately.",
+        "Open .cdc and .sb3 projects from the editor; no Windows file associations are registered by this package.",
+        "This release is from January 2024 and uses Electron 22, an unsupported branch. VirusTotal status is unverified."
+    ],
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/Seeed-Studio/CodeCraft/releases/download/v1.1.0/Codecraft-Lite_V1.1.0_setup_win.exe#/dl.7z",
+            "hash": "d03a441419def3aec5130d2a928d62d1679d9a95e4ff0c42d2177bc5c7580697"
+        }
+    },
+    "pre_install": [
+        "# The compiler writes build output into the app resources; do not make a read-only global install.",
+        "if ($global) { error \"$app must be installed without -g because its compiler writes into its own folder. The next 'scoop install $app' cleans up a failed user install; use 'scoop uninstall -g $app' for global leftovers.\"; break }",
+        "$roots = 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall', 'HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall', 'HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall'",
+        "$other = Get-ChildItem $roots -ErrorAction SilentlyContinue | Get-ItemProperty -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -match '^Codecraft[ -]?Lite(?:\\s+[\\d.]+)?$' } | Select-Object -First 1",
+        "if ($other) {",
+        "    $where = if ($other.InstallLocation) { \" in '$($other.InstallLocation -replace [regex]::Escape($env:USERPROFILE), '%USERPROFILE%')'\" } else { '' }",
+        "    error \"Codecraft-Lite is already installed with upstream's installer$where. Remove that copy first because both use the same CodecraftPC data folder. Back up your projects and settings before removing it. The next 'scoop install $app' or 'scoop uninstall $app' removes files left by this failed install.\"",
+        "    break",
+        "}",
+        "# electron-builder NSIS setup: extract the nested x64 archive without running the setup.",
+        "$payload = Join-Path $dir '$PLUGINSDIR\\app-64.7z'",
+        "if (!(Test-Path -LiteralPath $payload -PathType Leaf)) { error \"Missing app-64.7z in the Codecraft-Lite setup; upstream may have changed the layout.\"; break }",
+        "Expand-7zipArchive -Path $payload -DestinationPath $dir",
+        "Remove-Item -LiteralPath \"$dir\\`$PLUGINSDIR\", \"$dir\\`$R0\" -Recurse -Force -ErrorAction SilentlyContinue",
+        "if (!(Test-Path -LiteralPath \"$dir\\Codecraft-Lite.exe\" -PathType Leaf)) { error \"Codecraft-Lite.exe was not found after extraction; check the upstream layout.\"; break }"
+    ],
+    "pre_uninstall": [
+        "$bucketDir = if ($bucket) { Find-BucketDirectory -Name $bucket -Root } else { $null }",
+        "$busyCheck = if ($bucketDir) { Join-Path $bucketDir 'scripts\\common\\Test-AppBusy.ps1' } else { $null }",
+        "if (!$busyCheck -or !(Test-Path -LiteralPath $busyCheck)) { warn \"Cannot check whether Codecraft-Lite is running: the bucket helper is missing.\"; return }",
+        "$busy = @(& $busyCheck -ProcessName 'Codecraft-Lite')",
+        "if ($busy) { error \"Codecraft-Lite is running. Close it and try again:`n  $($busy -join \"`n  \")\"; break }"
+    ],
+    "shortcuts": [
+        [
+            "Codecraft-Lite.exe",
+            "Codecraft Lite"
+        ]
+    ],
+    "suggest": {
+        "CH340/CH341 driver": "gesu/WCH-CH341SER-Driver",
+        "CP210x driver": "gesu/SiLabs-CP210x-Driver"
+    },
+    "checkver": {
+        "github": "https://github.com/Seeed-Studio/CodeCraft"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/Seeed-Studio/CodeCraft/releases/download/v$version/Codecraft-Lite_V$version_setup_win.exe#/dl.7z"
+            }
+        }
+    }
+}

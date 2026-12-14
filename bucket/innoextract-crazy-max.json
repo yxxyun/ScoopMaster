@@ -1,0 +1,70 @@
+{
+    "version": "1.13.0",
+    "description": "Extract Inno Setup installers without executing them (maintained crazy-max fork).",
+    "homepage": "https://github.com/crazy-max/innoextract",
+    "license": {
+        "identifier": "Zlib",
+        "url": "https://github.com/crazy-max/innoextract/blob/HEAD/LICENSE"
+    },
+    "notes": [
+        "Command: innoextract-crazy-max. The Scoop Apps shortcut shows help and waits for a key.",
+        "No persistent settings are required. Extraction writes to the selected output directory.",
+        "This executable is unsigned; the download hash is pinned.",
+        "This is the crazy-max fork, not the original upstream release. Its distinct shim allows side-by-side installation with innoextract."
+    ],
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/crazy-max/innoextract/releases/download/v1.13.0/innoextract-windows-amd64.exe",
+            "hash": "5700fb1e82e6812bb341b964470537161e07a127d29eecfe176f5198cf215a59"
+        }
+    },
+    "pre_install": [
+        "# Other copies of innoextract-crazy-max (scripts/common/Find-CommandConflict.ps1): another Scoop app with the same shims",
+        "# stops a fresh install, since installing or removing either one breaks the other; a copy installed without",
+        "# Scoop only gets a warning: both work, and whichever comes first on the PATH answers.",
+        "if ($cmd -eq 'install') {",
+        "  $bucketDir = if ($bucket) { Find-BucketDirectory -Name $bucket -Root } else { $null }",
+        "  $finder = if ($bucketDir) { Join-Path $bucketDir 'scripts\\common\\Find-CommandConflict.ps1' } else { $null }",
+        "  if ($finder -and (Test-Path -LiteralPath $finder)) {",
+        "    $found = @(& $finder -App $app -Command 'innoextract-crazy-max' -ShimDir \"$scoopdir\\shims\", \"$globaldir\\shims\")",
+        "    $owners = @($found | Where-Object Kind -eq 'Scoop' | ForEach-Object Owner | Select-Object -Unique)",
+        "    if ($owners) {",
+        "      $list = $owners -join ', '",
+        "      error \"$app conflicts with $list, which is installed and owns the same commands (innoextract-crazy-max). Run 'scoop uninstall $list' first. Scoop has already downloaded and unpacked ${app}: run 'scoop uninstall $app' or simply install again, which cleans that up.\"",
+        "      break",
+        "    }",
+        "    foreach ($copy in @($found | Where-Object Kind -eq 'Outside')) {",
+        "      $where = $copy.Path -replace [regex]::Escape($env:USERPROFILE), '%USERPROFILE%'",
+        "      warn \"Another $($copy.Command) is on the PATH, installed without Scoop: $where. Both work; whichever comes first on the PATH answers '$($copy.Command)'. Remove that copy if you want this one to answer.\"",
+        "    }",
+        "  }",
+        "}",
+        "$lines = @('@ECHO OFF', ':: innoextract-crazy-max command-line help.', 'ECHO Run from any console as innoextract-crazy-max.', 'CALL \"%~dp0innoextract-windows-amd64.exe\" --help', 'PAUSE')",
+        "[IO.File]::WriteAllText(\"$dir\\innoextract-crazy-max.cmd\", ($lines -join \"`r`n\") + \"`r`n\")"
+    ],
+    "bin": [
+        [
+            "innoextract-windows-amd64.exe",
+            "innoextract-crazy-max"
+        ]
+    ],
+    "shortcuts": [
+        [
+            "innoextract-crazy-max.cmd",
+            "innoextract-crazy-max"
+        ]
+    ],
+    "checkver": {
+        "github": "https://github.com/crazy-max/innoextract"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/crazy-max/innoextract/releases/download/v$version/innoextract-windows-amd64.exe"
+            }
+        },
+        "hash": {
+            "mode": "github"
+        }
+    }
+}

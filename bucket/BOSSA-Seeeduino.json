@@ -1,0 +1,61 @@
+{
+    "version": "1.9.1-seeeduino",
+    "description": "Seeeduino fork of BOSSA: command-line flash programming utility for Atmel/Microchip SAM microcontrollers.",
+    "homepage": "https://github.com/Seeed-Studio/BOSSA",
+    "license": {
+        "identifier": "BSD-3-Clause",
+        "url": "https://github.com/Seeed-Studio/BOSSA/blob/HEAD/LICENSE"
+    },
+    "notes": [
+        "Command: bossac. The BOSSA-Seeeduino shortcut in Scoop Apps shows usage and waits for a key.",
+        "This is the Seeeduino fork, not the original ShumaTech BOSSA GUI. Only the CLI is shipped.",
+        "The upstream Windows archive is listed as i686-mingw32; the executable architecture and Windows ARM64 compatibility are not verified.",
+        "No USB drivers are installed. Use the driver appropriate for your board.",
+        "Keep firmware files outside the app directory. Update with scoop update BOSSA-Seeeduino.",
+        "Another Scoop package owning the bossac shim blocks installation; an external copy on the PATH only triggers a warning.",
+        "The upstream release dates from October 2019. VirusTotal status is unverified."
+    ],
+    "url": "https://github.com/Seeed-Studio/BOSSA/releases/download/1.9.1-seeeduino/bossac-1.9.1-seeeduino-windows.tar.bz2",
+    "hash": "3dba3c4128e95f27a469c39b79e93652b26df7a40f0a8d27b399b30f373ad5a1",
+    "extract_dir": "bossac-windows",
+    "pre_install": [
+        "# Check ownership of the bossac shim before installing another copy.",
+        "if ($cmd -eq 'install') {",
+        "  $bucketDir = if ($bucket) { Find-BucketDirectory -Name $bucket -Root } else { $null }",
+        "  $finder = if ($bucketDir) { Join-Path $bucketDir 'scripts\\common\\Find-CommandConflict.ps1' } else { $null }",
+        "  if (!$finder -or !(Test-Path -LiteralPath $finder)) { error \"Cannot check bossac shim ownership: the bucket helper is missing. Run 'scoop uninstall $app' or install again after restoring the helper.\"; break }",
+        "  $found = @(& $finder -App $app -Command 'bossac' -ShimDir \"$scoopdir\\shims\", \"$globaldir\\shims\")",
+        "  $owners = @($found | Where-Object Kind -eq 'Scoop' | ForEach-Object Owner | Select-Object -Unique)",
+        "  if ($owners) {",
+        "    $list = $owners -join ', '",
+        "    error \"$app conflicts with $list, which owns the bossac shim. Uninstall the conflicting package first. Scoop has already downloaded and unpacked ${app}: run 'scoop uninstall $app' or simply install again, which cleans that up.\"",
+        "    break",
+        "  }",
+        "  foreach ($copy in @($found | Where-Object Kind -eq 'Outside')) {",
+        "    $where = $copy.Path -replace [regex]::Escape($env:USERPROFILE), '%USERPROFILE%'",
+        "    warn \"Another bossac is on the PATH, installed without Scoop: $where. Whichever comes first on the PATH answers.\"",
+        "  }",
+        "}",
+        "if (!(Test-Path -LiteralPath \"$dir\\bossac.exe\" -PathType Leaf)) { error 'bossac.exe is missing from the archive; check the upstream layout.'; break }",
+        "Set-Content -LiteralPath \"$dir\\BOSSA-Seeeduino.cmd\" -Value @('@ECHO OFF', ':: BOSSA-Seeeduino: Scoop Apps launcher.', 'ECHO Seeeduino BOSSA command-line flash programmer.', 'ECHO Run bossac from a console. No device is flashed by this shortcut.', 'CALL \"%~dp0bossac.exe\" --help', 'ECHO.', 'PAUSE') -Encoding ASCII"
+    ],
+    "bin": "bossac.exe",
+    "shortcuts": [
+        [
+            "BOSSA-Seeeduino.cmd",
+            "BOSSA-Seeeduino"
+        ]
+    ],
+    "checkver": {
+        "url": "https://api.github.com/repos/Seeed-Studio/BOSSA/releases/latest",
+        "jsonpath": "$.tag_name",
+        "regex": "^([\\d.]+-seeeduino)$"
+    },
+    "autoupdate": {
+        "url": "https://github.com/Seeed-Studio/BOSSA/releases/download/$version/bossac-$version-windows.tar.bz2",
+        "hash": {
+            "url": "https://raw.githubusercontent.com/Seeed-Studio/Seeed_Platform/master/package_legacy_seeeduino_boards_index.json",
+            "find": "\"archiveFileName\"\\s*:\\s*\"$basename\"\\s*,\\s*\"checksum\"\\s*:\\s*\"SHA-256:$sha256\""
+        }
+    }
+}

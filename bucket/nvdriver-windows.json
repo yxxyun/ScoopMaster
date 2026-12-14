@@ -1,0 +1,42 @@
+{
+    "version": "0.2.0",
+    "description": "Test-signed NVIDIA WDDM 3.3 kernel-mode display driver package for Windows.",
+    "homepage": "https://github.com/nvdriver/nvdriver-windows",
+    "license": "MIT",
+    "url": "https://github.com/nvdriver/nvdriver-windows/releases/download/v0.2.0/nvdriver-windows-v0.2.0-win64.zip",
+    "hash": "ac209c62a304200d3abd7332b2e655655a00fd9a808c547ee9433f6b2fc44bc7",
+    "shortcuts": [
+        [
+            "README.md",
+            "nvdriver-windows Guide"
+        ]
+    ],
+    "pre_uninstall": [
+        "if ($cmd -eq 'uninstall') {",
+        "    $driverPackages = (& pnputil.exe /enum-drivers 2>&1 | Out-String)",
+        "    if ($LASTEXITCODE -ne 0) {",
+        "        throw 'Could not inspect the Windows DriverStore; retry from an elevated PowerShell session.'",
+        "    }",
+        "    if ($driverPackages -match '(?i)nvdriver_wddm\\.inf') {",
+        "        throw 'nvdriver-windows is still registered in DriverStore. Run install_driver.ps1 -Uninstall as Administrator, then retry scoop uninstall nvdriver-windows.'",
+        "    }",
+        "}"
+    ],
+    "checkver": {
+        "url": "https://api.github.com/repos/nvdriver/nvdriver-windows/releases?per_page=1",
+        "jsonpath": "$[0].tag_name",
+        "regex": "v([\\d.]+)"
+    },
+    "autoupdate": {
+        "url": "https://github.com/nvdriver/nvdriver-windows/releases/download/v$version/nvdriver-windows-v$version-win64.zip",
+        "hash": {
+            "url": "https://api.github.com/repos/nvdriver/nvdriver-windows/releases/tags/v$version",
+            "find": "\"name\"\\s*:\\s*\"nvdriver-windows-v$version-win64\\.zip\"[\\s\\S]*?\"digest\"\\s*:\\s*\"sha256:([a-fA-F0-9]{64})\""
+        }
+    },
+    "notes": [
+        "Scoop only stages the ZIP; the kernel driver is not installed automatically.",
+        "Manual installation requires NVIDIA hardware, Administrator rights, Test Signing and Secure Boot disabled; only RTX 5090 is live-verified.",
+        "The upstream uninstall script does not remove its test certificate from the LocalMachine Root and TrustedPublisher stores."
+    ]
+}

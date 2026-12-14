@@ -1,0 +1,66 @@
+{
+    "version": "1.5.0",
+    "description": "Windows tray utility that explains selected text using an offline dictionary and optional local AI.",
+    "homepage": "https://github.com/SidK2003/Quick-Meaning-Finder",
+    "license": "MIT",
+    "url": "https://github.com/SidK2003/Quick-Meaning-Finder/releases/download/v1.5.0/installQMF.exe#/QuickMeaningFinder.exe",
+    "hash": "e761894cb025f7d9a32b4f68f25c994e07768af34ce701cbc7019d7ae7f44145",
+    "bin": [
+        [
+            "QuickMeaningFinder.exe",
+            "quick-meaning-finder"
+        ]
+    ],
+    "shortcuts": [
+        [
+            "QuickMeaningFinder.exe",
+            "Quick Meaning Finder"
+        ]
+    ],
+    "persist": [
+        "data",
+        "models",
+        "runtime"
+    ],
+    "post_install": [
+        "$ErrorActionPreference = 'Stop'",
+        "if ($global) { throw 'Quick Meaning Finder supports per-user Scoop installs only.' }",
+        "$dataDir = Join-Path $dir 'data'",
+        "New-Item -ItemType Directory -Path $dataDir -Force | Out-Null",
+        "$configFile = Join-Path $dataDir 'config.json'",
+        "if (-not (Test-Path -LiteralPath $configFile -PathType Leaf)) { [IO.File]::WriteAllText($configFile, '{\"ai_enabled\":false}', [Text.UTF8Encoding]::new($false)) }",
+        "$installKey = 'HKCU:\\Software\\QuickMeaningFinder'",
+        "New-Item -Path $installKey -Force | Out-Null",
+        "New-ItemProperty -LiteralPath $installKey -Name 'InstallFolder' -Value $dir -PropertyType String -Force | Out-Null"
+    ],
+    "pre_uninstall": [
+        "$ErrorActionPreference = 'SilentlyContinue'",
+        "if ($cmd -ne 'update') {",
+        "    $installKey = 'HKCU:\\Software\\QuickMeaningFinder'",
+        "    $registered = (Get-ItemProperty -LiteralPath $installKey -Name 'InstallFolder' -ErrorAction SilentlyContinue).InstallFolder",
+        "    if ($registered -and [string]::Equals([IO.Path]::GetFullPath($registered).TrimEnd('\\'), [IO.Path]::GetFullPath($dir).TrimEnd('\\'), [StringComparison]::OrdinalIgnoreCase)) { Remove-Item -LiteralPath $installKey -Recurse -Force }",
+        "    $runKey = 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run'",
+        "    $runCommand = (Get-ItemProperty -LiteralPath $runKey -Name 'QuickMeaningFinder' -ErrorAction SilentlyContinue).QuickMeaningFinder",
+        "    $appExe = Join-Path $dir 'QuickMeaningFinder.exe'",
+        "    if ($runCommand -and $runCommand.IndexOf($appExe, [StringComparison]::OrdinalIgnoreCase) -ge 0) { Remove-ItemProperty -LiteralPath $runKey -Name 'QuickMeaningFinder' -ErrorAction SilentlyContinue }",
+        "}"
+    ],
+    "checkver": {
+        "url": "https://api.github.com/repos/SidK2003/Quick-Meaning-Finder/releases/latest",
+        "jsonpath": "$.tag_name",
+        "regex": "^v([\\d.]+)$"
+    },
+    "autoupdate": {
+        "url": "https://github.com/SidK2003/Quick-Meaning-Finder/releases/download/v$version/installQMF.exe#/QuickMeaningFinder.exe",
+        "hash": {
+            "url": "https://api.github.com/repos/SidK2003/Quick-Meaning-Finder/releases/tags/v$version",
+            "jsonpath": "$.assets[?(@.name == 'installQMF.exe')].digest",
+            "regex": "^sha256:([a-fA-F0-9]{64})$"
+        }
+    },
+    "notes": [
+        "Scoop-managed deployment of the official single-file executable; it bypasses the upstream first-run installer wizard and keeps application data under this package.",
+        "Starts in offline dictionary mode. Configure or download a local AI model from Set up AI in the system-tray menu.",
+        "Use Scoop to update or uninstall. The data, models, and runtime folders are persisted."
+    ]
+}

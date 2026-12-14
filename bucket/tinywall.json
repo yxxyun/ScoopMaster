@@ -1,148 +1,63 @@
 {
     "version": "3.6.1",
-    "description": "Small firewall without a driver of its own: blocks every program you have not allowed, through the Windows Filtering Platform; tray menu, timed exceptions, hosts-file blocklist, password lock.",
+    "description": "Secure-by-default firewall for Windows built on Windows Firewall. Developer: Károly Pados.",
     "homepage": "https://tinywall.pados.hu/",
-    "license": {
-        "identifier": "GPL-3.0-only",
-        "url": "https://github.com/pylorak/TinyWall/blob/HEAD/LICENSE.txt"
-    },
-    "notes": [
-        "TinyWall runs as the Windows service 'TinyWall' (as SYSTEM) from %ProgramData%\\scoop\\apps\\TinyWall\\current.",
-        "Install, update and uninstall it globally from an elevated (admin) shell: scoop install -g gesu/TinyWall.",
-        "Only Administrators and SYSTEM can change the files in the app folder, so other programs cannot replace the service.",
-        "",
-        "A fresh install blocks every program that has no exception: the first start detects the programs installed",
-        "(as upstream's installer does); add the rest from the tray icon. A scheduled task 'TinyWall Controller' starts the",
-        "tray icon at logon.",
-        "",
-        "Before 'scoop update -g TinyWall', stop it from an elevated shell (Scoop refuses to update a running program):",
-        "  Stop-Service TinyWall; Stop-Process -Name TinyWall -Force",
-        "The update starts it again. Decline TinyWall's own update offer: its installer would add a second copy in",
-        "%ProgramFiles%\\TinyWall. 'scoop uninstall -g TinyWall' runs TinyWall's own uninstall: it asks for confirmation",
-        "(and the password, if set), removes its filters, the service and the task, and restores the hosts file.",
-        "",
-        "Settings, exceptions and logs live in %ProgramData%\\TinyWall and are kept on uninstall.",
-        "",
-        "Install stops if TinyWall is installed with upstream's installer: uninstall that copy first (Settings > Apps);",
-        "its settings in %ProgramData%\\TinyWall stay and this copy uses them.",
-        "Do not run a second firewall (simplewall, Fort Firewall, Portmaster) next to it: their rules stack up."
-    ],
+    "license": "GPL-3.0-only",
+    "url": "https://tinywall.pados.hu/ccount/click.php?id=5#/setup.msi_",
+    "hash": "3f3bbdf2aef4cda3f18bd1ee7f4357a96b995fd78d98e8fd0889fd3bb592b453",
     "architecture": {
-        "64bit": {
-            "url": "https://tinywall.pados.hu/files/TinyWall_x86.msi",
+        "32bit": {
+            "url": "https://tinywall.pados.hu/ccount/click.php?id=5#/setup.msi_",
             "hash": "3f3bbdf2aef4cda3f18bd1ee7f4357a96b995fd78d98e8fd0889fd3bb592b453"
         },
-        "32bit": {
-            "url": "https://tinywall.pados.hu/files/TinyWall_x86.msi",
+        "64bit": {
+            "url": "https://tinywall.pados.hu/ccount/click.php?id=5#/setup.msi_",
             "hash": "3f3bbdf2aef4cda3f18bd1ee7f4357a96b995fd78d98e8fd0889fd3bb592b453"
         },
         "arm64": {
-            "url": "https://tinywall.pados.hu/files/TinyWall_arm64.msi",
+            "url": "https://tinywall.pados.hu/ccount/click.php?id=6#/setup.msi_",
             "hash": "3cc40d26cef85340584a647f387e615d7066738ebc8743dadb0908897721663a"
         }
     },
-    "pre_install": [
-        "if (!(is_admin)) { error \"$app installs a Windows service: run this from an elevated shell.\"; break }",
-        "# The service runs as SYSTEM, so its files must live where only admins can change them.",
-        "if (!$global) { error \"$app runs as a SYSTEM service; install it globally so non-admin programs cannot replace its files: scoop install -g gesu/$app\"; break }",
-        "",
-        "# The MSI is unpacked, not run. Depending on the extractor the files land in ProgramFiles\\TinyWall (or PFiles...)",
-        "# and the starting data in CommonAppData\\TinyWall: move the program to the app folder and keep the data in 'defaults'.",
-        "$exe = Get-ChildItem $dir -Recurse -Filter 'TinyWall.exe' -File | Select-Object -First 1",
-        "if (!$exe) { error \"TinyWall.exe was not found in the unpacked installer of $app $version.\"; break }",
-        "$data = Get-ChildItem $dir -Recurse -Filter 'profiles.json' -File | Select-Object -First 1",
-        "if ($data -and ($data.Directory.Name -ne 'defaults')) { Move-Item $data.Directory.FullName \"$dir\\defaults\" }",
-        "if ($exe.Directory.FullName -ne (Get-Item $dir).FullName) {",
-        "  $top = @(Get-ChildItem $dir -Directory | Where-Object { $_.Name -ne 'defaults' })",
-        "  Get-ChildItem $exe.Directory.FullName -Force | Move-Item -Destination $dir",
-        "  $top | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue",
-        "}",
-        "",
-        "if ($cmd -ne 'install') { return }",
-        "# A copy from upstream's MSI owns the service 'TinyWall' (pointing to its own folder), which this copy cannot share.",
-        "$roots = 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall', 'HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall'",
-        "$entry = Get-ChildItem $roots -ErrorAction SilentlyContinue | Get-ItemProperty -ErrorAction SilentlyContinue | Where-Object { $_.PSObject.Properties['DisplayName'] -and $_.DisplayName -eq 'TinyWall' } | Select-Object -First 1",
-        "$svc = Get-CimInstance Win32_Service -Filter \"Name='TinyWall'\" -ErrorAction SilentlyContinue",
-        "$found = if ($entry) { \"TinyWall $($entry.DisplayVersion) from upstream's installer (Settings > Apps)\" } elseif ($svc -and ($svc.PathName -notlike \"*$(appsdir $true)\\TinyWall\\*\")) { \"the service TinyWall ($($svc.PathName))\" } else { $null }",
-        "if ($found) {",
-        "  error \"$($found -replace [regex]::Escape($env:USERPROFILE), '%USERPROFILE%') is already installed. Uninstall it first; its settings in %ProgramData%\\TinyWall stay and this copy uses them. Scoop has already downloaded ${app}: run 'scoop uninstall -g $app', or simply install again, which cleans that up.\"",
-        "  break",
-        "}",
-        "# Another firewall filtering next to this one: only a warning (scripts/common/Find-OtherFirewall.ps1).",
-        "$bucketDir = if ($bucket) { Find-BucketDirectory -Name $bucket -Root } else { $null }",
-        "$finder = if ($bucketDir) { Join-Path $bucketDir 'scripts\\common\\Find-OtherFirewall.ps1' } else { $null }",
-        "if ($finder -and (Test-Path -LiteralPath $finder)) {",
-        "  foreach ($line in & $finder -Except 'TinyWall') { warn \"$line Running two firewalls at once stacks their rules; keep one.\" }",
-        "}"
-    ],
-    "post_install": [
-        "# Only Administrators and SYSTEM may change the app folder; Users can read and run. SIDs work on localized Windows too.",
-        "# Set on the app root so every future version folder inherits it from the moment it is created.",
-        "$appRoot = Split-Path $original_dir",
-        "icacls \"$appRoot\" /inheritance:r /grant:r '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-545:(OI)(CI)RX' /Q | Out-Null",
-        "if ($LASTEXITCODE -ne 0) { warn \"Could not restrict permissions on $appRoot (icacls exit code $LASTEXITCODE).\" }",
-        "",
-        "# Upstream's installer puts the application database (profiles.json, which knows Windows' own services and common",
-        "# programs) and the blocklist hosts.custom into %ProgramData%\\TinyWall and replaces them on every upgrade; do the same.",
-        "# The user's settings and exceptions (config, pwd) are other files there and are not touched.",
-        "$appData = Join-Path $env:ProgramData 'TinyWall'",
-        "New-Item -ItemType Directory -Path $appData -Force | Out-Null",
-        "Get-ChildItem \"$dir\\defaults\" -File -ErrorAction SilentlyContinue | Copy-Item -Destination $appData -Force",
-        "",
-        "# What upstream's installer runs: '/install' registers and starts the service (pointing to 'current', so it survives",
-        "# updates) and the logon task for the tray icon.",
-        "$setup = Start-Process \"$dir\\TinyWall.exe\" -ArgumentList '/install' -Wait -PassThru",
-        "if ($setup.ExitCode -ne 0) { warn \"'TinyWall.exe /install' failed (exit code $($setup.ExitCode)); see the logs in %ProgramData%\\TinyWall. Run 'scoop update -g -f $app' to try again.\"; return }",
-        "# On a first install, start the tray icon with '/autowhitelist', which offers exceptions for the programs it finds.",
-        "if ($cmd -eq 'install') { Start-Process \"$dir\\TinyWall.exe\" -ArgumentList '/autowhitelist' }"
-    ],
-    "pre_uninstall": [
-        "if (!(is_admin)) { error \"$app runs as a Windows service: run this from an elevated shell.\"; break }",
-        "if ($cmd -eq 'uninstall') {",
-        "  # TinyWall's own uninstall asks for confirmation (and the password, if set), stops the service and the tray icon,",
-        "  # removes its filters, the logon task and the service, and restores the original hosts file.",
-        "  $removal = Start-Process \"$dir\\TinyWall.exe\" -ArgumentList '/uninstall' -Wait -PassThru",
-        "  if ($removal.ExitCode -ne 0) { error \"TinyWall's uninstall was cancelled or failed (exit code $($removal.ExitCode)): nothing was removed, TinyWall still runs. Run 'scoop uninstall -g $app' again to retry.\"; break }",
-        "  return",
-        "}",
-        "# Update: Scoop has already refused to go on if TinyWall was running from the app folder; make sure the service",
-        "# and the tray icon are stopped. post_install of the new version starts them again.",
-        "Stop-Service TinyWall -Force -ErrorAction SilentlyContinue",
-        "Stop-Process -Name TinyWall -Force -ErrorAction SilentlyContinue"
-    ],
-    "shortcuts": [
-        [
-            "TinyWall.exe",
-            "TinyWall"
+    "installer": {
+        "script": [
+            "$msi = Join-Path $dir 'setup.msi_'",
+            "if (!(Test-Path -LiteralPath $msi -PathType Leaf)) { throw \"TinyWall MSI not found: $msi\" }",
+            "$log = Join-Path $dir 'tinywall-msi-install.log'",
+            "$process = Start-Process -FilePath 'msiexec.exe' -ArgumentList @('/i', \"`\"$msi`\"\", '/qn', '/norestart', '/L*V', \"`\"$log`\"\") -Wait -PassThru -Verb RunAs -ErrorAction Stop",
+            "if ($process.ExitCode -notin @(0, 3010)) { throw \"TinyWall MSI installation failed with exit code $($process.ExitCode). Log: $log\" }"
         ]
-    ],
+    },
+    "uninstaller": {
+        "script": [
+            "$msi = Join-Path $dir 'setup.msi_'",
+            "if (!(Test-Path -LiteralPath $msi -PathType Leaf)) { throw \"TinyWall MSI not found: $msi. Refusing to remove Scoop files while Windows Installer registration may remain.\" }",
+            "$log = Join-Path $dir 'tinywall-msi-uninstall.log'",
+            "$process = Start-Process -FilePath 'msiexec.exe' -ArgumentList @('/x', \"`\"$msi`\"\", '/qb', '/norestart', '/L*V', \"`\"$log`\"\") -Wait -PassThru -Verb RunAs -ErrorAction Stop",
+            "if ($process.ExitCode -notin @(0, 3010)) { throw \"TinyWall MSI uninstallation failed with exit code $($process.ExitCode). Log: $log\" }"
+        ]
+    },
     "checkver": {
         "url": "https://tinywall.pados.hu/download.php",
         "regex": "Latest version:\\s*([\\d.]+)"
     },
     "autoupdate": {
+        "url": "https://tinywall.pados.hu/ccount/click.php?id=5#/setup.msi_",
         "architecture": {
-            "64bit": {
-                "url": "https://tinywall.pados.hu/files/TinyWall_x86.msi",
-                "hash": {
-                    "url": "https://tinywall.pados.hu/updates/UpdVer7/update.json",
-                    "jsonpath": "$.Modules[?(@.Component == 'TinyWall_x86')].DownloadHash"
-                }
-            },
             "32bit": {
-                "url": "https://tinywall.pados.hu/files/TinyWall_x86.msi",
-                "hash": {
-                    "url": "https://tinywall.pados.hu/updates/UpdVer7/update.json",
-                    "jsonpath": "$.Modules[?(@.Component == 'TinyWall_x86')].DownloadHash"
-                }
+                "url": "https://tinywall.pados.hu/ccount/click.php?id=5#/setup.msi_"
+            },
+            "64bit": {
+                "url": "https://tinywall.pados.hu/ccount/click.php?id=5#/setup.msi_"
             },
             "arm64": {
-                "url": "https://tinywall.pados.hu/files/TinyWall_arm64.msi",
-                "hash": {
-                    "url": "https://tinywall.pados.hu/updates/UpdVer7/update.json",
-                    "jsonpath": "$.Modules[?(@.Component == 'TinyWall_arm64')].DownloadHash"
-                }
+                "url": "https://tinywall.pados.hu/ccount/click.php?id=6#/setup.msi_"
             }
         }
-    }
+    },
+    "notes": [
+        "Uses TinyWall's official per-machine MSI installation, including its ProgramData files, LocalSystem automatic service, and TinyWall Controller logon task.",
+        "Scoop retains the MSI in the version directory so Windows Installer can run the native uninstall action during removal and updates. Uninstallation requires administrator approval.",
+        "TinyWall blocks most communication by default. Use the tray menu's whitelist options to allow required applications; do not install or first-run it over a remote connection."
+    ]
 }

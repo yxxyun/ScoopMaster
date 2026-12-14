@@ -1,0 +1,79 @@
+{
+    "version": "10.0.28000.3231",
+    "description": "Microsoft SignTool: sign and timestamp files and verify digital signatures. From the Windows SDK Build Tools NuGet package.",
+    "homepage": "https://learn.microsoft.com/en-us/windows/win32/seccrypto/signtool",
+    "license": {
+        "identifier": "Proprietary",
+        "url": "https://aka.ms/WinSDKLicenseURL"
+    },
+    "notes": [
+        "The upstream NuGet package requires acceptance of the Windows SDK license: https://aka.ms/WinSDKLicenseURL",
+        "Command: signtool. The SignTool shortcut in Scoop Apps shows the usage and waits for a key.",
+        "The architecture-specific SDK Build Tools directory is kept intact, including local DLLs and side-by-side manifests.",
+        "Only signtool is exported on the PATH. The full Windows SDK and Visual Studio are not installed.",
+        "Certificates and private keys remain in their original locations or Windows certificate stores; Scoop does not manage them.",
+        "Conflicts with main/windows-sdk-buildtools and other Scoop packages owning the signtool shim."
+    ],
+    "url": "https://api.nuget.org/v3-flatcontainer/microsoft.windows.sdk.buildtools/10.0.28000.3231/microsoft.windows.sdk.buildtools.10.0.28000.3231.nupkg#/dl.zip",
+    "hash": "8a4264ae5b6294fbe74718f954fe276a5ee88c0df2b2483a6e5f53ce2be963d0",
+    "architecture": {
+        "64bit": {
+            "extract_dir": "bin\\10.0.28000.0\\x64"
+        },
+        "32bit": {
+            "extract_dir": "bin\\10.0.28000.0\\x86"
+        },
+        "arm64": {
+            "extract_dir": "bin\\10.0.28000.0\\arm64"
+        }
+    },
+    "pre_install": [
+        "# Other copies of signtool (scripts/common/Find-CommandConflict.ps1): another Scoop app with the same shims",
+        "# stops a fresh install, since installing or removing either one breaks the other; a copy installed without",
+        "# Scoop only gets a warning: both work, and whichever comes first on the PATH answers.",
+        "if ($cmd -eq 'install') {",
+        "  $bucketDir = if ($bucket) { Find-BucketDirectory -Name $bucket -Root } else { $null }",
+        "  $finder = if ($bucketDir) { Join-Path $bucketDir 'scripts\\common\\Find-CommandConflict.ps1' } else { $null }",
+        "  if ($finder -and (Test-Path -LiteralPath $finder)) {",
+        "    $found = @(& $finder -App $app -Command 'signtool' -ShimDir \"$scoopdir\\shims\", \"$globaldir\\shims\")",
+        "    $owners = @($found | Where-Object Kind -eq 'Scoop' | ForEach-Object Owner | Select-Object -Unique)",
+        "    if ($owners) {",
+        "      $list = $owners -join ', '",
+        "      error \"$app conflicts with $list, which is installed and owns the same commands (signtool). Run 'scoop uninstall $list' first. Scoop has already downloaded and unpacked ${app}: run 'scoop uninstall $app' or simply install again, which cleans that up.\"",
+        "      break",
+        "    }",
+        "    foreach ($copy in @($found | Where-Object Kind -eq 'Outside')) {",
+        "      $where = $copy.Path -replace [regex]::Escape($env:USERPROFILE), '%USERPROFILE%'",
+        "      warn \"Another $($copy.Command) is on the PATH, installed without Scoop: $where. Both work; whichever comes first on the PATH answers '$($copy.Command)'. Remove that copy if you want this one to answer.\"",
+        "    }",
+        "  }",
+        "}",
+        "Set-Content -LiteralPath \"$dir\\SignTool.cmd\" -Value @('@ECHO OFF', ':: SignTool: Scoop Apps launcher written by the gesu bucket.', 'ECHO Microsoft SignTool: sign, timestamp and verify files.', 'CALL \"%~dp0signtool.exe\" /?', 'ECHO.', 'ECHO Run signtool from a console.', 'PAUSE') -Encoding ASCII"
+    ],
+    "bin": "signtool.exe",
+    "shortcuts": [
+        [
+            "SignTool.cmd",
+            "SignTool"
+        ]
+    ],
+    "checkver": {
+        "url": "https://api.nuget.org/v3-flatcontainer/microsoft.windows.sdk.buildtools/index.json",
+        "regex": "\"([\\d.]+)\"",
+        "reverse": true
+    },
+    "autoupdate": {
+        "url": "https://api.nuget.org/v3-flatcontainer/microsoft.windows.sdk.buildtools/$version/microsoft.windows.sdk.buildtools.$version.nupkg#/dl.zip",
+        "architecture": {
+            "64bit": {
+                "extract_dir": "bin\\$majorVersion.$minorVersion.$patchVersion.0\\x64"
+            },
+            "32bit": {
+                "extract_dir": "bin\\$majorVersion.$minorVersion.$patchVersion.0\\x86"
+            },
+            "arm64": {
+                "extract_dir": "bin\\$majorVersion.$minorVersion.$patchVersion.0\\arm64"
+            }
+        }
+    }
+}

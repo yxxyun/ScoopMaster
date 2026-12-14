@@ -1,0 +1,91 @@
+{
+    "version": "1.3.0",
+    "description": "Frequency-scanning spectrum analyser for RTL-SDR receivers (standalone Windows build).",
+    "homepage": "https://github.com/EarToEarOak/RTLSDR-Scanner",
+    "license": {
+        "identifier": "GPL-3.0-or-later",
+        "url": "https://github.com/EarToEarOak/RTLSDR-Scanner/blob/v1.3.0/COPYING"
+    },
+    "notes": [
+        "This is the last official standalone x64 release (2017), not the newer network installer. It bundles unsupported Python 2.7 and old libraries; do not treat it as a security-maintained application.",
+        "Scoop copies the AMD64 rtlsdr.dll from gesu/RTL-SDR-Blog into the app folder. libusb is statically linked in that dependency. After updating the dependency, refresh the copy with scoop update -f RTLSDR-Scanner.",
+        "A compatible WinUSB driver is required; use gesu/Zadig if necessary. No USB driver or global Python is installed.",
+        "Settings are stored by wx.Config in the current-user registry (Software\\rtlsdr-scanner); scoop uninstall -p does not remove them. Saved scans are kept in user-selected locations.",
+        "Optional .rfs Open with registration (for the default per-user Scoop path):",
+        "In cmd:",
+        "  reg import \"%USERPROFILE%\\scoop\\apps\\RTLSDR-Scanner\\current\\install-associations.reg\"",
+        "In PowerShell:",
+        "  reg import \"$env:USERPROFILE\\scoop\\apps\\RTLSDR-Scanner\\current\\install-associations.reg\"",
+        "For a global install, use the corresponding %ProgramData%\\scoop\\apps path and an elevated shell."
+    ],
+    "depends": "gesu/RTL-SDR-Blog",
+    "suggest": {
+        "USB driver installer": "gesu/Zadig"
+    },
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/EarToEarOak/RTLSDR-Scanner/releases/download/v1.3.0/rtlsdr_scan-windows-64bit.exe",
+            "hash": "98ed754c049becdb1c2abf676fc9fb99b0e3adc96cb19991e8413be000f93a00"
+        }
+    },
+    "pre_install": [
+        "# The upstream NSIS copy shares the wxWidgets settings and .rfs file type.",
+        "$roots = 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall', 'HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall', 'HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall'",
+        "$existing = Get-ChildItem $roots -ErrorAction SilentlyContinue | Get-ItemProperty -ErrorAction SilentlyContinue | Where-Object DisplayName -eq 'RTLSDR Scanner' | Select-Object -First 1",
+        "if ($existing -and $cmd -eq 'install') {",
+        "  error \"RTLSDR Scanner is already registered outside Scoop. Uninstall that copy first in Settings > Apps. Scoop has already downloaded ${app}: run 'scoop uninstall $app' or install again to clean it up.\"",
+        "  break",
+        "}",
+        "# Copy the required native library from the dependency, never to the system PATH.",
+        "$rtl = Join-Path (Split-Path (Split-Path $dir -Parent) -Parent) 'RTL-SDR-Blog\\current'",
+        "if (!$global -and !(Test-Path -LiteralPath $rtl -PathType Container)) { $rtl = Join-Path $globaldir 'apps\\RTL-SDR-Blog\\current' }",
+        "$source = Join-Path $rtl 'rtlsdr.dll'",
+        "$problem = $null",
+        "if (!(Test-Path -LiteralPath $source -PathType Leaf)) {",
+        "  $problem = 'Required library rtlsdr.dll is missing from gesu/RTL-SDR-Blog.'",
+        "} else {",
+        "  $bytes = [IO.File]::ReadAllBytes($source)",
+        "  $pe = if ($bytes.Length -ge 64) { [BitConverter]::ToInt32($bytes, 60) } else { -1 }",
+        "  if ($pe -lt 0 -or $pe -gt ($bytes.Length - 6) -or [BitConverter]::ToUInt16($bytes, 0) -ne 0x5A4D -or [BitConverter]::ToUInt32($bytes, $pe) -ne 0x4550 -or [BitConverter]::ToUInt16($bytes, ($pe + 4)) -ne 0x8664) {",
+        "    $problem = 'Required library rtlsdr.dll is not an AMD64 PE file.'",
+        "  }",
+        "}",
+        "if ($problem) {",
+        "  error \"$problem Repair the 64-bit dependency and retry. Scoop has already downloaded ${app}: run 'scoop uninstall $app' or install again to clean it up.\"",
+        "  break",
+        "}",
+        "Copy-Item -LiteralPath $source -Destination $dir -Force -ErrorAction Stop"
+    ],
+    "post_install": [
+        "$templates = Join-Path (Find-BucketDirectory -Name $bucket -Root) 'scripts\\rtlsdr-scanner'",
+        "if (!(Test-Path -LiteralPath $templates -PathType Container)) { warn 'Registry templates not found; optional .rfs association is unavailable.'; return }",
+        "$app_dir = (Join-Path (Split-Path $dir -Parent) 'current') -replace '\\\\', '\\\\'",
+        "Get-ChildItem -LiteralPath $templates -Filter '*.reg' -File | ForEach-Object {",
+        "  $content = Get-Content -LiteralPath $_.FullName -Raw -Encoding utf8",
+        "  if ($global) { $content = $content -replace 'HKEY_CURRENT_USER', 'HKEY_LOCAL_MACHINE' }",
+        "  $content.Replace('{{app_dir}}', $app_dir) | Set-Content -LiteralPath (Join-Path $dir $_.Name) -Encoding unicode",
+        "}"
+    ],
+    "shortcuts": [
+        [
+            "rtlsdr_scan-windows-64bit.exe",
+            "RTLSDR Scanner"
+        ]
+    ],
+    "uninstaller": {
+        "script": [
+            "if ($cmd -eq 'uninstall' -and (Test-Path -LiteralPath \"$dir\\uninstall-associations.reg\")) { reg import \"$dir\\uninstall-associations.reg\" *> $null }"
+        ]
+    },
+    "checkver": {
+        "url": "https://api.github.com/repos/EarToEarOak/RTLSDR-Scanner/releases?per_page=100",
+        "regex": "\"browser_download_url\"\\s*:\\s*\"https://github\\.com/EarToEarOak/RTLSDR-Scanner/releases/download/v([\\d.]+)/rtlsdr_scan-windows-64bit\\.exe\""
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/EarToEarOak/RTLSDR-Scanner/releases/download/v$version/rtlsdr_scan-windows-64bit.exe"
+            }
+        }
+    }
+}
