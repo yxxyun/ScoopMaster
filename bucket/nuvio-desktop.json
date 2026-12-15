@@ -1,0 +1,85 @@
+{
+    "version": "0.1.44-beta",
+    "description": "Open-source desktop media library for movies, series, live TV, and music from user-provided sources",
+    "homepage": "https://github.com/NuvioMedia/NuvioDesktop",
+    "license": "GPL-3.0-only",
+    "url": "https://github.com/NuvioMedia/NuvioDesktop/releases/download/0.1.44-beta/Nuvio-Windows-x64-0.1.44-beta.msi",
+    "hash": "667d9b4246a810bc6fb9d34fb5423cd0c8f458e5e81cbbadf4bf62509903b8d5",
+    "extract_dir": "Nuvio",
+    "pre_install": [
+        "$launcher = @'",
+        "@echo off",
+        "setlocal",
+        "set \"APPDATA=%~dp0Roaming\"",
+        "set \"LOCALAPPDATA=%~dp0Local\"",
+        "start \"\" \"%~dp0Nuvio.exe\" %*",
+        "'@",
+        "[System.IO.File]::WriteAllText((Join-Path $dir 'Nuvio.cmd'), $launcher, [System.Text.Encoding]::ASCII)",
+        "if (-not (Test-Path -LiteralPath (Join-Path $dir 'Nuvio.exe') -PathType Leaf)) { throw 'The extracted Nuvio MSI did not contain Nuvio.exe at its root.' }"
+    ],
+    "persist": [
+        "Local",
+        "Roaming"
+    ],
+    "bin": [
+        [
+            "Nuvio.cmd",
+            "nuvio"
+        ]
+    ],
+    "shortcuts": [
+        [
+            "Nuvio.cmd",
+            "Nuvio"
+        ]
+    ],
+    "post_install": [
+        "$nativeLocalAppData = [System.Environment]::GetFolderPath([System.Environment+SpecialFolder]::LocalApplicationData)",
+        "$nativeNuvioPath = Join-Path $nativeLocalAppData 'Nuvio'",
+        "$persistNuvioPath = Join-Path $persist_dir 'Local\\Nuvio'",
+        "New-Item -ItemType Directory -Path $persistNuvioPath -Force | Out-Null",
+        "if (-not (Test-Path -LiteralPath $nativeNuvioPath)) {",
+        "New-Item -ItemType Junction -Path $nativeNuvioPath -Target $persistNuvioPath | Out-Null",
+        "@($nativeNuvioPath, $persistNuvioPath) | Set-Content -LiteralPath (Join-Path $persistNuvioPath '.scoop-junction') -Encoding utf8",
+        "} else {",
+        "$nativeItem = Get-Item -LiteralPath $nativeNuvioPath -Force",
+        "if (-not ($nativeItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -and @(Get-ChildItem -LiteralPath $nativeNuvioPath -Force).Count -eq 0) {",
+        "Remove-Item -LiteralPath $nativeNuvioPath -Force",
+        "New-Item -ItemType Junction -Path $nativeNuvioPath -Target $persistNuvioPath | Out-Null",
+        "@($nativeNuvioPath, $persistNuvioPath) | Set-Content -LiteralPath (Join-Path $persistNuvioPath '.scoop-junction') -Encoding utf8",
+        "} elseif (-not ($nativeItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint)) {",
+        "Write-Warning 'An existing non-empty %LOCALAPPDATA%\\Nuvio folder was left untouched; native player data remains in that folder.'",
+        "}",
+        "}"
+    ],
+    "pre_uninstall": [
+        "$nativeLocalAppData = [System.Environment]::GetFolderPath([System.Environment+SpecialFolder]::LocalApplicationData)",
+        "$nativeNuvioPath = Join-Path $nativeLocalAppData 'Nuvio'",
+        "$persistNuvioPath = Join-Path $persist_dir 'Local\\Nuvio'",
+        "$marker = Join-Path $persistNuvioPath '.scoop-junction'",
+        "if ((Test-Path -LiteralPath $nativeNuvioPath -PathType Container) -and (Test-Path -LiteralPath $marker -PathType Leaf)) {",
+        "$nativeItem = Get-Item -LiteralPath $nativeNuvioPath -Force",
+        "$markerLines = Get-Content -LiteralPath $marker",
+        "if (($nativeItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -and $markerLines.Count -ge 2 -and $markerLines[0] -eq $nativeNuvioPath -and $markerLines[1] -eq $persistNuvioPath) {",
+        "Remove-Item -LiteralPath $nativeNuvioPath -Force",
+        "}",
+        "}"
+    ],
+    "checkver": {
+        "url": "https://api.github.com/repos/NuvioMedia/NuvioDesktop/releases/latest",
+        "jsonpath": "$.tag_name",
+        "regex": "^(?<version>\\d+\\.\\d+\\.\\d+(?:-[0-9A-Za-z.-]+)?)$"
+    },
+    "autoupdate": {
+        "url": "https://github.com/NuvioMedia/NuvioDesktop/releases/download/$version/Nuvio-Windows-x64-$version.msi",
+        "hash": {
+            "mode": "json",
+            "url": "https://api.github.com/repos/NuvioMedia/NuvioDesktop/releases/tags/$version",
+            "jsonpath": "$.assets[?(@.name == 'Nuvio-Windows-x64-$version.msi')].digest"
+        }
+    },
+    "notes": [
+        "Scoop extracts the publisher MSI; it does not run the installer.",
+        "Use Scoop for updates. The in-app updater launches the publisher MSI outside Scoop."
+    ]
+}

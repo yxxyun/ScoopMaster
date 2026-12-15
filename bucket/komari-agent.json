@@ -1,0 +1,64 @@
+{
+    "##": "The agent has built-in self-update; pre_install seeds a template with disable_auto_update=true only when persist config.json is absent. The Windows service is managed externally by nssm; stop it before scoop update.",
+    "version": "1.6.20",
+    "description": "Lightweight server probe for Komari monitoring",
+    "homepage": "https://github.com/komari-monitor/komari-agent",
+    "license": "MIT",
+    "notes": [
+        "The Windows service 'komari-agent' is managed by nssm, not by Scoop.",
+        "Before updating: Stop-Service komari-agent; after updating: Start-Service komari-agent.",
+        "Config file: $persist_dir\\config.json (passed via --config). pre_install writes a template when missing; fill endpoint/token, then restart the service.",
+        "Before uninstalling, remove the service: Stop-Service komari-agent; nssm remove komari-agent confirm"
+    ],
+    "architecture": {
+        "32bit": {
+            "url": "https://github.com/komari-monitor/komari-agent/releases/download/1.6.20/komari-agent-windows-386.exe#/komari-agent.exe",
+            "hash": "19b2edb66fb3c4281be4470b4b035cc93c45e245d54ebe41b986e4a73a138ce1"
+        },
+        "64bit": {
+            "url": "https://github.com/komari-monitor/komari-agent/releases/download/1.6.20/komari-agent-windows-amd64.exe#/komari-agent.exe",
+            "hash": "c4898d3477471a92a08435ffa5a4cfd0bcca7a917708e2d418daaa46cf2065c0"
+        },
+        "arm64": {
+            "url": "https://github.com/komari-monitor/komari-agent/releases/download/1.6.20/komari-agent-windows-arm64.exe#/komari-agent.exe",
+            "hash": "281856d885b7b283f7efadd26c5e3588ac6f8f88928d627203b6ae68aaaab8c8"
+        }
+    },
+    "bin": "komari-agent.exe",
+    "persist": "config.json",
+    "pre_install": [
+        "$template = '{\"endpoint\":\"\",\"token\":\"\",\"interval\":3,\"disable_auto_update\":true,\"disable_web_ssh\":false,\"ignore_unsafe_cert\":false,\"memory_include_cache\":true,\"enable_gpu\":true}'",
+        "if (Test-Path -LiteralPath \"$persist_dir\\config.json\" -PathType Container) {",
+        "    warn \"$persist_dir\\config.json is a directory (left by an old install). Remove it and reinstall.\"",
+        "}",
+        "if (!(Test-Path -LiteralPath \"$persist_dir\\config.json\")) {",
+        "    [System.IO.File]::WriteAllText(\"$dir\\config.json\", $template, (New-Object System.Text.UTF8Encoding($false)))",
+        "}"
+    ],
+    "checkver": "github",
+    "autoupdate": {
+        "architecture": {
+            "32bit": {
+                "url": "https://github.com/komari-monitor/komari-agent/releases/download/$version/komari-agent-windows-386.exe#/komari-agent.exe",
+                "hash": {
+                    "url": "https://api.github.com/repos/komari-monitor/komari-agent/releases/tags/$version",
+                    "jsonpath": "$.assets[?(@.name == 'komari-agent-windows-386.exe')].digest"
+                }
+            },
+            "64bit": {
+                "url": "https://github.com/komari-monitor/komari-agent/releases/download/$version/komari-agent-windows-amd64.exe#/komari-agent.exe",
+                "hash": {
+                    "url": "https://api.github.com/repos/komari-monitor/komari-agent/releases/tags/$version",
+                    "jsonpath": "$.assets[?(@.name == 'komari-agent-windows-amd64.exe')].digest"
+                }
+            },
+            "arm64": {
+                "url": "https://github.com/komari-monitor/komari-agent/releases/download/$version/komari-agent-windows-arm64.exe#/komari-agent.exe",
+                "hash": {
+                    "url": "https://api.github.com/repos/komari-monitor/komari-agent/releases/tags/$version",
+                    "jsonpath": "$.assets[?(@.name == 'komari-agent-windows-arm64.exe')].digest"
+                }
+            }
+        }
+    }
+}

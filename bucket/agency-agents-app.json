@@ -14,7 +14,11 @@
             "hash": "f60af1137a44abac3d975d05c2ffc3d188286c76fa765d1f3bf0259769dc75f7"
         }
     },
-    "pre_install": "Expand-7zipArchive -Path \"$dir\\Agency_Agents_${version}_x64-setup.exe\" -DestinationPath $dir -Switches '-xr!$PLUGINSDIR -xr!$TEMP' -Removal",
+    "pre_install": [
+        "$setup = Get-ChildItem -LiteralPath $dir -Filter \"Agency_Agents_${version}_*-setup.exe\" | Select-Object -First 1",
+        "if (-not $setup) { error 'Agency Agents installer not found'; exit 1 }",
+        "Expand-7zipArchive -Path $setup.FullName -DestinationPath $dir -Switches '-xr!$PLUGINSDIR -xr!$TEMP' -Removal"
+    ],
     "bin": "agency-agents-app.exe",
     "shortcuts": [
         [
@@ -24,12 +28,11 @@
     ],
     "notes": [
         "Requires the Microsoft Edge WebView2 Runtime (preinstalled on current Windows 10/11).",
-        "The installer is not code-signed yet, so SmartScreen may warn on first run.",
+        "Windows installers are code-signed starting with v0.3.3; older versions may still trigger SmartScreen.",
         "Installs agent personas into the config dirs of the tools it detects, e.g. '~/.claude/agents'."
     ],
     "checkver": {
-        "url": "https://api.github.com/repos/msitarzewski/agency-agents-app/releases/latest",
-        "jsonpath": "$.tag_name",
+        "github": "https://github.com/msitarzewski/agency-agents-app",
         "regex": "v?([\\d.]+(?:-[0-9A-Za-z.-]+)?)"
     },
     "autoupdate": {

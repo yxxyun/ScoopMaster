@@ -1,0 +1,129 @@
+{
+    "version": "1.1.0",
+    "description": "Live CPU/GPU temperature and usage on the Windows 11 taskbar",
+    "homepage": "https://github.com/Quenchh/taskbar-thermals",
+    "license": {
+        "identifier": "MIT",
+        "url": "https://github.com/Quenchh/taskbar-thermals/blob/main/LICENSE"
+    },
+    "notes": [
+        "CPU temperature and motherboard sensors require PawnIO; GPU readings work without it.",
+        "Install PawnIO separately with 'winget install --id namazso.PawnIO --exact' or use the official installer at https://pawnio.eu."
+    ],
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/Quenchh/taskbar-thermals/releases/download/v1.1.0/TaskbarThermals-standalone.exe",
+            "hash": "f8d5ce8613718c9576b0b1fe6df880b283ac6af2754032a34591a0b2a85b22ca"
+        }
+    },
+    "pre_install": [
+        "if ($global) { throw 'Taskbar Thermals uses per-user AppData and Task Scheduler entries; install it without --global.' }",
+        "$source = Join-Path $env:LOCALAPPDATA 'TaskbarThermals'",
+        "$target = $persist_dir",
+        "$backup = \"${source}.scoop-backup\"",
+        "$reparsePoint = [System.IO.FileAttributes]::ReparsePoint",
+        "$normalizePath = { param($path) [System.IO.Path]::GetFullPath($path).TrimEnd([char[]]@('\\', '/')) }",
+        "if ((& $normalizePath $source) -ieq (& $normalizePath $target)) { throw 'Taskbar Thermals data path and Scoop persist path must be different.' }",
+        "$sourceItem = Get-Item -LiteralPath $source -Force -ErrorAction SilentlyContinue",
+        "if ($sourceItem -and (($sourceItem.Attributes -band $reparsePoint) -ne 0)) {",
+        "    $linkTarget = [string]@($sourceItem.Target)[0]",
+        "    if ($sourceItem.LinkType -ne 'Junction' -or !$linkTarget -or ((& $normalizePath $linkTarget) -ine (& $normalizePath $target))) { throw \"Preserving existing reparse point at '$source'; it does not target '$target'.\" }",
+        "    if (!(Test-Path -LiteralPath $target -PathType Container)) { throw \"The existing Taskbar Thermals junction target '$target' is missing.\" }",
+        "    return",
+        "}",
+        "if ($sourceItem -and !$sourceItem.PSIsContainer) { throw \"Preserving '$source'; the path exists and is not a directory.\" }",
+        "if (Test-Path -LiteralPath $backup) { throw \"Preserving '$backup'; remove or inspect this previous migration backup before retrying.\" }",
+        "$targetItem = Get-Item -LiteralPath $target -Force -ErrorAction SilentlyContinue",
+        "if ($targetItem -and (!$targetItem.PSIsContainer -or (($targetItem.Attributes -band $reparsePoint) -ne 0))) { throw \"Preserving '$target'; the Scoop persist path is not a regular directory.\" }",
+        "$sourceEntries = if ($sourceItem) { @(Get-ChildItem -LiteralPath $source -Force) } else { @() }",
+        "$targetEntries = if ($targetItem) { @(Get-ChildItem -LiteralPath $target -Force) } else { @() }",
+        "if ($sourceEntries.Count -gt 0 -and $targetEntries.Count -gt 0) { throw \"Both '$source' and '$target' contain data. No files were changed; merge them manually and retry.\" }",
+        "if ($sourceEntries.Count -gt 0) {",
+        "    $running = Get-Process -Name 'TaskbarThermals', 'TaskbarThermals-standalone' -ErrorAction SilentlyContinue",
+        "    if ($running) { throw 'Close Taskbar Thermals before migrating its existing AppData folder.' }",
+        "    $nestedLinks = @(Get-ChildItem -LiteralPath $source -Force -Recurse | Where-Object { ($_.Attributes -band $reparsePoint) -ne 0 })",
+        "    if ($nestedLinks.Count -gt 0) { throw \"Preserving '$source'; it contains nested links that need manual review.\" }",
+        "}",
+        "if (!$targetItem) { New-Item -ItemType Directory -Path $target -Force | Out-Null }",
+        "if ($sourceEntries.Count -gt 0) {",
+        "    Get-ChildItem -LiteralPath $source -Force | ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $target -Recurse -Force -ErrorAction Stop }",
+        "    Get-ChildItem -LiteralPath $source -File -Force -Recurse | ForEach-Object {",
+        "        $relativePath = $_.FullName.Substring($source.Length).TrimStart('\\')",
+        "        $copiedPath = Join-Path $target $relativePath",
+        "        if (!(Test-Path -LiteralPath $copiedPath -PathType Leaf) -or (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash -ne (Get-FileHash -LiteralPath $copiedPath -Algorithm SHA256).Hash) { throw \"Migration verification failed for '$relativePath'; original data remains at '$source'.\" }",
+        "    }",
+        "    Move-Item -LiteralPath $source -Destination $backup -ErrorAction Stop",
+        "} elseif ($sourceItem) {",
+        "    [System.IO.Directory]::Delete($source, $false)",
+        "}",
+        "try {",
+        "    New-Item -ItemType Junction -Path $source -Target $target -ErrorAction Stop | Out-Null",
+        "    $link = Get-Item -LiteralPath $source -Force",
+        "    if ($link.LinkType -ne 'Junction' -or ((& $normalizePath ([string]@($link.Target)[0])) -ine (& $normalizePath $target))) { throw 'The created Taskbar Thermals junction did not resolve to the Scoop persist directory.' }",
+        "} catch {",
+        "    $link = Get-Item -LiteralPath $source -Force -ErrorAction SilentlyContinue",
+        "    if ($link -and $link.LinkType -eq 'Junction' -and ((& $normalizePath ([string]@($link.Target)[0])) -ieq (& $normalizePath $target))) { [System.IO.Directory]::Delete($source, $false) }",
+        "    if ((Test-Path -LiteralPath $backup) -and !(Test-Path -LiteralPath $source)) { Move-Item -LiteralPath $backup -Destination $source -ErrorAction Stop }",
+        "    throw",
+        "}",
+        "if (Test-Path -LiteralPath $backup) {",
+        "    try { Remove-Item -LiteralPath $backup -Recurse -Force -ErrorAction Stop } catch { Write-Warning \"Verified data is linked from Scoop persist, but the original migration copy remains at '$backup'.\" }",
+        "}"
+    ],
+    "shortcuts": [
+        [
+            "TaskbarThermals-standalone.exe",
+            "Taskbar Thermals"
+        ]
+    ],
+    "pre_uninstall": [
+        "if ($cmd -eq 'uninstall' -and (Get-Process -Name 'TaskbarThermals', 'TaskbarThermals-standalone' -ErrorAction SilentlyContinue)) { throw 'Close Taskbar Thermals before uninstalling it; this protects the AppData junction and persisted data.' }"
+    ],
+    "post_install": [
+        "try {",
+        "    $task = Get-ScheduledTask -TaskName 'TaskbarThermals' -ErrorAction SilentlyContinue",
+        "    if ($task -and $task.Actions.Count -eq 1) {",
+        "        $action = $task.Actions[0]",
+        "        $legacyExe = [System.IO.Path]::GetFullPath((Join-Path $env:LOCALAPPDATA 'Programs\\TaskbarThermals\\TaskbarThermals.exe'))",
+        "        $scoopAppDir = [System.IO.Path]::GetFullPath((Join-Path $scoopdir 'apps\\taskbar-thermals'))",
+        "        $actionPath = [System.IO.Path]::GetFullPath($action.Execute)",
+        "        $managedAction = ($actionPath -ieq $legacyExe) -or ($actionPath.StartsWith($scoopAppDir + '\\', [System.StringComparison]::OrdinalIgnoreCase) -and [System.IO.Path]::GetFileName($actionPath) -eq 'TaskbarThermals-standalone.exe')",
+        "        if ($managedAction) {",
+        "            $newActionArgs = @{ Execute = (Join-Path $dir 'TaskbarThermals-standalone.exe'); WorkingDirectory = $dir }",
+        "            if ($action.Arguments) { $newActionArgs.Argument = $action.Arguments }",
+        "            $newAction = New-ScheduledTaskAction @newActionArgs",
+        "            Set-ScheduledTask -TaskName $task.TaskName -TaskPath $task.TaskPath -Action $newAction -ErrorAction Stop | Out-Null",
+        "        }",
+        "    }",
+        "} catch { Write-Warning \"Could not retarget the existing Taskbar Thermals startup task to Scoop's current path: $($_.Exception.Message)\" }"
+    ],
+    "post_uninstall": [
+        "if ($cmd -eq 'uninstall') {",
+        "    $source = Join-Path $env:LOCALAPPDATA 'TaskbarThermals'",
+        "    $target = $persist_dir",
+        "    $normalizePath = { param($path) [System.IO.Path]::GetFullPath($path).TrimEnd([char[]]@('\\', '/')) }",
+        "    $item = Get-Item -LiteralPath $source -Force -ErrorAction SilentlyContinue",
+        "    if ($item -and (($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0)) {",
+        "        $linkTarget = [string]@($item.Target)[0]",
+        "        if ($item.LinkType -ne 'Junction' -or !$linkTarget -or ((& $normalizePath $linkTarget) -ine (& $normalizePath $target))) { throw \"Preserving the existing reparse point at '$source'; it does not target '$target'. Scoop persist was left intact.\" }",
+        "        [System.IO.Directory]::Delete($source, $false)",
+        "    }",
+        "    try {",
+        "        $task = Get-ScheduledTask -TaskName 'TaskbarThermals' -ErrorAction SilentlyContinue",
+        "        if ($task) { Unregister-ScheduledTask -TaskName $task.TaskName -TaskPath $task.TaskPath -Confirm:$false -ErrorAction Stop }",
+        "    } catch { Write-Warning \"Could not remove the Taskbar Thermals startup task: $($_.Exception.Message)\" }",
+        "}"
+    ],
+    "checkver": {
+        "url": "https://api.github.com/repos/Quenchh/taskbar-thermals/releases/latest",
+        "jsonpath": "$.tag_name",
+        "regex": "^v([\\d.]+)$"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/Quenchh/taskbar-thermals/releases/download/v$version/TaskbarThermals-standalone.exe"
+            }
+        }
+    }
+}

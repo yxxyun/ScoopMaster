@@ -1,0 +1,73 @@
+{
+    "version": "1.12.1",
+    "description": "Official Paymos Model Context Protocol (MCP) server for custodial crypto payments on api.paymos.io",
+    "homepage": "https://paymos.io/docs/mcp",
+    "license": "MIT",
+    "suggest": {
+        "Node.js LTS": "nodejs-lts"
+    },
+    "url": "https://registry.npmjs.org/@paymos/mcp/-/mcp-1.12.1.tgz",
+    "hash": "9405f9085e0f47ac5cc158f07c3841dcb43f023cc996692358b729587d1e4073",
+    "extract_dir": "package",
+    "pre_install": [
+        "$nodeCmd = Get-Command 'node.exe' -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1",
+        "$nodeExe = if ($nodeCmd) { $nodeCmd.Source } elseif ($env:ProgramFiles -and (Test-Path -LiteralPath (Join-Path $env:ProgramFiles 'nodejs\\node.exe'))) { Join-Path $env:ProgramFiles 'nodejs\\node.exe' } else { $null }",
+        "if (-not $nodeExe) { throw 'Node.js >= 22.12 (node.exe) is required. Install it with: scoop install nodejs-lts' }",
+        "$nodeDir = Split-Path -Parent $nodeExe",
+        "if (-not (Get-Command 'node.exe' -ErrorAction SilentlyContinue)) { $env:PATH = \"$nodeDir;$env:PATH\" }",
+        "$nodeVerStr = (& $nodeExe -p 'process.versions.node').Trim()",
+        "$nodeVerClean = ($nodeVerStr -replace '-.*$', '')",
+        "if ([version]$nodeVerClean -lt [version]'22.12.0') { throw \"Node.js >= 22.12.0 is required (found $nodeVerStr). Upgrade with: scoop install nodejs-lts\" }",
+        "$npmCmd = Get-Command 'npm.cmd' -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1",
+        "$npmExe = if ($npmCmd) { $npmCmd.Source } elseif (Test-Path -LiteralPath (Join-Path $nodeDir 'npm.cmd')) { Join-Path $nodeDir 'npm.cmd' } else { $null }",
+        "if (-not $npmExe) { throw 'npm.cmd was not found. Install Node.js LTS with: scoop install nodejs-lts' }",
+        "$utf8NoBom = New-Object System.Text.UTF8Encoding($false)",
+        "$pkgRaw = [System.IO.File]::ReadAllText((Join-Path $dir 'package.json'), $utf8NoBom)",
+        "$pkg = $pkgRaw | ConvertFrom-Json",
+        "$stageDir = Join-Path ([System.IO.Path]::GetTempPath()) ('paymos-mcp-deps-' + [System.Guid]::NewGuid().ToString('N'))",
+        "New-Item -ItemType Directory -Path $stageDir -Force | Out-Null",
+        "try {",
+        "    $depsObj = [ordered]@{ name = 'paymos-mcp-runtime-deps'; private = $true; dependencies = $pkg.dependencies }",
+        "    [System.IO.File]::WriteAllText((Join-Path $stageDir 'package.json'), (($depsObj | ConvertTo-Json -Depth 5) + \"`n\"), $utf8NoBom)",
+        "    Push-Location -LiteralPath $stageDir",
+        "    try {",
+        "        $global:LASTEXITCODE = 0",
+        "        & $npmExe install --omit=dev --no-audit --no-fund --ignore-scripts --no-package-lock",
+        "        if ($LASTEXITCODE -ne 0) { throw \"npm install failed with exit code $LASTEXITCODE\" }",
+        "    } finally {",
+        "        Pop-Location",
+        "    }",
+        "    $stagedModules = Join-Path $stageDir 'node_modules'",
+        "    if (-not (Test-Path -LiteralPath $stagedModules)) { throw 'npm install did not produce node_modules' }",
+        "    $targetModules = Join-Path $dir 'node_modules'",
+        "    if (Test-Path -LiteralPath $targetModules) { Remove-Item -LiteralPath $targetModules -Recurse -Force }",
+        "    if ([System.IO.Path]::GetPathRoot($stagedModules) -ieq [System.IO.Path]::GetPathRoot($targetModules)) { Move-Item -LiteralPath $stagedModules -Destination $targetModules } else { Copy-Item -LiteralPath $stagedModules -Destination $targetModules -Recurse -Force }",
+        "} finally {",
+        "    if (Test-Path -LiteralPath $stageDir) { Remove-Item -LiteralPath $stageDir -Recurse -Force -ErrorAction SilentlyContinue }",
+        "}"
+    ],
+    "bin": [
+        [
+            "node.exe",
+            "paymos-mcp",
+            "\"$dir\\dist\\index.js\""
+        ],
+        [
+            "node.exe",
+            "paymos",
+            "\"$dir\\dist\\index.js\""
+        ]
+    ],
+    "notes": [
+        "Run 'paymos-mcp setup' or 'paymos-mcp connect' (OAuth 2.1 PKCE), or connect directly to the hosted Merchant MCP at https://app.paymos.io/connect/merchant-mcp for full workspace and Sandbox tools.",
+        "For local '--sandbox' mode against https://api.paymos.io, set PAYMOS_API_KEY_ID (pk_test_*) and PAYMOS_API_SECRET (sk_test_*) or PAYMOS_CREDENTIALS_FILE. Local Sandbox mode intentionally rejects live (pk_live_*/sk_live_*) and payout (rk_*) keys.",
+        "Documentation: https://paymos.io/docs/mcp"
+    ],
+    "checkver": {
+        "url": "https://registry.npmjs.org/@paymos/mcp/latest",
+        "jsonpath": "$.version"
+    },
+    "autoupdate": {
+        "url": "https://registry.npmjs.org/@paymos/mcp/-/mcp-$version.tgz"
+    }
+}

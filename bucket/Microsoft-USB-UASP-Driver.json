@@ -1,0 +1,41 @@
+{
+    "version": "1.0",
+    "description": "Windows inbox driver check: USB Attached SCSI storage; no driver installation.",
+    "homepage": "https://github.com/ges4/bucket/blob/HEAD/docs/packages/microsoft-usb-uasp-driver.md",
+    "license": {
+        "identifier": "Unlicense",
+        "url": "https://raw.githubusercontent.com/ges4/bucket/7459aa8a609a302bb7bfbade260a5a944af78d1f/LICENSE"
+    },
+    "notes": [
+        "Global install only, elevated native PowerShell: scoop install -g gesu/Microsoft-USB-UASP-Driver",
+        "Checks Windows inbox uaspstor.sys and uaspstor.inf; does not install, copy, update, rebind or remove a Windows driver.",
+        "Only the pinned bucket LICENSE is downloaded. Windows services the actual driver; package version is not its version.",
+        "No automatic device rescan or repair. A valid signature and inventory entry do not prove physical device binding.",
+        "Uninstall removes only the Scoop marker. Re-run checks with scoop update -g -f Microsoft-USB-UASP-Driver."
+    ],
+    "url": "https://raw.githubusercontent.com/ges4/bucket/7459aa8a609a302bb7bfbade260a5a944af78d1f/LICENSE",
+    "hash": "6b0382b16279f26ff69014300541967a356a666eb0b91b422f6862f6b7dad17e",
+    "pre_install": [
+        "if (!$global) { error \"Install globally from an elevated shell: scoop install -g $app\"; break }",
+        "if (!(is_admin)) { abort 'Run from an elevated PowerShell session.' }",
+        "$driverFile = Join-Path $env:SystemRoot 'System32\\drivers\\uaspstor.sys'",
+        "if ($env:PROCESSOR_ARCHITEW6432) { abort 'Use a native-architecture elevated PowerShell session to inspect Windows drivers.' }",
+        "try {",
+        "  $inboxDriver = @(Get-WindowsDriver -Online -All -ErrorAction Stop | Where-Object { $_.Inbox -eq $true -and [IO.Path]::GetFileName($_.OriginalFileName) -ieq 'uaspstor.inf' })",
+        "  if (!$inboxDriver.Count) { throw 'Windows inbox uaspstor.inf was not found in the DISM inventory.' }",
+        "  if (!(Test-Path -LiteralPath $driverFile -PathType Leaf)) {",
+        "    $storeRoot = Join-Path $env:SystemRoot 'System32\\DriverStore\\FileRepository'",
+        "    $storePackages = @(Get-ChildItem -LiteralPath $storeRoot -Directory -Filter 'uaspstor.inf_*' -ErrorAction Stop)",
+        "    $candidates = @($storePackages | ForEach-Object { Get-ChildItem -LiteralPath $_.FullName -Recurse -File -Filter 'uaspstor.sys' -ErrorAction Stop })",
+        "    $candidate = $candidates | Where-Object { (Get-AuthenticodeSignature -LiteralPath $_.FullName -ErrorAction Stop).Status -eq 'Valid' } | Select-Object -First 1",
+        "    if (!$candidate) { throw 'No signed uaspstor.sys candidate was found in the inbox driver package directories. Check Windows servicing and driver inventory.' }",
+        "    $driverFile = $candidate.FullName",
+        "    info 'Checking a staged Driver Store binary; device binding has not been verified.'",
+        "  }",
+        "  $signature = Get-AuthenticodeSignature -LiteralPath $driverFile -ErrorAction Stop",
+        "  $fileVersion = (Get-Item -LiteralPath $driverFile -ErrorAction Stop).VersionInfo.FileVersion",
+        "  info (\"uaspstor.sys file version: $fileVersion; Authenticode: $($signature.Status)\")",
+        "  if ($signature.Status -ne 'Valid') { throw 'Windows did not report a valid driver signature. Investigate before continuing.' }",
+        "} catch { abort ($_.Exception.Message -replace [regex]::Escape($env:USERPROFILE), '%USERPROFILE%') }"
+    ]
+}

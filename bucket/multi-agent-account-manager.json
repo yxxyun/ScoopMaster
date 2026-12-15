@@ -1,0 +1,78 @@
+{
+    "version": "0.8.0",
+    "description": "Multi-account isolation, group orchestration and local/remote computer-use workbench for AI web apps (Muse, Hark, Cue and others).",
+    "homepage": "https://github.com/ldjx7/multi-agent-account-manager",
+    "license": "Apache-2.0",
+    "notes": [
+        "Accounts, settings, the local database and the bundled browser extension are kept in %APPDATA%\\com.ldjx.accountmanager, linked to '$persist_dir\\AppData\\Roaming\\com.ldjx.accountmanager'.",
+        "WebView2 profiles, media cache and downloaded updates live in %LOCALAPPDATA%\\com.ldjx.accountmanager, linked to '$persist_dir\\AppData\\Local\\com.ldjx.accountmanager'.",
+        "The in-app updater downloads and runs the vendor setup, which would install a second per-user copy outside Scoop. Update with 'scoop update multi-agent-account-manager' instead of the update button.",
+        "Requires the Microsoft Edge WebView2 Runtime, which is preinstalled on Windows 10 and 11."
+    ],
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/ldjx7/multi-agent-account-manager/releases/download/v0.8.0/account-manager-windows-x64-setup.exe#/dl.7z",
+            "hash": "5482678e3e516e45cd6ca3c60160c6afe62205e1b9163d67a1f3825bd72f9e1b"
+        }
+    },
+    "pre_install": [
+        "Remove-Item \"$dir\\`$PLUGINSDIR\" -Recurse -Force -ErrorAction SilentlyContinue",
+        "Remove-Item \"$dir\\uninstall.exe\" -Force -ErrorAction SilentlyContinue"
+    ],
+    "shortcuts": [
+        [
+            "multi-agent-account-manager.exe",
+            "叠号"
+        ]
+    ],
+    "post_install": [
+        "$dirs = @(",
+        "    @(\"$env:APPDATA\\com.ldjx.accountmanager\", \"$persist_dir\\AppData\\Roaming\\com.ldjx.accountmanager\"),",
+        "    @(\"$env:LOCALAPPDATA\\com.ldjx.accountmanager\", \"$persist_dir\\AppData\\Local\\com.ldjx.accountmanager\")",
+        ")",
+        "foreach ($pair in $dirs) {",
+        "    $source, $target = $pair",
+        "    if (!(Test-Path -LiteralPath $target)) { New-Item -ItemType Directory -Path $target -Force | Out-Null }",
+        "    if (Test-Path -LiteralPath $source) {",
+        "        $item = Get-Item -LiteralPath $source -Force",
+        "        if ($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) { continue }",
+        "        $entries = @(Get-ChildItem -LiteralPath $source -Force)",
+        "        if ($entries.Count -gt 0) {",
+        "            if (@(Get-ChildItem -LiteralPath $target -Force).Count -eq 0) {",
+        "                $entries | Copy-Item -Destination $target -Recurse -Force -ErrorAction Stop",
+        "            } else {",
+        "                $backup = \"$source.original-$(Get-Date -Format 'yyyyMMddHHmmss')\"",
+        "                Move-Item -LiteralPath $source -Destination $backup -ErrorAction Stop",
+        "            }",
+        "        }",
+        "    }",
+        "    if (Test-Path -LiteralPath $source) { Remove-Item -LiteralPath $source -Recurse -Force -ErrorAction Stop }",
+        "    New-DirectoryJunction $source $target | Out-Null",
+        "}"
+    ],
+    "pre_uninstall": [
+        "if ($cmd -ne 'uninstall') { return }",
+        "Get-Process -Name 'multi-agent-account-manager' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue",
+        "Start-Sleep -Milliseconds 1200",
+        "Get-CimInstance Win32_Process -Filter \"Name='sing-box.exe'\" -ErrorAction SilentlyContinue | Where-Object { $_.ExecutablePath -and $_.ExecutablePath.StartsWith($dir, [System.StringComparison]::OrdinalIgnoreCase) } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }",
+        "function Remove-AppJunction($source, $target) {",
+        "    $item = Get-Item -LiteralPath $source -Force -ErrorAction SilentlyContinue",
+        "    if (-not $item -or $item.LinkType -ne 'Junction') { return }",
+        "    $current = @($item.Target)[0]",
+        "    $resolved = Get-Item -LiteralPath $current -Force -ErrorAction SilentlyContinue",
+        "    if ($resolved) { $current = $resolved.FullName }",
+        "    $expected = Get-Item -LiteralPath $target -Force -ErrorAction SilentlyContinue",
+        "    if ($expected -and $current -eq $expected.FullName) { $item.Delete() }",
+        "}",
+        "Remove-AppJunction \"$env:APPDATA\\com.ldjx.accountmanager\" \"$persist_dir\\AppData\\Roaming\\com.ldjx.accountmanager\"",
+        "Remove-AppJunction \"$env:LOCALAPPDATA\\com.ldjx.accountmanager\" \"$persist_dir\\AppData\\Local\\com.ldjx.accountmanager\""
+    ],
+    "checkver": "github",
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/ldjx7/multi-agent-account-manager/releases/download/v$version/account-manager-windows-x64-setup.exe#/dl.7z"
+            }
+        }
+    }
+}

@@ -1,50 +1,137 @@
 {
-    "version": "2026.12.13.232732",
-    "description": "yt-dlp (official) nightly builds",
+    "version": "2026.12.14.235905",
+    "description": "yt-dlp nightly: upstream's daily builds of yt-dlp (yt-dlp/yt-dlp-nightly-builds), with fixes for YouTube and other sites days or weeks before a stable release. Unpacked Windows build that does not update itself behind Scoop.",
     "homepage": "https://github.com/yt-dlp/yt-dlp-nightly-builds",
-    "license": "Freeware",
+    "license": {
+        "identifier": "Unlicense",
+        "url": "https://github.com/yt-dlp/yt-dlp/blob/HEAD/LICENSE"
+    },
+    "notes": [
+        "Command: yt-dlp. The 'yt-dlp nightly' shortcut in Scoop Apps shows the version and common commands and waits for a key.",
+        "YouTube needs a JavaScript runtime: this package installs gesu/Deno, which yt-dlp finds on the PATH.",
+        "Merging separate video and audio (the best formats on YouTube) and converting need ffmpeg: scoop install gesu/FFmpeg-yt-dlp",
+        "",
+        "Settings: yt-dlp.conf and the yt-dlp-plugins folder next to yt-dlp.exe, kept in %USERPROFILE%\\scoop\\persist\\yt-dlp-nightly.",
+        "The cache (YouTube player code and the like) is in %USERPROFILE%\\.cache\\yt-dlp, outside the Scoop folder; 'yt-dlp --rm-cache-dir' clears it.",
+        "This build does not update itself ('yt-dlp -U' only says so): update with 'scoop update yt-dlp-nightly'.",
+        "",
+        "Only one of gesu/yt-dlp-nightly, gesu/yt-dlp and versions/yt-dlp-master can be installed (they share the yt-dlp shim); versions/yt-dlp-nightly has the same name, so Scoop treats it as the same app."
+    ],
+    "depends": "gesu/Deno",
     "suggest": {
-        "ffmpeg": [
-            "versions/ffmpeg-yt-dlp-nightly",
-            "versions/ffmpeg-shared-yt-dlp-nightly"
-        ]
+        "FFmpeg": "gesu/FFmpeg-yt-dlp"
     },
     "architecture": {
         "64bit": {
-            "url": "https://github.com/yt-dlp/yt-dlp-nightly-builds/releases/download/2026.12.13.232732/yt-dlp.exe",
-            "hash": "sha512:71775f23df2d1009272a1209e5195c02587e44c0c2e4939212310e1b14f398dd928bf5673e4caab4f0357ee01b46f3eb43674dbca3bf2bc913fd28819428b10b"
-        },
-        "32bit": {
-            "url": "https://github.com/yt-dlp/yt-dlp-nightly-builds/releases/download/2026.12.13.232732/yt-dlp_x86.exe#/yt-dlp.exe",
-            "hash": "sha512:497197afc54fd038861a918853fd31729ae318b6c24f0951696d74a62bf4b48b91750462cbba8f72a53edc380cf83dda1066e1b3df78b2648fb95a93a68802ac"
+            "url": "https://github.com/yt-dlp/yt-dlp-nightly-builds/releases/download/2026.12.14.235905/yt-dlp_win.zip",
+            "hash": "7f83b809860f558b599666778bbb2ec40b89490ceb7299303b79f51dd26b42b4"
         },
         "arm64": {
-            "url": "https://github.com/yt-dlp/yt-dlp-nightly-builds/releases/download/2026.12.13.232732/yt-dlp_arm64.exe#/yt-dlp.exe",
-            "hash": "sha512:6b371fd728a08345f108f8d33e4a54e3c5d626cb4ec4d05f6c1b6f1c691aec23d5702c5a2e3796e905284d737f8aa3fd62f847565162e0bffd116dd3e1fa0525"
+            "url": "https://github.com/yt-dlp/yt-dlp-nightly-builds/releases/download/2026.12.14.235905/yt-dlp_win_arm64.zip",
+            "hash": "3dc43c090cb1f5edaa84afd8ed86816020b246ebb956550493efa85d9601f5b3"
         }
     },
+    "pre_install": [
+        "# Other copies of yt-dlp (scripts/common/Find-CommandConflict.ps1): another Scoop app with the same shims",
+        "# stops a fresh install, since installing or removing either one breaks the other; a copy installed without",
+        "# Scoop only gets a warning: both work, and whichever comes first on the PATH answers.",
+        "if ($cmd -eq 'install') {",
+        "  $bucketDir = if ($bucket) { Find-BucketDirectory -Name $bucket -Root } else { $null }",
+        "  $finder = if ($bucketDir) { Join-Path $bucketDir 'scripts\\common\\Find-CommandConflict.ps1' } else { $null }",
+        "  if ($finder -and (Test-Path -LiteralPath $finder)) {",
+        "    $found = @(& $finder -App $app -Command 'yt-dlp' -ShimDir \"$scoopdir\\shims\", \"$globaldir\\shims\")",
+        "    $owners = @($found | Where-Object Kind -eq 'Scoop' | ForEach-Object Owner | Select-Object -Unique)",
+        "    if ($owners) {",
+        "      $list = $owners -join ', '",
+        "      error \"$app conflicts with $list, which is installed and owns the same commands (yt-dlp). Run 'scoop uninstall $list' first; copy yt-dlp.conf from its persist folder to keep the settings. Scoop has already downloaded and unpacked ${app}: run 'scoop uninstall $app' or simply install again, which cleans that up.\"",
+        "      break",
+        "    }",
+        "    foreach ($copy in @($found | Where-Object Kind -eq 'Outside')) {",
+        "      $where = $copy.Path -replace [regex]::Escape($env:USERPROFILE), '%USERPROFILE%'",
+        "      warn \"Another $($copy.Command) is on the PATH, installed without Scoop: $where. Both work; whichever comes first on the PATH answers '$($copy.Command)'. Remove that copy if you want this one to answer.\"",
+        "    }",
+        "  }",
+        "}",
+        "# yt-dlp reads yt-dlp.conf next to its exe (portable configuration). Scoop would make a folder for a",
+        "# persisted file that is missing, so write a commented template on the first install.",
+        "if (-not (Test-Path \"$persist_dir\\yt-dlp.conf\")) {",
+        "  $conf = @(",
+        "    '# yt-dlp configuration of this copy, read on every run. Scoop keeps it in its persist folder,',",
+        "    '# so it survives updates.',",
+        "    '# One option per line, as on the command line; lines starting with # are ignored.',",
+        "    '# All options: https://github.com/yt-dlp/yt-dlp#usage-and-options',",
+        "    '#',",
+        "    '# Examples (remove the # to use one):',",
+        "    '# -P \"~/Videos\"',",
+        "    '# -o \"%(title)s [%(id)s].%(ext)s\"',",
+        "    '# --embed-metadata',",
+        "    '# --embed-subs --sub-langs en,ru',",
+        "    ''",
+        "  )",
+        "  [IO.File]::WriteAllText(\"$dir\\yt-dlp.conf\", ($conf -join \"`r`n\"))",
+        "}"
+    ],
+    "installer": {
+        "script": [
+            "# yt-dlp.exe without a URL prints a usage line and exits, so the shortcut opens this micro-launcher instead.",
+            "$lines = @(",
+            "  '@ECHO OFF',",
+            "  ':: yt-dlp-nightly: shows the version and common commands, then waits for a key.',",
+            "  ':: Written by the gesu Scoop bucket at install time.',",
+            "  'ECHO yt-dlp downloads video and audio from YouTube and thousands of other sites (nightly build).',",
+            "  'ECHO Run it from any console as yt-dlp.',",
+            "  'ECHO.',",
+            "  'CALL \"%~dp0yt-dlp.exe\" --version',",
+            "  'ECHO.',",
+            "  'ECHO Examples:',",
+            "  'ECHO   yt-dlp ^<URL^>',",
+            "  'ECHO       Downloads the best video and audio and merges them (needs ffmpeg)',",
+            "  'ECHO   yt-dlp -F ^<URL^>',",
+            "  'ECHO       Lists the available formats',",
+            "  'ECHO   yt-dlp -S res:1080 ^<URL^>',",
+            "  'ECHO       Prefers 1080p or less',",
+            "  'ECHO   yt-dlp -x --audio-format mp3 ^<URL^>',",
+            "  'ECHO       Extracts the audio as MP3 (needs ffmpeg)',",
+            "  'ECHO   yt-dlp -P %%USERPROFILE%%\\Videos ^<URL^>',",
+            "  'ECHO       Saves into your Videos folder',",
+            "  'ECHO   yt-dlp --cookies-from-browser firefox ^<URL^>',",
+            "  'ECHO       Uses your browser''s cookies, for age-restricted or members-only videos',",
+            "  'ECHO.',",
+            "  'ECHO Settings: yt-dlp.conf next to yt-dlp.exe; Scoop keeps it across updates.',",
+            "  'ECHO Update with scoop update yt-dlp-nightly (yt-dlp -U does not work in this build).',",
+            "  'ECHO Run yt-dlp --help for every option.',",
+            "  'ECHO.',",
+            "  'PAUSE',",
+            "  ''",
+            ")",
+            "[IO.File]::WriteAllText(\"$dir\\yt-dlp-nightly.cmd\", ($lines -join \"`r`n\") + \"`r`n\")"
+        ]
+    },
     "bin": "yt-dlp.exe",
-    "pre_install": "$null = if (!(Test-Path \"$persist_dir/yt-dlp.conf\")) { New-Item \"$dir/yt-dlp.conf\" }",
+    "shortcuts": [
+        [
+            "yt-dlp-nightly.cmd",
+            "yt-dlp nightly"
+        ]
+    ],
     "persist": [
         "yt-dlp.conf",
-        "ytdlp_plugins",
         "yt-dlp-plugins"
     ],
-    "checkver": "github",
+    "checkver": {
+        "github": "https://github.com/yt-dlp/yt-dlp-nightly-builds"
+    },
     "autoupdate": {
         "architecture": {
             "64bit": {
-                "url": "https://github.com/yt-dlp/yt-dlp-nightly-builds/releases/download/$version/yt-dlp.exe"
-            },
-            "32bit": {
-                "url": "https://github.com/yt-dlp/yt-dlp-nightly-builds/releases/download/$version/yt-dlp_x86.exe#/yt-dlp.exe"
+                "url": "https://github.com/yt-dlp/yt-dlp-nightly-builds/releases/download/$version/yt-dlp_win.zip"
             },
             "arm64": {
-                "url": "https://github.com/yt-dlp/yt-dlp-nightly-builds/releases/download/$version/yt-dlp_arm64.exe#/yt-dlp.exe"
+                "url": "https://github.com/yt-dlp/yt-dlp-nightly-builds/releases/download/$version/yt-dlp_win_arm64.zip"
             }
         },
         "hash": {
-            "url": "$baseurl/SHA2-512SUMS"
+            "url": "$baseurl/SHA2-256SUMS"
         }
     }
 }
