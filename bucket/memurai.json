@@ -1,47 +1,51 @@
 {
-    "version": "4.1.8",
-    "description": "Memurai Developer Edition is a Redis-compatible cache and datastore for Windows.",
+    "version": "8.2.3",
+    "description": "Redis-compatible in-memory data store for Windows (Developer Edition, free for development and testing)",
     "homepage": "https://www.memurai.com/",
-    "license": "Freeware",
+    "license": "Proprietary",
+    "##": "download.memurai.com only issues expiring signed URLs from /api/request-download-link; dist.memurai.com serves the identical official MSI (SHA256 verified).",
+    "notes": [
+        "This package unpacks the official MSI; it does not install the Memurai Windows service or firewall rule (equivalent to INSTALL_SERVICE=0).",
+        "Start the server in the foreground with the persistent configuration: memurai \"$persist_dir\\memurai.conf\"",
+        "The Developer Edition is free for development and testing only: production use is prohibited, it requires a restart every 10 days, and it limits connected hosts and memory.",
+        "memurai.conf, data and memurai-log.txt are persisted in '$persist_dir'. Stop the server before updating."
+    ],
     "architecture": {
         "64bit": {
-            "url": "https://dist.memurai.com/releases/Memurai-Developer/4.1.8/Memurai-Developer-v4.1.8.msi",
-            "hash": "cd166c6e09a140da4aca170f3d193f4e7d9fca2bf35eec9e7a85dc7c84093c8c"
+            "url": "https://dist.memurai.com/releases/Memurai-Developer/8.2.3/Memurai-for-Redis-v8.2.3.msi",
+            "hash": "52fac211f47c74c16d2ef026ab7a91ae54bba02bde9aa92de959271fae85ee55"
         }
     },
     "extract_dir": "Memurai",
-    "persist": "Samples",
-    "bin": [
-        "memurai-cli.exe",
-        "memurai-check-rdb.exe",
-        "memurai-check-aof.exe",
-        "memurai.exe",
-        [
-            "memurai-cli.exe",
-            "redis-cli"
-        ],
-        [
-            "memurai-check-rdb.exe",
-            "redis-check-rdb"
-        ],
-        [
-            "memurai-check-aof.exe",
-            "redis-check-aof"
-        ],
-        [
-            "memurai.exe",
-            "redis-server"
-        ]
+    "pre_install": [
+        "if (!(Test-Path \"$persist_dir\\memurai.conf\") -and !(Test-Path \"$dir\\memurai.conf\")) {",
+        "    $conf = (Get-Content \"$dir\\Samples\\memurai.conf\" -Raw).TrimEnd()",
+        "    $base = $persist_dir -replace '\\\\', '/'",
+        "    $extra = \"`ndir `\"$base/data`\"`nlogfile `\"$base/memurai-log.txt`\"`n\"",
+        "    [IO.File]::WriteAllText(\"$dir\\memurai.conf\", $conf + $extra, [Text.UTF8Encoding]::new($false))",
+        "}"
     ],
-    "notes": "The sample configuration of Memurai server located in $dir\\Sample\\memurai.conf",
+    "bin": [
+        "memurai.exe",
+        "memurai-cli.exe",
+        "memurai-check-aof.exe",
+        "memurai-check-rdb.exe"
+    ],
+    "persist": [
+        "memurai.conf",
+        "data"
+    ],
     "checkver": {
-        "url": "https://community.chocolatey.org/packages/memurai-developer",
-        "regex": "/package/memurai-developer/([\\d.]+)"
+        "url": "https://www.memurai.com/api/variables",
+        "jsonpath": "$.MEMURAI_VERSION_SHORT"
     },
     "autoupdate": {
         "architecture": {
             "64bit": {
-                "url": "https://dist.memurai.com/releases/Memurai-Developer/$version/Memurai-Developer-v$version.msi"
+                "url": "https://dist.memurai.com/releases/Memurai-Developer/$version/Memurai-for-Redis-v$version.msi",
+                "hash": {
+                    "mode": "download"
+                }
             }
         }
     }

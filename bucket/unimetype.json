@@ -1,0 +1,146 @@
+{
+    "version": "0.2.17",
+    "description": "UnimeType 免切换多语言 AI 键盘：保持英文 QWERTY 布局整句输入，一键把拼音/罗马字等音译文本就地转换为中文、日文等 12 种语言，英文与代码保持不变。",
+    "homepage": "https://unimetype.com/",
+    "license": {
+        "identifier": "Proprietary",
+        "url": "https://unimetype.com/terms"
+    },
+    "notes": [
+        "官方安装包是自定义安装器（非 NSIS/Inno），本清单用 #/dl.7z 解出内嵌 CAB 的 6 个文件到应用目录，再在安装/卸载时通过 sudo 提权写 HKLM 并注册 64/32 位 TSF 输入法（会弹 UAC）。",
+        "注册内容：HKLM\\SOFTWARE\\UnimeType（InstallDir 指向当前应用目录，供 TSF DLL 定位 UnimeType.Broker.exe；另有 Version/Architecture）；HKLM\\SOFTWARE\\Classes\\CLSID\\{EC7D027E-4FD6-4229-AB6E-D002BC27CB7D} 与 HKLM\\SOFTWARE\\Microsoft\\CTF\\TIP\\... 由 regsvr32 注册，卸载时反注册并删除 HKLM\\SOFTWARE\\UnimeType。",
+        "用户数据在 %LOCALAPPDATA%\\UnimeType（settings.json、tsf.log、WebView2 缓存等）。本清单把这个目录接到 persist\\unimetype\\LocalAppData，所以 scoop update 与 scoop uninstall（不带 -p）都不会丢数据；加 -p 才会连数据一起删。",
+        "首次安装时如果 %LOCALAPPDATA%\\UnimeType 已有真实数据（官网安装版留下的），会整份搬进 persist\\unimetype\\LocalAppData；如果 persist 里已有数据，旧目录会改名为 UnimeType.old-<时间戳> 保留，由你决定是否合并。",
+        "使用：从开始菜单打开 UnimeType Settings 完成 4 步设置并登录，按提示把 UnimeType 加入 Windows 键盘，之后用 Win+Space 切换；Caps Lock 或 Alt+Enter 触发转换。",
+        "设置页里的 Update / Uninstall 按钮会调用随包的 UnimeType.Installer.exe 走官方安装器路径（可能装到 Program Files），请改用 scoop update unimetype / scoop uninstall unimetype 管理；设置页里的「修复/启用输入法」类按钮可正常提权调用它。",
+        "UnimeType Settings 依赖 WebView2 Runtime（Windows 11 通常自带）；缺失时设置页会提示下载安装。"
+    ],
+    "depends": "sudo",
+    "architecture": {
+        "64bit": {
+            "url": "https://unimetype.com/downloads/UnimeType-windows-x64-setup.exe?locale=en#/dl.7z",
+            "hash": "c4888428e1ff51de1333974a4007da6b7e658918c0f58a96418b49b7f434b4eb"
+        },
+        "arm64": {
+            "url": "https://unimetype.com/downloads/UnimeType-windows-arm64-setup.exe?locale=en#/dl.7z",
+            "hash": "b29565c87d2e3ced8fa0bfae60f47862831caaf40bd491f0e98235b6e5d0a6f1"
+        }
+    },
+    "installer": {
+        "script": [
+            "$ErrorActionPreference = 'Stop'",
+            "$arch = if ($architecture -eq 'arm64') { 'arm64' } else { 'x64' }",
+            "$dirQ = $dir.Replace(\"'\", \"''\")",
+            "$verQ = $version.Replace(\"'\", \"''\")",
+            "$elevated = @'",
+            "$ErrorActionPreference = 'Stop'",
+            "reg.exe add 'HKLM\\SOFTWARE\\UnimeType' /v InstallDir /t REG_SZ /d '__DIR__' /f /reg:64 | Out-Null",
+            "if ($LASTEXITCODE -ne 0) { throw 'Failed to write HKLM\\SOFTWARE\\UnimeType\\InstallDir' }",
+            "reg.exe add 'HKLM\\SOFTWARE\\UnimeType' /v Version /t REG_SZ /d '__VERSION__' /f /reg:64 | Out-Null",
+            "if ($LASTEXITCODE -ne 0) { throw 'Failed to write HKLM\\SOFTWARE\\UnimeType\\Version' }",
+            "reg.exe add 'HKLM\\SOFTWARE\\UnimeType' /v Architecture /t REG_SZ /d '__ARCH__' /f /reg:64 | Out-Null",
+            "if ($LASTEXITCODE -ne 0) { throw 'Failed to write HKLM\\SOFTWARE\\UnimeType\\Architecture' }",
+            "& \"$env:SystemRoot\\System32\\regsvr32.exe\" /s '__DIR__\\UnimeTypeTsf.dll'",
+            "if ($LASTEXITCODE -ne 0) { throw 'regsvr32 failed for UnimeTypeTsf.dll' }",
+            "if (Test-Path \"$env:SystemRoot\\SysWOW64\\regsvr32.exe\") {",
+            "    & \"$env:SystemRoot\\SysWOW64\\regsvr32.exe\" /s '__DIR__\\UnimeTypeTsf32.dll'",
+            "    if ($LASTEXITCODE -ne 0) { throw 'regsvr32 failed for UnimeTypeTsf32.dll' }",
+            "}",
+            "'@",
+            "$elevated = $elevated.Replace('__DIR__', $dirQ).Replace('__VERSION__', $verQ).Replace('__ARCH__', $arch)",
+            "$encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($elevated))",
+            "if (is_admin) { & powershell.exe -NoProfile -ExecutionPolicy Bypass -EncodedCommand $encoded } else { & sudo powershell.exe -NoProfile -ExecutionPolicy Bypass -EncodedCommand $encoded }",
+            "if ($LASTEXITCODE -ne 0) { throw \"UnimeType input method registration failed (exit code $LASTEXITCODE)\" }"
+        ]
+    },
+    "pre_uninstall": "Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -like \"$dir\\*\" } | Stop-Process -Force -ErrorAction SilentlyContinue",
+    "uninstaller": {
+        "script": [
+            "$ErrorActionPreference = 'Stop'",
+            "$dirQ = $dir.Replace(\"'\", \"''\")",
+            "$elevated = @'",
+            "$ErrorActionPreference = 'Stop'",
+            "$dll64 = '__DIR__\\UnimeTypeTsf.dll'",
+            "$dll32 = '__DIR__\\UnimeTypeTsf32.dll'",
+            "if (Test-Path -LiteralPath $dll64) { & \"$env:SystemRoot\\System32\\regsvr32.exe\" /u /s $dll64 }",
+            "if ((Test-Path -LiteralPath $dll32) -and (Test-Path \"$env:SystemRoot\\SysWOW64\\regsvr32.exe\")) { & \"$env:SystemRoot\\SysWOW64\\regsvr32.exe\" /u /s $dll32 }",
+            "if (Test-Path 'HKLM:\\SOFTWARE\\UnimeType') { reg.exe delete 'HKLM\\SOFTWARE\\UnimeType' /f /reg:64 | Out-Null }",
+            "if (Test-Path 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\UnimeType') { reg.exe delete 'HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\UnimeType' /f /reg:64 | Out-Null }",
+            "'@",
+            "$elevated = $elevated.Replace('__DIR__', $dirQ)",
+            "$encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($elevated))",
+            "if (is_admin) { & powershell.exe -NoProfile -ExecutionPolicy Bypass -EncodedCommand $encoded } else { & sudo powershell.exe -NoProfile -ExecutionPolicy Bypass -EncodedCommand $encoded }",
+            "if ($LASTEXITCODE -ne 0) { throw \"UnimeType input method unregistration failed (exit code $LASTEXITCODE)\" }"
+        ]
+    },
+    "pre_install": [
+        "$ErrorActionPreference = 'Stop'",
+        "# 用户数据在 %LOCALAPPDATA%\\UnimeType；在 regsvr32 注册输入法之前先接到 persist（注册时 TSF DLL 会写 tsf.log），升级/卸载（不带 -p）不丢数据",
+        "$target = \"$persist_dir\\LocalAppData\"",
+        "$link = \"$env:LOCALAPPDATA\\UnimeType\"",
+        "if (-not (Test-Path $target)) { New-Item $target -ItemType Directory -Force | Out-Null }",
+        "$item = Get-Item $link -Force -ErrorAction SilentlyContinue",
+        "$linked = $null",
+        "if ($item.LinkType) { $linked = (Resolve-Path -Path @($item.Target)[0] -ErrorAction SilentlyContinue).Path }",
+        "if ($linked -eq (Resolve-Path -Path $target).Path) {",
+        "    info '[Link]: %LOCALAPPDATA%\\UnimeType 已接到 persist\\unimetype\\LocalAppData，跳过'",
+        "} elseif ($linked) {",
+        "    warn \"[Link]: %LOCALAPPDATA%\\UnimeType 已是指向 $linked 的链接，保持不动（数据不落在 persist，本清单的持久化对它不生效）\"",
+        "} else {",
+        "    if ($item.LinkType) {",
+        "        # 断链：只摘链接，绝不递归删除（PowerShell 5.1 会穿过重解析点删掉目标数据）",
+        "        [System.IO.Directory]::Delete($link, $false)",
+        "    } elseif ($item) {",
+        "        # 真实的旧数据目录（官网安装版留下的）",
+        "        if (Get-ChildItem $target -Force) {",
+        "            Move-Item -Path $link -Destination \"$link.old-$(Get-Date -Format yyyyMMddHHmmss)\" -Force",
+        "            warn '[Link]: %LOCALAPPDATA%\\UnimeType 里有旧数据而 persist 中已有数据，旧目录已改名保留，需要的话请手工合并'",
+        "        } else {",
+        "            Remove-Item -Path $target -Recurse -Force",
+        "            Move-Item -Path $link -Destination $target -Force",
+        "        }",
+        "    }",
+        "    New-Item -Path $link -ItemType Junction -Value $target | Out-Null",
+        "    info \"[Link]: %LOCALAPPDATA%\\UnimeType -> $target\"",
+        "}"
+    ],
+    "post_uninstall": [
+        "# 只摘掉指向本清单 persist 的链接（数据本身留在 persist\\unimetype\\LocalAppData，重装会重新接上）；指向别处的链接不动",
+        "$link = \"$env:LOCALAPPDATA\\UnimeType\"",
+        "$item = Get-Item $link -Force -ErrorAction SilentlyContinue",
+        "$linked = $null",
+        "if ($item.LinkType) { $linked = (Resolve-Path -Path @($item.Target)[0] -ErrorAction SilentlyContinue).Path }",
+        "if ($linked -eq \"$persist_dir\\LocalAppData\") {",
+        "    [System.IO.Directory]::Delete($link, $false)",
+        "    info '[Link]: 已摘除 %LOCALAPPDATA%\\UnimeType 链接，数据仍在 persist\\unimetype\\LocalAppData'",
+        "}"
+    ],
+    "shortcuts": [
+        [
+            "UnimeType.Settings.exe",
+            "UnimeType Settings"
+        ]
+    ],
+    "checkver": {
+        "url": "https://unimetype.com/downloads/windows-update.json",
+        "jsonpath": "$.version"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://unimetype.com/downloads/UnimeType-windows-x64-setup.exe?locale=en#/dl.7z",
+                "hash": {
+                    "url": "https://unimetype.com/downloads/windows-update.json",
+                    "jsonpath": "$.packages.x64.sha256"
+                }
+            },
+            "arm64": {
+                "url": "https://unimetype.com/downloads/UnimeType-windows-arm64-setup.exe?locale=en#/dl.7z",
+                "hash": {
+                    "url": "https://unimetype.com/downloads/windows-update.json",
+                    "jsonpath": "$.packages.arm64.sha256"
+                }
+            }
+        }
+    }
+}

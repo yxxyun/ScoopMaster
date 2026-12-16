@@ -1,8 +1,54 @@
 {
-    "url":  [
-                "http://download.microsoft.com/download/C/6/D/C6D0FD4E-9E53-4897-9B91-836EBA2AACD3/vcredist_x86.exe",
-                "http://download.microsoft.com/download/A/8/0/A80747C3-41BD-45DF-B505-E9710D2744E0/vcredist_x64.exe"
-            ],
-    "post_install":  "function RunInstaller($exe, $arguments) {\n    Write-Host \"Executing $exe $arguments\"\n    Start-Process $exe arguments -Wait\n    Remove-Item $exe\n}\n\nfunction InstallVcredist {\n    \u002786\u0027, \u002764\u0027 | % {\n        RunInstaller \"$dir\\vcredist_x$_.exe\" \u0027/q /norestart\u0027\n    }\n}\nInstallVcredist",
-    "version":  "2010"
+	"version": "10.0.40219+10.0.40219.325",
+	"description": "Microsoft Visual C++ v10 Redistributable package for Visual Studio 2010 Service Pack 1 MFC Security Update",
+	"homepage": "https://www.microsoft.com/download/details.aspx?id=26999",
+	"license": {
+		"identifier": "Freeware",
+		"url": "https://visualstudio.microsoft.com/license-terms/"
+	},
+	"architecture": {
+		"32bit": {
+			"url": "https://download.microsoft.com/download/1/6/5/165255E7-1014-4D0A-B094-B6A430A6BFFC/vcredist_x86.exe#/vcredist_x86.exe",
+			"hash": "99dce3c841cc6028560830f7866c9ce2928c98cf3256892ef8e6cf755147b0d8"
+		},
+		"64bit": {
+			"url": [
+				"https://download.microsoft.com/download/1/6/5/165255E7-1014-4D0A-B094-B6A430A6BFFC/vcredist_x86.exe#/vcredist_x86.exe",
+				"https://download.microsoft.com/download/1/6/5/165255E7-1014-4D0A-B094-B6A430A6BFFC/vcredist_x64.exe#/vcredist_x64.exe"
+			],
+			"hash": [
+				"99dce3c841cc6028560830f7866c9ce2928c98cf3256892ef8e6cf755147b0d8",
+				"f3b7a76d84d23f91957aa18456a14b4e90609e4ce8194c5653384ed38dada6f3"
+			]
+		}
+	},
+	"post_install": [
+		"& ( Get-Process -Id $PID ).ProcessName -nop -c { $args[0] | Set-Location",
+		"    $as = if ($args[1] -like '8.0.*') { '/q' } else { '/q', '/norestart' }",
+		"    $ec = @{ #~ https://docs.microsoft.com/windows/win32/msi/error-codes",
+		"        0    = 'ERROR_SUCCESS'",
+		"        1633 = 'ERROR_INSTALL_PLATFORM_UNSUPPORTED'",
+		"        1638 = 'ERROR_PRODUCT_VERSION'",
+		"        3010 = 'ERROR_SUCCESS_REBOOT_REQUIRED'",
+		"    }; Write-Host $as",
+		"    Get-ChildItem vcredist_*.exe | ForEach-Object Name | ForEach-Object {",
+		"        $p = Start-Process -PassThru $_ -ArgumentList $as -Wait",
+		"        $s = '[Process exited with code {0}] {1}' -f ($rv = $p.ExitCode), $_",
+		"        if ($ec.Contains($rv)) { Write-Host $s } else { Write-Warning $s }",
+		"    }",
+		"} -args (Get-Item -ErrorAction Stop -LiteralPath $original_dir), $version"
+	],
+	"checkver": {
+		"url": "https://github.com/chocolatey-community/chocolatey-packages/raw/master/manual/vcredist2010/tools/chocolateyInstall.ps1",
+		"regex": "(?si)'https?:(?<a>[^']+x86[.]exe)'.+'https?:(?<b>[^']+x64[.]exe)'",
+		"replace": "10.0.40219+10.0.40219.325"
+	},
+	"autoupdate": {
+		"architecture": {
+			"32bit": { "url": "https:$matchA#/vcredist_x86.exe" },
+			"64bit": {
+				"url": ["https:$matchA#/vcredist_x86.exe", "https:$matchB#/vcredist_x64.exe"]
+			}
+		}
+	}
 }

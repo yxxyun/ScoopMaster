@@ -1,8 +1,54 @@
 {
-  "url": [
-    "https://download.microsoft.com/download/6/A/A/6AA4EDFF-645B-48C5-81CC-ED5963AEAD48/vc_redist.x86.exe",
-    "https://download.microsoft.com/download/6/A/A/6AA4EDFF-645B-48C5-81CC-ED5963AEAD48/vc_redist.x64.exe"
-  ],
-  "version": "2015",
-  "post_install": "function RunInstaller($exe, $arguments) {\n    Write-Host \"Executing $exe $arguments\"\n    Start-Process $exe arguments -Wait\n    Remove-Item $exe\n}\n\nfunction InstallVcredist {\n    '86', '64' | % {\n        $a = $_\n        '_', '.' | % {\n            $f = \"$dir\\vcredist$_x$a.exe\"\n            if (Test-Path $f) {\n                RunInstaller $f '/q /norestart'\n            }\n        }\n    }\n}\nInstallVcredist"
+	"version": "14.52.37029",
+	"description": "Microsoft Visual C++ v14 Redistributable package for Visual Studio 2015-2026",
+	"homepage": "https://docs.microsoft.com/cpp/windows/latest-supported-vc-redist",
+	"license": {
+		"identifier": "Freeware",
+		"url": "https://visualstudio.microsoft.com/license-terms/"
+	},
+	"architecture": {
+		"32bit": {
+			"url": "https://download.visualstudio.microsoft.com/download/pr/78d061c5-9ef3-42ab-98ed-3309d1095dc4/7B0117E6E20E9E349029C000A8A2715A52CF37C15B6BB697B2908E8BC7066CDF/VC_redist.x86.exe#/vcredist_x86.exe",
+			"hash": "7b0117e6e20e9e349029c000a8a2715a52cf37c15b6bb697b2908e8bc7066cdf"
+		},
+		"64bit": {
+			"url": [
+				"https://download.visualstudio.microsoft.com/download/pr/78d061c5-9ef3-42ab-98ed-3309d1095dc4/7B0117E6E20E9E349029C000A8A2715A52CF37C15B6BB697B2908E8BC7066CDF/VC_redist.x86.exe#/vcredist_x86.exe",
+				"https://download.visualstudio.microsoft.com/download/pr/78d061c5-9ef3-42ab-98ed-3309d1095dc4/9C02C9ED120F671B900E6B9471D890E3B2414117A7E53F4AE2E855466FA2B7C9/VC_redist.x64.exe#/vcredist_x64.exe"
+			],
+			"hash": [
+				"7b0117e6e20e9e349029c000a8a2715a52cf37c15b6bb697b2908e8bc7066cdf",
+				"9c02c9ed120f671b900e6b9471d890e3b2414117a7e53f4ae2e855466fa2b7c9"
+			]
+		}
+	},
+	"post_install": [
+		"& ( Get-Process -Id $PID ).ProcessName -nop -c { $args[0] | Set-Location",
+		"    $as = if ($args[1] -like '8.0.*') { '/q' } else { '/q', '/norestart' }",
+		"    $ec = @{ #~ https://docs.microsoft.com/windows/win32/msi/error-codes",
+		"        0    = 'ERROR_SUCCESS'",
+		"        1633 = 'ERROR_INSTALL_PLATFORM_UNSUPPORTED'",
+		"        1638 = 'ERROR_PRODUCT_VERSION'",
+		"        3010 = 'ERROR_SUCCESS_REBOOT_REQUIRED'",
+		"    }; Write-Host $as",
+		"    Get-ChildItem vcredist_*.exe | ForEach-Object Name | ForEach-Object {",
+		"        $p = Start-Process -PassThru $_ -ArgumentList $as -Wait",
+		"        $s = '[Process exited with code {0}] {1}' -f ($rv = $p.ExitCode), $_",
+		"        if ($ec.Contains($rv)) { Write-Host $s } else { Write-Warning $s }",
+		"    }",
+		"} -args (Get-Item -ErrorAction Stop -LiteralPath $original_dir), $version"
+	],
+	"checkver": {
+		"url": "https://github.com/chocolatey-community/chocolatey-packages/raw/master/automatic/vcredist140/tools/data.ps1",
+		"regex": "(?si)'https?:(?<a>[^']+x86[.]exe)'.+'https?:(?<b>[^']+x64[.]exe)'.+'(?<v>14[.][0-9]+[.][0-9.]+)'",
+		"replace": "${v}"
+	},
+	"autoupdate": {
+		"architecture": {
+			"32bit": { "url": "https:$matchA#/vcredist_x86.exe" },
+			"64bit": {
+				"url": ["https:$matchA#/vcredist_x86.exe", "https:$matchB#/vcredist_x64.exe"]
+			}
+		}
+	}
 }

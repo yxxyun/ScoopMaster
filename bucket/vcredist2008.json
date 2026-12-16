@@ -1,17 +1,54 @@
 {
-    "homepage": "https://support.microsoft.com/en-us/help/2977003/the-latest-supported-visual-c-downloads",
-    "version": "9.0.30729",
-    "url": [
-        "https://download.microsoft.com/download/5/D/8/5D8C65CB-C849-4025-8E95-C3966CAFD8AE/vcredist_x64.exe",
-        "https://download.microsoft.com/download/5/D/8/5D8C65CB-C849-4025-8E95-C3966CAFD8AE/vcredist_x86.exe"
-    ],
-    "hash": [
-        "b811f2c047a3e828517c234bd4aa4883e1ec591d88fad21289ae68a6915a6665",
-        "6b3e4c51c6c0e5f68c8a72b497445af3dbf976394cbb62aa23569065c28deeb6"
-    ],
-    "post_install": "
-run \"$dir/vcredist_x64.exe\" \"/qb\"
-run \"$dir/vcredist_x86.exe\" \"/qb\"
-    ",
-    "notes": "You can now remove this installer with 'scoop uninstall vcredist2008'"
+	"version": "9.0.30729.6161+9.0.30729.5677",
+	"description": "Microsoft Visual C++ v9  Redistributable package for Visual Studio 2008 Service Pack 1 MFC Security Update",
+	"homepage": "https://www.microsoft.com/download/details.aspx?id=26368",
+	"license": {
+		"identifier": "Freeware",
+		"url": "https://visualstudio.microsoft.com/license-terms/"
+	},
+	"architecture": {
+		"32bit": {
+			"url": "https://download.microsoft.com/download/5/D/8/5D8C65CB-C849-4025-8E95-C3966CAFD8AE/vcredist_x86.exe#/vcredist_x86.exe",
+			"hash": "8742bcbf24ef328a72d2a27b693cc7071e38d3bb4b9b44dec42aa3d2c8d61d92"
+		},
+		"64bit": {
+			"url": [
+				"https://download.microsoft.com/download/5/D/8/5D8C65CB-C849-4025-8E95-C3966CAFD8AE/vcredist_x86.exe#/vcredist_x86.exe",
+				"https://download.microsoft.com/download/5/D/8/5D8C65CB-C849-4025-8E95-C3966CAFD8AE/vcredist_x64.exe#/vcredist_x64.exe"
+			],
+			"hash": [
+				"8742bcbf24ef328a72d2a27b693cc7071e38d3bb4b9b44dec42aa3d2c8d61d92",
+				"c5e273a4a16ab4d5471e91c7477719a2f45ddadb76c7f98a38fa5074a6838654"
+			]
+		}
+	},
+	"post_install": [
+		"& ( Get-Process -Id $PID ).ProcessName -nop -c { $args[0] | Set-Location",
+		"    $as = if ($args[1] -like '8.0.*') { '/q' } else { '/q', '/norestart' }",
+		"    $ec = @{ #~ https://docs.microsoft.com/windows/win32/msi/error-codes",
+		"        0    = 'ERROR_SUCCESS'",
+		"        1633 = 'ERROR_INSTALL_PLATFORM_UNSUPPORTED'",
+		"        1638 = 'ERROR_PRODUCT_VERSION'",
+		"        3010 = 'ERROR_SUCCESS_REBOOT_REQUIRED'",
+		"    }; Write-Host $as",
+		"    Get-ChildItem vcredist_*.exe | ForEach-Object Name | ForEach-Object {",
+		"        $p = Start-Process -PassThru $_ -ArgumentList $as -Wait",
+		"        $s = '[Process exited with code {0}] {1}' -f ($rv = $p.ExitCode), $_",
+		"        if ($ec.Contains($rv)) { Write-Host $s } else { Write-Warning $s }",
+		"    }",
+		"} -args (Get-Item -ErrorAction Stop -LiteralPath $original_dir), $version"
+	],
+	"checkver": {
+		"url": "https://github.com/chocolatey-community/chocolatey-packages/raw/master/manual/vcredist2008/tools/chocolateyInstall.ps1",
+		"regex": "(?si)'https?:(?<a>[^']+x86[.]exe)'.+'https?:(?<b>[^']+x64[.]exe)'",
+		"replace": "9.0.30729.6161+9.0.30729.5677"
+	},
+	"autoupdate": {
+		"architecture": {
+			"32bit": { "url": "https:$matchA#/vcredist_x86.exe" },
+			"64bit": {
+				"url": ["https:$matchA#/vcredist_x86.exe", "https:$matchB#/vcredist_x64.exe"]
+			}
+		}
+	}
 }

@@ -8,7 +8,8 @@
         "The Windows service 'komari-agent' is managed by nssm, not by Scoop.",
         "Before updating: Stop-Service komari-agent; after updating: Start-Service komari-agent.",
         "Config file: $persist_dir\\config.json (passed via --config). pre_install writes a template when missing; fill endpoint/token, then restart the service.",
-        "Before uninstalling, remove the service: Stop-Service komari-agent; nssm remove komari-agent confirm"
+        "Before uninstalling, remove the service: Stop-Service komari-agent; nssm remove komari-agent confirm",
+        "pre_uninstall only warns if the service still exists; continuing while it runs may make uninstall fail partway, and a stopped service may remain pointing to the removed executable."
     ],
     "architecture": {
         "32bit": {
@@ -33,6 +34,14 @@
         "}",
         "if (!(Test-Path -LiteralPath \"$persist_dir\\config.json\")) {",
         "    [System.IO.File]::WriteAllText(\"$dir\\config.json\", $template, (New-Object System.Text.UTF8Encoding($false)))",
+        "}"
+    ],
+    "pre_uninstall": [
+        "if ($cmd -eq 'uninstall') {",
+        "    $service = Get-Service -Name 'komari-agent' -ErrorAction SilentlyContinue",
+        "    if ($service) {",
+        "        warn 'The komari-agent Windows service is managed by nssm, not Scoop. Before uninstalling run: Stop-Service komari-agent; nssm remove komari-agent confirm. If you continue now, a running service may make uninstall fail partway, or a stopped service may be left pointing to the deleted executable.'",
+        "    }",
         "}"
     ],
     "checkver": "github",

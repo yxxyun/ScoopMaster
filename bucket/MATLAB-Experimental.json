@@ -1,0 +1,68 @@
+{
+    "version": "R2026b",
+    "description": "Experimental Scoop wrapper for the stable MathWorks MATLAB R2026b release, installed using the official MPM CLI. Requires a valid MATLAB licence.",
+    "homepage": "https://www.mathworks.com/products/matlab.html",
+    "license": {
+        "identifier": "Proprietary",
+        "url": "https://www.mathworks.com/store/terms"
+    },
+    "notes": [
+        "Experimental package: Windows Scoop lifecycle has not been validated.",
+        "Previously named MATLAB. The plain name is reserved for a future validated package; see CHANGELOG.md.",
+        "Global installation only; install from an elevated 64-bit PowerShell.",
+        "Install the global gesu/MATLAB-Package-Manager dependency first.",
+        "Installs the latest available update of R2026b, not an immutable build.",
+        "Requires a valid MATLAB licence to run. The vendor installer changes registry, PATH, associations and scheduled tasks.",
+        "Existing release registrations and residual directories are not adopted.",
+        "Requires 20 GiB free on a shared installation/TEMP volume (or 15 and 10 GiB on separate volumes).",
+        "Uninstall checks ownership and product inventory, runs the signed vendor uninstaller, and removes only the verified accelerator task.",
+        "Unknown residual files and user data are left in place. Installation-local licences require manual handling.",
+        "Scoop updates are intentionally blocked pending in-place update validation."
+    ],
+    "architecture": {
+        "64bit": {
+            "url": "https://raw.githubusercontent.com/ges4/bucket/7459aa8a609a302bb7bfbade260a5a944af78d1f/LICENSE",
+            "hash": "6b0382b16279f26ff69014300541967a356a666eb0b91b422f6862f6b7dad17e"
+        }
+    },
+    "depends": "gesu/MATLAB-Package-Manager",
+    "pre_install": [
+        "if (!$global -or !(is_admin)) { error 'MATLAB requires a global install from an elevated shell.'; break }",
+        "$mpm = Join-Path $globaldir 'apps\\MATLAB-Package-Manager\\current\\mpm.exe'",
+        "$bucketDir = Find-BucketDirectory -Name $bucket -Root",
+        "$tool = Join-Path $bucketDir 'scripts\\matlab\\Manage-MATLAB.ps1'",
+        "$finder = Join-Path $bucketDir 'scripts\\common\\Find-CommandConflict.ps1'",
+        "try {",
+        "  if (!(Test-Path -LiteralPath $finder)) { throw 'Conflict helper missing.' }",
+        "  if (@(& $finder -App $app -Command 'matlab' -ShimDir \"$scoopdir\\shims\", \"$globaldir\\shims\").Count) { throw 'Existing MATLAB command conflict.' }",
+        "  Copy-Item -LiteralPath $tool -Destination \"$dir\\Manage-MATLAB.ps1\" -ErrorAction Stop",
+        "  & \"$dir\\Manage-MATLAB.ps1\" -Action Check -PackageDir $dir -Mpm $mpm",
+        "} catch { error ($_.Exception.Message -replace [regex]::Escape($env:USERPROFILE), '%USERPROFILE%'); error 'The next install or uninstall cleans up the failed Scoop package; no MATLAB directory is deleted automatically.'; break }",
+        "$lines = @('@ECHO OFF', ':: Run the managed MATLAB release.', '\"%ProgramFiles%\\gesu\\MATLAB\\R2026b\\bin\\matlab.exe\" %*')",
+        "[IO.File]::WriteAllText(\"$dir\\MATLAB.cmd\", ($lines -join \"`r`n\") + \"`r`n\")"
+    ],
+    "installer": {
+        "script": [
+            "$mpm = Join-Path $globaldir 'apps\\MATLAB-Package-Manager\\current\\mpm.exe'",
+            "try { & \"$dir\\Manage-MATLAB.ps1\" -Action Install -PackageDir $dir -Mpm $mpm } catch { error ($_.Exception.Message -replace [regex]::Escape($env:USERPROFILE), '%USERPROFILE%'); break }"
+        ]
+    },
+    "bin": [
+        [
+            "MATLAB.cmd",
+            "matlab"
+        ]
+    ],
+    "shortcuts": [
+        [
+            "MATLAB.cmd",
+            "MATLAB R2026b"
+        ]
+    ],
+    "pre_uninstall": [
+        "if ($cmd -ne 'uninstall') { error 'MATLAB update is blocked pending validation; use MathWorks update tools.'; break }",
+        "if (!$global -or !(is_admin)) { error 'Use an elevated global uninstall.'; break }",
+        "$mpm = Join-Path $globaldir 'apps\\MATLAB-Package-Manager\\current\\mpm.exe'",
+        "try { & \"$dir\\Manage-MATLAB.ps1\" -Action Remove -PackageDir $dir -Mpm $mpm } catch { error ($_.Exception.Message -replace [regex]::Escape($env:USERPROFILE), '%USERPROFILE%'); break }"
+    ]
+}

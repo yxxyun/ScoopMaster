@@ -1,0 +1,56 @@
+{
+    "version": "8.12.2",
+    "description": "Community Windows x64 builds of Redis compiled from official source (MSYS2 build with RedisService wrapper, for local development only)",
+    "homepage": "https://github.com/redis-windows/redis-windows",
+    "license": "Apache-2.0 AND (AGPL-3.0-only OR SSPL-1.0 OR LicenseRef-RSALv2)",
+    "##": "The wrapper/build repository is Apache-2.0; the bundled Redis 8 binaries follow the upstream Redis tri-license (AGPL-3.0-only OR SSPL-1.0 OR LicenseRef-RSALv2).",
+    "notes": [
+        "Upstream recommends RedisService over running redis-server.exe directly. Start a foreground server with the persisted config: RedisService run --foreground -c \"$dir\\redis.conf\"",
+        "The persisted config is in '$persist_dir\\redis.conf' and points its data directory at '$persist_dir\\data'. Stop the server before updating.",
+        "redis-server.exe expects MSYS/Cygwin-style paths for command-line files (for example '/cygdrive/c/.../redis.conf'); running it without arguments uses built-in defaults and writes data to the current directory.",
+        "RedisService install registers a Windows service and requires administrator rights; remove the service with 'RedisService uninstall' before updating or uninstalling.",
+        "This community build is intended for local development only. It exposes the same redis-server/redis-cli command names as the Main bucket 'redis' package, so do not install both together."
+    ],
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/redis-windows/redis-windows/releases/download/8.12.2/Redis-8.12.2-Windows-x64-msys2-with-Service.zip",
+            "hash": "c496bffc8a32a75242888f9c184dc214c41bfc38ccdfa18020837295af59230a",
+            "extract_dir": "Redis-8.12.2-Windows-x64-msys2-with-Service"
+        }
+    },
+    "pre_install": [
+        "if (!(Test-Path \"$persist_dir\\redis.conf\") -and (Test-Path \"$dir\\redis.conf\")) {",
+        "    $conf = (Get-Content \"$dir\\redis.conf\" -Raw).TrimEnd()",
+        "    $base = $persist_dir -replace '\\\\', '/'",
+        "    $extra = \"`ndir `\"$base/data`\"`n\"",
+        "    [IO.File]::WriteAllText(\"$dir\\redis.conf\", $conf + $extra, [Text.UTF8Encoding]::new($false))",
+        "}"
+    ],
+    "bin": [
+        "redis-server.exe",
+        "redis-cli.exe",
+        "redis-benchmark.exe",
+        "redis-check-aof.exe",
+        "redis-check-rdb.exe",
+        "redis-sentinel.exe",
+        "RedisService.exe"
+    ],
+    "persist": [
+        "redis.conf",
+        "data"
+    ],
+    "checkver": {
+        "github": "https://github.com/redis-windows/redis-windows"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/redis-windows/redis-windows/releases/download/$version/Redis-$version-Windows-x64-msys2-with-Service.zip",
+                "extract_dir": "Redis-$version-Windows-x64-msys2-with-Service",
+                "hash": {
+                    "mode": "download"
+                }
+            }
+        }
+    }
+}

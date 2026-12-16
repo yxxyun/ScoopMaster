@@ -16,19 +16,23 @@
     "installer": {
         "script": [
             "$appdir = Get-ChildItem -LiteralPath $dir -Directory | Where-Object { $_.Name -like '$_*_' } | Select-Object -First 1",
-            "if ($appdir) {",
-            "    Rename-Item -LiteralPath $appdir.FullName -NewName $manifest.version",
-            "} elseif (!(Test-Path (Join-Path $dir $manifest.version))) {",
-            "    abort 'Could not find the Tencent Meeting application directory.'",
-            "}",
+            "if ($appdir) { Rename-Item -LiteralPath $appdir.FullName -NewName $manifest.version } elseif (!(Test-Path (Join-Path $dir $manifest.version))) { abort 'Could not find the Tencent Meeting application directory.' }",
             "Remove-Item -LiteralPath (Join-Path $dir 'WeMeetApp_new.exe') -Force -ErrorAction SilentlyContinue",
-            "Remove-Item -LiteralPath (Join-Path $dir '$TEMP'), (Join-Path $dir '$WINDIR'), (Join-Path $dir '$PLUGINSDIR') -Force -Recurse -ErrorAction SilentlyContinue"
+            "Remove-Item -LiteralPath (Join-Path $dir '$TEMP'), (Join-Path $dir '$WINDIR'), (Join-Path $dir '$PLUGINSDIR') -Force -Recurse -ErrorAction SilentlyContinue",
+            "$exe = Join-Path $dir 'WeMeetApp.exe'",
+            "$vbs = 'Set sh = CreateObject(\"WScript.Shell\")' + [char]13 + [char]10 + 'sh.Run \"' + $exe + '\", 1, False'",
+            "[IO.File]::WriteAllText((Join-Path $dir 'WeMeet-launch.vbs'), $vbs + [char]13 + [char]10, (New-Object Text.UnicodeEncoding($false, $true)))"
         ]
     },
+    "post_install": [
+        "$exe = Join-Path $original_dir 'WeMeetApp.exe'",
+        "$shim = Join-Path (basedir $global) 'shims\\wemeetapp.shim'",
+        "if (Test-Path -LiteralPath $shim) { ('path = \"' + $exe + '\"') | Out-UTF8File $shim }"
+    ],
     "bin": "WeMeetApp.exe",
     "shortcuts": [
         [
-            "WeMeetApp.exe",
+            "WeMeet-launch.vbs",
             "Tencent Meeting"
         ]
     ],
@@ -56,6 +60,7 @@
     },
     "notes": [
         "The download URL carries a '?sourceforge.net' marker solely to keep Scoop from sending a Referer header, which the Tencent CDN rejects with HTTP 403.",
-        "App data is stored outside the Scoop directory, in '%APPDATA%\\Tencent\\WeMeet'."
+        "App data is stored outside the Scoop directory, in '%APPDATA%\\Tencent\\WeMeet'.",
+        "Tencent Meeting cannot start through the 'current' junction: on the login screen its embedded browser's network service dies and restarts forever (flickering window). This manifest therefore generates 'WeMeet-launch.vbs' next to the app and points the shortcut at it, and rewrites the shim so both launch the real version directory. Both are regenerated on every install/update."
     ]
 }
