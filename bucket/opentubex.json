@@ -3,6 +3,10 @@
     "description": "Private YouTube client",
     "homepage": "https://opentubex.org/",
     "license": "AGPL-3.0-or-later",
+    "notes": [
+        "User data is persisted under '$persist_dir\\AppData' (linked from '%APPDATA%\\OpenTubeX') and removed by 'scoop uninstall -p opentubex'.",
+        "Close OpenTubeX before running 'scoop update opentubex' or 'scoop uninstall opentubex'."
+    ],
     "architecture": {
         "64bit": {
             "url": "https://github.com/OpenTubeX/OpenTubeX/releases/download/v0.38.7-beta/opentubex-0.38.7-beta-win-x64-portable.zip",
@@ -14,22 +18,32 @@
         }
     },
     "pre_install": [
-        "# Run as an installed app, not in portable mode.",
-        "Remove-Item -LiteralPath \"$dir\\portable.marker\", \"$dir\\version.dll\", \"$dir\\.interposer\", \"$dir\\LANCommander.Interposer.LICENSE.txt\" -Recurse -Force -ErrorAction Ignore"
-    ],
-    "post_uninstall": [
-        "# Updates keep the old version directory, so only an uninstall removes the opentubex:// link registration.",
-        "$key = 'HKCU:\\Software\\Classes\\opentubex'",
-        "$command = (Get-ItemProperty -LiteralPath \"$key\\shell\\open\\command\" -ErrorAction Ignore).'(default)'",
-        "if (-not (Test-Path -LiteralPath $dir) -and $command -like \"*$([WildcardPattern]::Escape((Split-Path $dir)))\\*\") {",
-        "    Remove-Item -LiteralPath $key -Recurse -Force",
-        "}"
+        "# Run as an installed app (so opentubex:// protocol handling stays active), while persisting userData via Scoop.",
+        "Remove-Item -LiteralPath \"$dir\\portable.marker\", \"$dir\\version.dll\", \"$dir\\.interposer\", \"$dir\\LANCommander.Interposer.LICENSE.txt\" -Recurse -Force -ErrorAction Ignore",
+        ". \"$bucketsdir\\$bucket\\scripts\\utils.ps1\"",
+        "New-PersistDirectory \"$env:APPDATA\\OpenTubeX\" \"$persist_dir\\AppData\" -Migrate"
     ],
     "shortcuts": [
         [
             "OpenTubeX.exe",
             "OpenTubeX"
         ]
+    ],
+    "uninstaller": {
+        "script": [
+            "$bucket = $install.bucket",
+            ". \"$bucketsdir\\$bucket\\scripts\\utils.ps1\"",
+            "Remove-Junction \"$env:APPDATA\\OpenTubeX\""
+        ]
+    },
+    "post_uninstall": [
+        "if ($cmd -eq 'uninstall') {",
+        "    $key = 'HKCU:\\Software\\Classes\\opentubex'",
+        "    $command = (Get-ItemProperty -LiteralPath \"$key\\shell\\open\\command\" -ErrorAction Ignore).'(default)'",
+        "    if ($command -like \"*$([WildcardPattern]::Escape((Split-Path $dir)))\\*\") {",
+        "        Remove-Item -LiteralPath $key -Recurse -Force",
+        "    }",
+        "}"
     ],
     "checkver": {
         "github": "https://github.com/OpenTubeX/OpenTubeX",

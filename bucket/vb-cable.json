@@ -1,50 +1,94 @@
 {
-    "version": "45",
-    "homepage": "https://vb-audio.com/Cable/index.htm",
-    "description": "A virtual audio device working as virtual audio cable. All audio coming in the CABLE input is simply forwarded to the CABLE output.",
+    "version": "46",
+    "description": "A virtual audio device that forwards everything played to its input to its output, as a cable would",
+    "homepage": "https://vb-audio.com/Cable/",
     "license": {
-        "identifier": "Freeware",
+        "identifier": "Proprietary",
         "url": "https://vb-audio.com/Services/licensing.htm"
     },
-    "notes": "If the pre_install/pre_uninstall script didn't work, you can manually install/uninstall the VBCable driver using the shims or the shortcuts.",
-    "url": "https://download.vb-audio.com/Download_CABLE/VBCABLE_Driver_Pack45.zip",
-    "hash": "B950E39F01AF1D04EA623C8F6D8EB9B6EA5C477C637295FABF20631C85116BFB",
+    "notes": [
+        "Installed by upstream's own setup: the VB-Audio Virtual Cable device, whose endpoints are",
+        "CABLE Input and CABLE Output, on its driver, with the setup, the INF and the control panel",
+        "copied to Program Files\\VB\\CABLE. Upstream asks for a restart after an install, an update",
+        "or an uninstall.",
+        "",
+        "scoop update replaces the driver: the new setup removes the device on the old one first.",
+        "scoop uninstall removes the device, and leaves the driver package in the driver store.",
+        "",
+        "Donationware: VB-Audio asks for a license wherever it is used professionally",
+        "(https://vb-audio.com/Services/licensing.htm)."
+    ],
     "architecture": {
-        "32bit": {
-            "pre_install": [
-                "if (!(is_admin)) { error \"$app requires admin rights to $cmd\"; break }; & \"$dir\\VBCABLE_Setup.exe\" -i -h",
-                "Wait-Process -Name 'VBCABLE_Setup' -Timeout 4"
-            ],
-            "pre_uninstall": [
-                "if (!(is_admin)) { error \"$app requires admin rights to $cmd\"; break }",
-                "& \"$dir\\VBCABLE_Setup.exe\" -u -h; Wait-Process -Name 'VBCABLE_Setup' -Timeout 4",
-                "info 'Restarting explorer so the driver can be uninstalled properly...'; Stop-Process -Name 'explorer'; Start-Sleep -Seconds 2"
-            ]
-        },
         "64bit": {
-            "pre_install": [
-                "if (!(is_admin)) { error \"$app requires admin rights to $cmd\"; break }; & \"$dir\\VBCABLE_Setup_x64.exe\" -i -h",
-                "Wait-Process -Name 'VBCABLE_Setup_x64' -Timeout 4"
-            ],
-            "pre_uninstall": [
-                "if (!(is_admin)) { error \"$app requires admin rights to $cmd\"; break }",
-                "& \"$dir\\VBCABLE_Setup_x64.exe\" -u -h; Wait-Process -Name 'VBCABLE_Setup_x64' -Timeout 4",
-                "info 'Restarting explorer so the driver can be uninstalled properly...'; Stop-Process -Name 'explorer'; Start-Sleep -Seconds 2"
-            ]
+            "url": "https://download.vb-audio.com/Download_CABLE/VBCABLE_Driver_Pack46.zip",
+            "hash": "bc44e8974191a5a2427d6c979e2dab08dbb09925f3f435dfa2f0ba3e45b6eb90"
         }
     },
-    "bin": [
-        "VBCABLE_Setup.exe",
-        "VBCABLE_Setup_x64.exe"
-    ],
+    "installer": {
+        "script": [
+            "# Upstream's setup installs the device and its driver, as devcon would, and copies itself,",
+            "# the INF and the control panel to Program Files\\VB\\CABLE. Its -i does nothing while any",
+            "# VB-CABLE device exists, so a device on another driver version, this bucket's or one",
+            "# installed by hand, is removed first with -u. -h hides the setup's windows and the web",
+            "# page it opens after an install. Each switch takes a dash of its own. Upstream documents",
+            "# none of them; its forum gives -i -h and -u -h (https://forum.vb-audio.com/viewtopic.php?t=1764).",
+            "$inf = Get-Content -LiteralPath \"$dir\\vbMmeCable64_win10.inf\" -Raw",
+            "if ($inf -notmatch '(?m)^\\s*DriverVer\\s*=\\s*[^,]+,\\s*([\\d.]+)') { error \"$app`: vbMmeCable64_win10.inf names no DriverVer\"; break }",
+            "$driver = $Matches[1]",
+            "# The device, by the hardware ID the setup looks for, and its driver's version.",
+            "# Win32_PnPSignedDriver gives both in one query, but takes most of a minute.",
+            "$device = Get-CimInstance Win32_PnPEntity -Filter \"PNPClass='MEDIA'\" | Where-Object { $_.HardwareID -contains 'VBAudioVACWDM' } | Select-Object -First 1",
+            "$installed = if ($device) { (Get-PnpDeviceProperty -InstanceId $device.PNPDeviceID -KeyName DEVPKEY_Device_DriverVersion).Data }",
+            "if ($installed -eq $driver) { info \"$app`: VB-CABLE's driver $driver is already installed\"; return }",
+            "# One UAC prompt for both steps: an elevated Windows PowerShell runs the setup for each, and",
+            "# exits with the first negative code, which is how the setup reports a failure (the -u's 1",
+            "# is a removal that wants a restart), or with 1 if the setup didn't start. -EncodedCommand",
+            "# spares the path a second quoting.",
+            "$steps = @(if ($device) { '-u -h' }) + '-i -h'",
+            "$setup = \"$dir\\VBCABLE_Setup_x64.exe\".Replace(\"'\", \"''\")",
+            "$run = ($steps | ForEach-Object { \"`$p = Start-Process -FilePath '$setup' -ArgumentList '$_' -Wait -PassThru; if (!`$p) { exit 1 }; if (`$p.ExitCode -lt 0) { exit `$p.ExitCode }\" }) -join '; '",
+            "$encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes(\"$run; exit 0\"))",
+            "$elevated = Start-Process -FilePath \"$env:SystemRoot\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\" -ArgumentList '-NoProfile', '-NonInteractive', '-EncodedCommand', $encoded -Verb RunAs -WindowStyle Hidden -Wait -PassThru",
+            "# The exit code can't tell a declined UAC prompt or a -i that found the old device still",
+            "# there from success, so what the setup left is checked: the device, on this driver.",
+            "$device = Get-CimInstance Win32_PnPEntity -Filter \"PNPClass='MEDIA'\" | Where-Object { $_.HardwareID -contains 'VBAudioVACWDM' } | Select-Object -First 1",
+            "$installed = if ($device) { (Get-PnpDeviceProperty -InstanceId $device.PNPDeviceID -KeyName DEVPKEY_Device_DriverVersion).Data }",
+            "if ($installed -ne $driver) {",
+            "    $code = if ($elevated) { $elevated.ExitCode } else { 'none: was the UAC prompt declined?' }",
+            "    error \"$app`: VB-CABLE's driver $driver is not installed (setup exit code: $code). Where an older VB-CABLE was removed first, restart Windows and install again.\"",
+            "    break",
+            "}"
+        ]
+    },
+    "uninstaller": {
+        "script": [
+            "# scoop update runs the old version's uninstaller before the new version's installer, which",
+            "# replaces an older driver itself, so only an uninstall runs the setup's -u. $cmd is the",
+            "# scoop subcommand being run.",
+            "if ($cmd -eq 'update') { return }",
+            "if (!(Get-CimInstance Win32_PnPEntity -Filter \"PNPClass='MEDIA'\" | Where-Object { $_.HardwareID -contains 'VBAudioVACWDM' })) { warn \"$app`: no VB-CABLE device found to uninstall\"; return }",
+            "# The setup asks for UAC itself. It exits 0 once the device is removed, 1 when Windows needs",
+            "# a restart to finish, and -1 when it failed.",
+            "$p = Start-Process -FilePath \"$dir\\VBCABLE_Setup_x64.exe\" -ArgumentList '-u', '-h' -Verb RunAs -Wait -PassThru",
+            "if (!$p -or $p.ExitCode -lt 0) { error \"$app`: VBCABLE_Setup_x64.exe -u did not remove VB-CABLE; was the UAC prompt declined?\"; break }",
+            "if ($p.ExitCode -eq 1) { warn \"$app`: restart Windows to finish removing VB-CABLE\" }"
+        ]
+    },
     "shortcuts": [
         [
-            "VBCABLE_Setup.exe",
-            "VB-CABLE 32bit Setup"
-        ],
-        [
-            "VBCABLE_Setup_x64.exe",
-            "VB-CABLE 64bit Setup"
+            "VBCABLE_ControlPanel.exe",
+            "VB-CABLE Control Panel"
         ]
-    ]
+    ],
+    "checkver": {
+        "url": "https://vb-audio.com/Cable/index.htm",
+        "regex": "VBCABLE_Driver_Pack(\\d+)\\.zip"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://download.vb-audio.com/Download_CABLE/VBCABLE_Driver_Pack$version.zip"
+            }
+        }
+    }
 }

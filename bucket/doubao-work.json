@@ -1,0 +1,47 @@
+{
+  "version": "2041009",
+  "description": "豆包工作（DoubaoWork）——字节跳动旗下独立办公 Agent 客户端（doubao.com/work，非通用豆包桌面版）：操作电脑与浏览器、AI 编辑文档/PPT、接入飞书，本地自动完成多步任务；绿色解包免安装，用户数据目录持久化",
+  "homepage": "https://www.doubao.com/work",
+  "license": "Proprietary",
+  "url": "https://lf9-apk.ugapk.cn/package/pc/doubao_work_desktop/2041009/doubao_work_desktop_webdaoliu_upper_right_guest_pcwork_windows_v2041009_69cb_1797402202.exe",
+  "pre_install": [
+    "if (Get-Process -Name 'DoubaoWork','DoubaoWork_browser_proxy','DoubaoWork_proxy','DoubaoLinkRouter' -ErrorAction SilentlyContinue) { throw '检测到豆包工作正在运行，请先完全退出（含系统托盘图标）后重试' }",
+    "$pkg = Get-ChildItem -LiteralPath $dir -File | Sort-Object Length -Descending | Select-Object -First 1; if (!$pkg -or $pkg.Length -lt 100MB) { throw \"未找到有效离线安装包（下载可能被拒绝或为在线装器 stub）。请先 scoop cache rm doubao-work 清缓存后重试；若仍失败，scoop config aria2-enabled false 换普通下载。目录: $dir\" }; $payload = Join-Path $dir '_payload'; $fs = [IO.File]::OpenRead($pkg.FullName); try { $magic = [byte[]](0x37,0x7a,0xbc,0xaf,0x27,0x1c,0x00,0x00,0x38,0x7a,0xbc,0xaf,0x27,0x1c,0x00,0x00); $buf = New-Object byte[] 65536; $off = [long]0; $found = [long]-1; $carry = [byte[]]::new(0); while (($n = $fs.Read($buf, 0, $buf.Length)) -gt 0) { $scan = if ($carry.Length -gt 0) { $carry + $buf[0..($n-1)] } else { $buf[0..($n-1)] }; $idx = [Array]::IndexOf($scan, $magic[0]); while ($idx -ge 0 -and ($idx + $magic.Length) -le $scan.Length) { $match = $true; for ($k = 0; $k -lt $magic.Length; $k++) { if ($scan[$idx+$k] -ne $magic[$k]) { $match = $false; break } }; if ($match) { $found = $off - $carry.Length + $idx; break }; $idx = [Array]::IndexOf($scan, $magic[0], $idx + 1) }; if ($found -ge 0) { break }; $off += $n; $keep = [Math]::Min($magic.Length - 1, $scan.Length); $carry = $scan[($scan.Length-$keep)..($scan.Length-1)] } if ($found -lt 0) { throw '未在安装包中定位到内嵌资源头（magic 变化），请检查版本' }; $out = [IO.File]::Create($payload); try { $fs.Position = $found; $fs.CopyTo($out) } finally { $out.Dispose() } } finally { $fs.Dispose() }; Remove-Item -LiteralPath $pkg.FullName -Force",
+    "7z x -y \"-o$dir\\_u\" $payload | Out-Null; Remove-Item -LiteralPath $payload -Force",
+    "$tar = Get-ChildItem -LiteralPath (Join-Path $dir '_u') -File | Sort-Object Length -Descending | Select-Object -First 1; if (!$tar -or $tar.Length -lt 100MB) { throw '解出的 tar 无效' }; 7z x -y \"-o$dir\\app\" $tar.FullName | Out-Null; Remove-Item -LiteralPath (Join-Path $dir '_u') -Recurse -Force",
+    "Get-ChildItem -LiteralPath (Join-Path $dir 'app') -Force | Move-Item -Destination \"$dir\\\" -Force; Remove-Item -LiteralPath (Join-Path $dir 'app') -Recurse -Force",
+    "if (!(Test-Path -LiteralPath (Join-Path $dir 'DoubaoWork.exe'))) { throw '解包失败：未找到 DoubaoWork.exe' }",
+    "$link = Join-Path $env:LOCALAPPDATA 'DoubaoWork'; $target = Join-Path $persist_dir 'data\\localappdata-DoubaoWork'; if (!(Test-Path -LiteralPath $target)) { New-Item -ItemType Directory -Path $target -Force | Out-Null }; $cur = Get-Item -LiteralPath $link -Force -ErrorAction SilentlyContinue; if ($cur) { if ($cur.LinkType) { if ((@($cur.Target) -join '') -ne $target) { $cur.Delete() } } else { Get-ChildItem -LiteralPath $link -Force | Copy-Item -Destination $target -Recurse -Force -ErrorAction SilentlyContinue; Remove-Item -LiteralPath $link -Recurse -Force } }; if (!(Test-Path -LiteralPath $link)) { New-Item -ItemType Junction -Path $link -Target $target -ErrorAction Stop | Out-Null }"
+  ],
+  "bin": [
+    ["DoubaoWork.exe", "doubao-work"]
+  ],
+  "post_install": [
+    "$flags = @((Join-Path $dir 'disallow_auto_update.flag'), (Join-Path $persist_dir 'data\\localappdata-DoubaoWork\\disallow_auto_update.flag')); foreach ($f in $flags) { $parent = Split-Path -Parent $f; if (!(Test-Path -LiteralPath $parent)) { New-Item -ItemType Directory -Path $parent -Force | Out-Null }; if (!(Test-Path -LiteralPath $f)) { New-Item -ItemType File -Path $f -Force | Out-Null } }"
+  ],
+  "shortcuts": [
+    ["DoubaoWork.exe", "豆包工作", "--disable-upgrade-auto-install"]
+  ],
+  "uninstaller": {
+    "script": [
+      "$link = Join-Path $env:LOCALAPPDATA 'DoubaoWork'; $cur = Get-Item -LiteralPath $link -Force -ErrorAction SilentlyContinue; if ($cur -and $cur.LinkType -and ((@($cur.Target) -join '') -eq (Join-Path $persist_dir 'data\\localappdata-DoubaoWork'))) { $cur.Delete() }"
+    ]
+  },
+  "notes": [
+    "打包的是豆包工作（doubao.com/work）官方离线完整安装包，约 871 MB，不是通用豆包桌面版（doubao.com/download/desktop，Doubao.exe）；两者是独立产品，程序、数据目录、账号体系均不同，可并存安装。",
+    "包体是 PE 内嵌 zstd 流 + tar（约 2 GB），pre_install 按 magic 定位并两级解包成绿色程序 DoubaoWork.exe，免安装免管理员。",
+    "用户数据已持久化：整个 %LOCALAPPDATA%\\DoubaoWork（含 User Data 登录态/缓存、AI 生成素材、任务数据）建立 Junction 指向 $persist_dir\\data\\localappdata-DoubaoWork；首次安装自动迁移已有数据，升级/重装不丢失。",
+    "安装或升级前请先完全退出豆包工作（含托盘图标）；检测到 DoubaoWork 相关进程在运行会中止安装，避免数据迁移时被占用。",
+    "已禁用自动更新（参考 trae 的双保险）：快捷方式带 --disable-upgrade-auto-install 参数（saman 更新器 CheckUpdateAllowed 认这个开关，跳过启动自动装更新），post_install 在程序根与 $persist_dir\\data\\localappdata-DoubaoWork 各放一个空文件 disallow_auto_update.flag（saman 见到该 flag 即不启动更新，放 persist 里升级不丢）。升级请执行 scoop update doubao-work。",
+    "不要用应用内「检查更新 / 升级」：官方 updater 会写回安装目录、绕开 Scoop 版本管理；上述开关只屏蔽自动更新，手动点更新仍可能触发官方 updater。",
+    "版本号用官方构建号（如 2041009 = 2.41.9）；checkver 走官方 landpage_click 接口（POST，豆包工作专用 NwGQs token），从返回的离线包直链里同时取版本与下载地址，版本源与下载源同源。",
+    "下载源是 bilibili 渠道豆包工作离线包（NwGQs token，官网「立即下载」同源官方 CDN），包内程序与其它渠道一致；若要换渠道可改 checkver.body 里的 surl_token（如 F2KHe 本地任务、NW5Kp 弹窗等，均为 doubao_work_desktop 离线包）。"
+  ],
+  "checkver": {
+    "url": "https://99uri.com/ug/pc/landpage_click",
+    "method": "POST",
+    "body": "{\"type\":1,\"content\":\"{\\\"surl_token\\\":\\\"NwGQs\\\",\\\"web_url\\\":\\\"https%3A%2F%2Fwww.doubao.com%2Fwork\\\"}\",\"os\":\"windows\"}",
+    "regex": "package/pc/doubao_work_desktop/(?<version>\\d+)/doubao_work_desktop_[^\"?]+\\.exe",
+    "url_regex": "\"download_url\":\"(?<url>[^\"?]+\\.exe)"
+  }
+}

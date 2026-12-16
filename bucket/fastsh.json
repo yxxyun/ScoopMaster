@@ -1,15 +1,14 @@
 {
     "version": "1.5.0",
-    "description": "Fast native Windows command runner, smart web distiller and MCP server in a single executable.",
+    "description": "Windows 10/11 原生命令执行器、网页正文提取器和 MCP 服务器 — 单个 Rust 可执行文件，为零散的 shell 调用提速，并支持 22 种 AI 客户端",
     "homepage": "https://github.com/QwinkleTee/fastsh",
     "license": "MIT",
     "notes": [
-        "Usage stats and the web cache live in %LOCALAPPDATA%\\fastsh, which is linked to '$persist_dir\\AppData\\Local\\fastsh' and kept across updates.",
-        "'fastsh install' wires up detected AI agents, rules, hooks and a Start Menu shortcut; preview it with 'fastsh install --dry-run'. It copies fastsh.exe to %LOCALAPPDATA%\\fastsh\\fastsh.exe and points the agent configs at that copy, so run it again after adding an agent. Scoop refreshes that copy on install/update when it is not in use.",
-        "To use the Scoop-managed binary instead of the copy, configure the MCP server manually with command 'fastsh' and args 'mcp'.",
-        "'fastsh update' refuses Scoop-managed paths; update with 'scoop update fastsh'.",
-        "Uninstalling runs 'fastsh uninstall', which removes fastsh's MCP entries, rules, hooks, Start Menu shortcut and installed copy.",
-        "The release binaries are not Authenticode-signed; SmartScreen may warn on first run."
+        "MCP 服务器：运行 fastsh install --dry-run 预览检测到的 AI 客户端，再用 fastsh install 写入 MCP 配置（ZCode 的 %USERPROFILE%\\.zcode\\cli\\config.json）；加 --with-rules 会额外写入使用规则和 PreToolUse 钩子，--only <id,...> 只配置指定客户端",
+        "install 默认把 exe 复制到 %LOCALAPPDATA%\\fastsh\\fastsh.exe 并创建开始菜单快捷方式；检测到 Scoop/WinGet/MSIX 管理的路径（含 Scoop 的 apps/shims 及 SCOOP/SCOOP_GLOBAL）时会自动原地使用当前 exe，无需加 --no-copy；也可手动加 --no-copy 或 --binary <PATH> 指定 exe；修改路径时加 --with-rules 以更新已有钩子",
+        "使用统计写入 %LOCALAPPDATA%\\fastsh\\metrics.jsonl，fastsh stats / fastsh ui 只监听 127.0.0.1 且无外发遥测；FASTSH_NO_METRICS=1 可关闭",
+        "未做 Authenticode 签名，首次运行可能弹 SmartScreen 提示",
+        "内置更新会覆盖当前安装的 exe，请用 scoop update fastsh 升级"
     ],
     "architecture": {
         "64bit": {
@@ -22,72 +21,29 @@
         }
     },
     "bin": "fastsh.exe",
-    "post_install": [
-        "$source = \"$env:LOCALAPPDATA\\fastsh\"",
-        "$target = \"$persist_dir\\AppData\\Local\\fastsh\"",
-        "if (!(Test-Path -LiteralPath $target)) { New-Item -ItemType Directory -Path $target -Force | Out-Null }",
-        "if (Test-Path -LiteralPath $source) {",
-        "    $item = Get-Item -LiteralPath $source -Force",
-        "    if (-not ($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint)) {",
-        "        $entries = @(Get-ChildItem -LiteralPath $source -Force)",
-        "        if ($entries.Count -gt 0) {",
-        "            if (@(Get-ChildItem -LiteralPath $target -Force).Count -eq 0) {",
-        "                $entries | Copy-Item -Destination $target -Recurse -Force -ErrorAction Stop",
-        "            } else {",
-        "                Move-Item -LiteralPath $source -Destination \"$source.original-$(Get-Date -Format 'yyyyMMddHHmmss')\" -ErrorAction Stop",
-        "            }",
-        "        }",
-        "        if (Test-Path -LiteralPath $source) { Remove-Item -LiteralPath $source -Recurse -Force -ErrorAction Stop }",
-        "    }",
-        "}",
-        "if (-not (Test-Path -LiteralPath $source)) { New-DirectoryJunction $source $target | Out-Null }",
-        "$target_exe = Join-Path $target 'fastsh.exe'",
-        "if (Test-Path -LiteralPath $target_exe) {",
-        "    if (Get-Process -Name 'fastsh' -ErrorAction SilentlyContinue) {",
-        "        warn \"A fastsh process is running; '$target_exe' was not refreshed. Run 'fastsh install' after closing it.\"",
-        "    } else {",
-        "        Copy-Item -LiteralPath \"$dir\\fastsh.exe\" -Destination $target_exe -Force -ErrorAction SilentlyContinue",
-        "    }",
-        "}"
+    "shortcuts": [
+        [
+            "fastsh.exe",
+            "fastsh"
+        ]
     ],
-    "pre_uninstall": [
-        "if ($cmd -ne 'uninstall') { return }",
-        "Get-Process -Name 'fastsh' -ErrorAction SilentlyContinue | Stop-Process -Force",
-        "$exe = \"$dir\\fastsh.exe\"",
-        "if (Test-Path -LiteralPath $exe) {",
-        "    $output = & $exe uninstall 2>&1",
-        "    if ($LASTEXITCODE -ne 0) {",
-        "        warn 'fastsh could not remove its agent configuration automatically:'",
-        "        $output | ForEach-Object { warn $_ }",
-        "    }",
-        "}",
-        "$item = Get-Item -LiteralPath \"$env:LOCALAPPDATA\\fastsh\" -Force -ErrorAction SilentlyContinue",
-        "if ($item -and $item.LinkType -eq 'Junction') {",
-        "    $current = @($item.Target)[0]",
-        "    $resolved = Get-Item -LiteralPath $current -Force -ErrorAction SilentlyContinue",
-        "    if ($resolved) { $current = $resolved.FullName }",
-        "    $expected = Get-Item -LiteralPath \"$persist_dir\\AppData\\Local\\fastsh\" -Force -ErrorAction SilentlyContinue",
-        "    if ($expected -and $current -eq $expected.FullName) { $item.Delete() }",
-        "}",
-        "if (Test-Path -LiteralPath \"$persist_dir\\AppData\\Local\\fastsh\") {",
-        "    Get-ChildItem -LiteralPath \"$persist_dir\\AppData\\Local\\fastsh\" -Filter 'fastsh.exe*' -File -Force -ErrorAction SilentlyContinue | Where-Object { $_.Name -eq 'fastsh.exe' -or $_.Name -like 'fastsh.exe.*' } | Remove-Item -Force -ErrorAction SilentlyContinue",
-        "}"
-    ],
-    "checkver": "github",
+    "checkver": {
+        "github": "https://github.com/QwinkleTee/fastsh"
+    },
     "autoupdate": {
         "architecture": {
             "64bit": {
                 "url": "https://github.com/QwinkleTee/fastsh/releases/download/v$version/fastsh-windows-x86_64.exe#/fastsh.exe",
                 "hash": {
                     "url": "https://github.com/QwinkleTee/fastsh/releases/download/v$version/SHA256SUMS.txt",
-                    "regex": "(?m)^([a-fA-F0-9]{64})\\s+fastsh-windows-x86_64\\.exe\\s*$"
+                    "regex": "([a-f0-9]{64})\\s+fastsh-windows-x86_64\\.exe"
                 }
             },
             "arm64": {
                 "url": "https://github.com/QwinkleTee/fastsh/releases/download/v$version/fastsh-windows-arm64.exe#/fastsh.exe",
                 "hash": {
                     "url": "https://github.com/QwinkleTee/fastsh/releases/download/v$version/SHA256SUMS.txt",
-                    "regex": "(?m)^([a-fA-F0-9]{64})\\s+fastsh-windows-arm64\\.exe\\s*$"
+                    "regex": "([a-f0-9]{64})\\s+fastsh-windows-arm64\\.exe"
                 }
             }
         }

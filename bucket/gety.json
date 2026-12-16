@@ -1,0 +1,103 @@
+{
+    "version": "0.7.0",
+    "description": "AI-powered local file search engine.",
+    "homepage": "https://gety.ai/",
+    "license": "Proprietary",
+    "notes": "Gety installs its Windows service using Windows sudo (UAC approval required). Close Gety before updating or uninstalling.",
+    "architecture": {
+        "64bit": {
+            "url": "https://dl.gety.ai/Gety-x64-0.7.0-beta.exe#/dl.7z",
+            "hash": "6474a923a7d511afccfaa6de2431ab7fa014d9d8537aa3d7c609140683396c7e"
+        }
+    },
+    "pre_install": [
+        "Remove-Item \"$dir\\`$PLUGINSDIR\", \"$dir\\uninstall.exe\" -Recurse -Force -ErrorAction SilentlyContinue",
+        "",
+        "Import-Module $(Join-Path $(Find-BucketDirectory -Root -Name Koolar) scripts/utils.psm1)",
+        "Initialize-ExternalRuntimeData -Source \"$persist_dir\\APPDATA\" -Target \"$env:APPDATA\\ai.gety\"",
+        "Initialize-ExternalRuntimeData -Source \"$persist_dir\\LOCALAPPDATA\" -Target \"$env:LOCALAPPDATA\\ai.gety\"",
+        "Remove-Module -Name utils"
+    ],
+    "post_install": [
+        "Import-Module $(Join-Path $(Find-BucketDirectory -Root -Name Koolar) scripts/utils.psm1)",
+        "Mount-ExternalRuntimeData -Source \"$persist_dir\\APPDATA\" -Target \"$env:APPDATA\\ai.gety\"",
+        "Mount-ExternalRuntimeData -Source \"$persist_dir\\LOCALAPPDATA\" -Target \"$env:LOCALAPPDATA\\ai.gety\"",
+        "",
+        "$utilsPath = Join-Path (Find-BucketDirectory -Root -Name Koolar) scripts/utils.psm1",
+        "$postInstallScript = \"$dir\\_post_install.ps1\"",
+        "Set-Content -Path $postInstallScript -Value @\"",
+        "`$ErrorActionPreference = 'Stop'",
+        "Import-Module '$utilsPath'",
+        "`$service = Get-Service -Name gety-service -ErrorAction SilentlyContinue",
+        "if (`$service) {",
+        "    Stop-Service -Name gety-service -Force",
+        "    & sc.exe config gety-service binPath= '\"$original_dir\\gety-service.exe\"' start= auto",
+        "    if (`$LASTEXITCODE) { throw 'Failed to configure Gety service' }",
+        "} else {",
+        "    New-Service -Name gety-service -DisplayName 'Gety Service' -BinaryPathName '\"$original_dir\\gety-service.exe\"' -StartupType Automatic | Out-Null",
+        "}",
+        "if (Test-Path '$persist_dir\\.pre-uninstall-service-state.json') {",
+        "    Start-RunningApplication -StatePath '$persist_dir\\.pre-uninstall-service-state.json' -ServiceName @('gety-service') -ExecutablePath @()",
+        "} else {",
+        "    Start-Service -Name gety-service",
+        "}",
+        "Remove-Module -Name utils",
+        "\"@",
+        "Write-Host",
+        "sudo powershell -NoProfile -ExecutionPolicy Bypass -File \"$postInstallScript\"",
+        "if ($LASTEXITCODE) { throw \"Failed to install Gety service\" }",
+        "Remove-Item \"$postInstallScript\" -ErrorAction SilentlyContinue",
+        "",
+        "# Keep GUI state separate so the application is never restarted as administrator.",
+        "Start-RunningApplication -StatePath \"$persist_dir\\.pre-uninstall-state.json\" -ExecutablePath \"$dir\\Gety.exe\"",
+        "Remove-Module -Name utils"
+    ],
+    "pre_uninstall": [
+        "Import-Module $(Join-Path $(Find-BucketDirectory -Root -Name Koolar) scripts/utils.psm1)",
+        "Stop-RunningApplication -ProcessName @('Gety', 'gety-reporter') -StatePath \"$persist_dir\\.pre-uninstall-state.json\"",
+        "",
+        "$preUninstallScript = \"$dir\\_pre_uninstall.ps1\"",
+        "$utilsPath = Join-Path (Find-BucketDirectory -Root -Name Koolar) scripts/utils.psm1",
+        "Set-Content -Path $preUninstallScript -Value @\"",
+        "`$ErrorActionPreference = 'Stop'",
+        "Import-Module '$utilsPath'",
+        "Stop-RunningApplication -ProcessName @('gety-service') -ServiceName @('gety-service') -StatePath '$persist_dir\\.pre-uninstall-service-state.json'",
+        "if (Get-Service -Name gety-service -ErrorAction SilentlyContinue) {",
+        "    & sc.exe delete gety-service",
+        "    if (`$LASTEXITCODE) { throw 'Failed to delete Gety service' }",
+        "}",
+        "Remove-Module -Name utils",
+        "\"@",
+        "Write-Host",
+        "sudo powershell -NoProfile -ExecutionPolicy Bypass -File \"$preUninstallScript\"",
+        "if ($LASTEXITCODE) { throw \"Failed to uninstall Gety service\" }",
+        "Remove-Item \"$preUninstallScript\" -ErrorAction SilentlyContinue",
+        "",
+        "Dismount-ExternalRuntimeData -Target \"$env:APPDATA\\ai.gety\"",
+        "Dismount-ExternalRuntimeData -Target \"$env:LOCALAPPDATA\\ai.gety\"",
+        "Remove-Module -Name utils"
+    ],
+    "bin": [
+        [
+            "Gety.exe",
+            "gety"
+        ]
+    ],
+    "shortcuts": [
+        [
+            "Gety.exe",
+            "Gety"
+        ]
+    ],
+    "checkver": {
+        "url": "https://gety.ai/download/",
+        "regex": ">v([\\d.]+)</span>"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://dl.gety.ai/Gety-x64-$version-beta.exe#/dl.7z"
+            }
+        }
+    }
+}

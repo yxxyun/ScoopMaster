@@ -1,43 +1,42 @@
 {
-    "version": "0.19.5",
+    "version": "0.19.6",
     "description": "Game Launcher for miHoYo",
-    "notes": "the newest version should always be used, the internal update check cannot be disabled.",
     "homepage": "https://github.com/Scighost/Starward",
     "license": "MIT",
     "architecture": {
         "64bit": {
-            "url": "https://github.com/Scighost/Starward/releases/download/0.19.5/Starward_Portable_0.19.5_x64.7z",
-            "hash": "d4a3f9fc713e1036b06866333bc1e82d2cd2ea8b25481af0bd0ac5c5efec1e5f"
+            "url": "https://github.com/Scighost/Starward/releases/download/0.19.6/Starward_Portable_0.19.6_x64.7z",
+            "hash": "dc92198c45a7365166f08ec4fbcc04099e45f36b7bbd948ce0a00063777ce886"
         },
         "arm64": {
-            "url": "https://github.com/Scighost/Starward/releases/download/0.19.5/Starward_Portable_0.19.5_arm64.7z",
-            "hash": "eb53973154343f99747fd489b11cdffed2f09849dbd2b61ba3c0ba4ba2a7a587"
+            "url": "https://github.com/Scighost/Starward/releases/download/0.19.6/Starward_Portable_0.19.6_arm64.7z",
+            "hash": "b8721ef6a9e6ee3184e26dbac1143f20f7b9f35c0ee6a4db497dba2a0ccabc9e"
         }
     },
     "extract_dir": "Starward",
-    "bin": "Starward.exe",
-    "persist": "data",
+    "depends": "main/sqlite",
+    "pre_install": [
+        "if (-not (Test-Path \"$dir\\config.ini\"))",
+        "{",
+        "  New-Item \"$dir\\config.ini\" -ItemType File | Out-Null",
+        "  Add-Content \"$dir\\config.ini\" \"Language=\"",
+        "  Add-Content \"$dir\\config.ini\" \"UserDataFolder=$persist_dir\\data\"",
+        "}"
+    ],
+    "post_install": [
+        "sqlite3 \"$dir\\data\\StarwardDatabase.db\" \"CREATE TABLE IF NOT EXISTS Setting (Key TEXT PRIMARY KEY, Value TEXT);\"",
+        "sqlite3 \"$dir\\data\\StarwardDatabase.db\" \"INSERT OR REPLACE INTO Setting (Key, Value) VALUES ('DefaultGameInstallationPath', '$persist_dir\\games');\""
+    ],
     "shortcuts": [
         [
             "Starward.exe",
             "Starward"
         ]
     ],
-    "post_install": [
-        "if (Test-Path \"$persist_dir\\config.ini\") {",
-        "    Copy-Item \"$persist_dir\\config.ini\" \"$dir\"",
-        "}",
-        "else {",
-        "    New-Item \"$persist_dir\\config.ini\" -ItemType File | Out-Null",
-        "    Set-Content -Path \"$persist_dir\\config.ini\" -Value \"EnableConsole = false
-UserDataFolder=./data\"",
-        "    Copy-Item \"$persist_dir\\config.ini\" \"$dir\"",
-        "}"
-    ],
-    "pre_uninstall": [
-        "if (Test-Path \"$dir\\config.ini\") {",
-        "    Copy-Item \"$dir\\config.ini\" \"$persist_dir\"",
-        "}"
+    "persist": [
+        "data",
+        "games",
+        "config.ini"
     ],
     "checkver": {
         "github": "https://github.com/Scighost/Starward"

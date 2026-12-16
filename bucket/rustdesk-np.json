@@ -1,37 +1,78 @@
 {
+    "##": "This package is non-portable because it uses RustDesk's MSI installer for a system-wide installation.",
     "version": "1.5.5",
     "description": "An open-source remote desktop software, written in Rust.",
     "homepage": "https://github.com/rustdesk/rustdesk",
     "license": "AGPL-3.0-only",
+    "notes": [
+        "RustDesk is installed system-wide by its MSI installer and may require administrator rights.",
+        "Known issue: UAC/Elevation Related - https://rustdesk.com/docs/en/client/windows-portable-elevation/"
+    ],
     "architecture": {
         "64bit": {
-            "url": "https://github.com/rustdesk/rustdesk/releases/download/1.5.5/rustdesk-1.5.5-x86_64.exe",
-            "hash": "24102101febd3cecd44a31b015c36221bb21bd5369a580435252b43353888cd9"
-        },
-        "32bit": {
-            "url": "https://github.com/rustdesk/rustdesk/releases/download/1.5.5/rustdesk-1.5.5-x86_64.exe",
-            "hash": "24102101febd3cecd44a31b015c36221bb21bd5369a580435252b43353888cd9"
+            "url": "https://github.com/rustdesk/rustdesk/releases/download/1.5.5/rustdesk-1.5.5-x86_64.msi#/rustdesk.msi_",
+            "hash": "ce62a2b8a9071c295eb7a8661854005caeca502a27d99fee377ebc5e775efa8b"
         }
     },
-    "pre_install": "Get-ChildItem \"$dir\" 'rustdesk-*.exe' | Select-Object -First 1 | Rename-Item -NewName 'RustDesk.exe'",
     "installer": {
-        "script": "Start-Process -Wait \"$dir\\rustdesk.exe\" -ArgumentList '--silent-install' -Verb RunAs | Out-Null"
-    },
-    "uninstaller": {
         "script": [
-            "$uninstall = \"$env:ProgramFiles\\RustDesk\\Rustdesk.exe\"",
-            "if (-not (Test-Path $uninstall)) { $uninstall = \"${env:ProgramFiles(x86)}\\RustDesk\\Rustdesk.exe\" }",
-            "Start-Process -Wait \"$uninstall\" -ArgumentList @('--uninstall') -Verb RunAs | Out-Null"
+            "if (!(is_admin)) { error \"$app requires administrator rights to install.\"; break }",
+            "$msi = Join-Path $dir 'rustdesk.msi_'",
+            "$p = Start-Process msiexec.exe -ArgumentList @('/i', ('\"' + $msi + '\"'), '/qn', '/norestart') -Wait -PassThru -Verb RunAs",
+            "if ($p.ExitCode -notin @(0, 3010)) { throw \"RustDesk MSI installation failed with exit code $($p.ExitCode).\" }",
+            "if ($p.ExitCode -eq 3010) { warn 'A restart is required to complete installation.' }"
         ]
     },
-    "checkver": "github",
+    "post_install": [
+        "$configDir = Join-Path $env:APPDATA 'RustDesk\\config'",
+        "$persistConfigDir = Join-Path $persist_dir 'config'",
+        "New-Item -ItemType Directory -Path $persistConfigDir -Force | Out-Null",
+        "if (Test-Path $configDir) {",
+        "    $configItem = Get-Item $configDir -Force",
+        "    if ($configItem.LinkType) {",
+        "        if ($configItem.Target -ne $persistConfigDir) { throw \"RustDesk config directory is already linked to another location: $($configItem.Target)\" }",
+        "    } else {",
+        "        if (Get-ChildItem $persistConfigDir -Force -ErrorAction SilentlyContinue) {",
+        "            warn \"Both $configDir and $persistConfigDir contain data; leaving the existing RustDesk config unchanged.\"",
+        "        } else {",
+        "            Copy-Item (Join-Path $configDir '*') $persistConfigDir -Recurse -Force -ErrorAction SilentlyContinue",
+        "            Remove-Item $configDir -Recurse -Force",
+        "            New-Item -ItemType Junction -Path $configDir -Target $persistConfigDir -Force | Out-Null",
+        "        }",
+        "    }",
+        "} else {",
+        "    New-Item -ItemType Directory -Path (Split-Path $configDir) -Force | Out-Null",
+        "    New-Item -ItemType Junction -Path $configDir -Target $persistConfigDir -Force | Out-Null",
+        "}",
+        "info \"RustDesk configuration is persisted at $persistConfigDir\""
+    ],
+    "uninstaller": {
+        "script": [
+            "if (!(is_admin)) { error \"$app requires administrator rights to uninstall.\"; break }",
+            "$msi = Join-Path $dir 'rustdesk.msi_'",
+            "$p = Start-Process msiexec.exe -ArgumentList @('/x', ('\"' + $msi + '\"'), '/qn', '/norestart') -Wait -PassThru -Verb RunAs",
+            "if ($p.ExitCode -notin @(0, 3010)) { throw \"RustDesk MSI uninstallation failed with exit code $($p.ExitCode).\" }",
+            "if ($p.ExitCode -eq 3010) { warn 'A restart is required to complete uninstallation.' }"
+        ]
+    },
+    "pre_uninstall": [
+        "$configDir = Join-Path $env:APPDATA 'RustDesk\\config'",
+        "if (Test-Path $configDir) {",
+        "    $configItem = Get-Item $configDir -Force",
+        "    if ($configItem.LinkType -eq 'Junction' -and $configItem.Target -eq (Join-Path $persist_dir 'config')) {",
+        "        Remove-Item $configDir -Force",
+        "        info 'Removed RustDesk configuration junction; persisted data was kept.'",
+        "    }",
+        "}"
+    ],
+    "persist": "config",
+    "checkver": {
+        "github": "https://github.com/rustdesk/rustdesk"
+    },
     "autoupdate": {
         "architecture": {
             "64bit": {
-                "url": "https://github.com/rustdesk/rustdesk/releases/download/$version/rustdesk-$version-x86_64.exe"
-            },
-            "32bit": {
-                "url": "https://github.com/rustdesk/rustdesk/releases/download/$version/rustdesk-$version-x86_64.exe"
+                "url": "https://github.com/rustdesk/rustdesk/releases/download/$version/rustdesk-$version-x86_64.msi#/rustdesk.msi_"
             }
         }
     }
