@@ -39,8 +39,10 @@
     },
     "checkver": {
         "script": [
+            "$token = if (-not [string]::IsNullOrWhiteSpace($env:SCOOP_GH_TOKEN)) { $env:SCOOP_GH_TOKEN } else { $env:GITHUB_TOKEN }",
             "$headers = @{ 'User-Agent' = 'kirobucket-scoop-checkver'; 'Accept' = 'application/vnd.github+json' }",
-            "$releases = Invoke-RestMethod -Uri 'https://api.github.com/repos/HarnessMD/munder-difflin/releases?per_page=100' -Headers $headers",
+            "if (-not [string]::IsNullOrWhiteSpace($token)) { $headers.Authorization = \"Bearer $token\" }",
+            "$releases = Invoke-RestMethod -Uri 'https://api.github.com/repos/HarnessMD/munder-difflin/releases?per_page=100' -Headers $headers -TimeoutSec 30 -ErrorAction Stop",
             "foreach ($release in $releases) {",
             "    if ($release.draft -or $release.prerelease -or $release.tag_name -notmatch '^v\\d+\\.\\d+\\.\\d+$') { continue }",
             "    $version = $release.tag_name.Substring(1)",

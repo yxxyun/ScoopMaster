@@ -50,8 +50,23 @@
         ]
     ],
     "checkver": {
-        "github": "https://github.com/NOVA-TECH-KIT/nova-island",
-        "regex": "v(?<version>[\\d.]+)"
+        "script": [
+            "$ErrorActionPreference = 'Stop'",
+            "$ProgressPreference = 'SilentlyContinue'",
+            "$headers = @{ Accept = 'application/vnd.github+json'; 'User-Agent' = 'kirobucket-checkver' }",
+            "if (-not [string]::IsNullOrWhiteSpace($env:SCOOP_GH_TOKEN)) { $headers.Authorization = \"Bearer $env:SCOOP_GH_TOKEN\" }",
+            "$releases = Invoke-RestMethod -Uri 'https://api.github.com/repos/kiro5678/kirobucket/releases?per_page=100' -Headers $headers -TimeoutSec 30",
+            "$release = $null",
+            "foreach ($candidate in $releases) {",
+            "    $tagMatch = [regex]::Match([string]$candidate.tag_name, '^nova-island-v(?<version>\\d+(?:\\.\\d+)+)-portable$')",
+            "    if (-not $tagMatch.Success) { continue }",
+            "    $assetName = \"Nova-Island-$($tagMatch.Groups['version'].Value)-portable.zip\"",
+            "    if (@($candidate.assets | ForEach-Object { $_.name }) -contains $assetName) { $release = $candidate; break }",
+            "}",
+            "if ($null -eq $release) { throw 'No published Nova Island portable release in kirobucket was found.' }",
+            "$release.tag_name"
+        ],
+        "regex": "^nova-island-v(?<version>[\\d.]+)-portable$"
     },
     "autoupdate": {
         "url": "https://github.com/kiro5678/kirobucket/releases/download/nova-island-v$version-portable/Nova-Island-$version-portable.zip",

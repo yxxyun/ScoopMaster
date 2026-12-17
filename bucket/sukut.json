@@ -6,7 +6,7 @@
         "identifier": "Proprietary",
         "url": "https://github.com/altarafiyah/Sukut/blob/main/LICENSE"
     },
-    "url": "https://github.com/altarafiyah/Sukut/releases/download/v0.5.7/Sukut-0.5.12-Windows-x64.zip",
+    "url": "https://github.com/altarafiyah/Sukut/releases/download/release-2026-12-11/Sukut-0.5.12-Windows-x64.zip",
     "hash": "b8dc9ef85f129338e443bb8f7b35fff560980472c1e365f6e432b3dc71a99a85",
     "extract_dir": "Sukut-0.5.12-win-x64",
     "bin": "Sukut.exe",
@@ -18,21 +18,25 @@
     ],
     "checkver": {
         "script": [
-            "$release = (Invoke-RestMethod -Uri 'https://api.github.com/repos/altarafiyah/Sukut/releases?per_page=10' -Headers @{ 'User-Agent' = 'KiroBucket-ScoopCheckver'; 'Accept' = 'application/vnd.github+json' } -TimeoutSec 30) | Select-Object -First 1",
+            "$token = if (-not [string]::IsNullOrWhiteSpace($env:SCOOP_GH_TOKEN)) { $env:SCOOP_GH_TOKEN } else { $env:GITHUB_TOKEN }",
+            "$headers = @{ 'User-Agent' = 'KiroBucket-ScoopCheckver'; 'Accept' = 'application/vnd.github+json' }",
+            "if (-not [string]::IsNullOrWhiteSpace($token)) { $headers.Authorization = \"Bearer $token\" }",
+            "$release = (Invoke-RestMethod -Uri 'https://api.github.com/repos/altarafiyah/Sukut/releases?per_page=10' -Headers $headers -TimeoutSec 30) | Select-Object -First 1",
             "if ($null -eq $release) { throw 'No Sukut release was returned.' }",
             "$asset = $release.assets | Where-Object { $_.name -match '^Sukut-(?<version>[\\d.]+)-Windows-x64\\.zip$' } | Select-Object -First 1",
             "if ($null -eq $asset) { throw 'The latest Sukut release has no Windows x64 ZIP.' }",
             "$match = [regex]::Match($asset.name, '^Sukut-(?<version>[\\d.]+)-Windows-x64\\.zip$')",
             "Write-Output \"$($match.Groups['version'].Value) $($release.tag_name) $($asset.name)\""
         ],
-        "regex": "^(?<version>[\\d.]+)\\s(?<tag>v[\\d.]+)\\s(?<name>Sukut-[\\d.]+-Windows-x64\\.zip)$"
+        "regex": "^(?<version>[\\d.]+)\\s(?<tag>release-\\d{4}-\\d{2}-\\d{2})\\s(?<name>Sukut-[\\d.]+-Windows-x64\\.zip)$"
     },
     "autoupdate": {
         "url": "https://github.com/altarafiyah/Sukut/releases/download/$matchTag/$matchName",
         "hash": {
             "mode": "json",
             "url": "https://api.github.com/repos/altarafiyah/Sukut/releases/tags/$matchTag",
-            "jp": "$.assets[?(@.name == '$matchName')].digest"
+            "jsonpath": "$.assets[?(@.name == '$matchName')].digest",
+            "regex": "^sha256:([a-fA-F0-9]{64})$"
         },
         "extract_dir": "Sukut-$version-win-x64"
     },

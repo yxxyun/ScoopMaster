@@ -1,79 +1,33 @@
 {
-  "version": "3.2.0",
-  "description": "用笔记本自带无线网卡在 Windows 上原生收发 AirDrop（Intel、Realtek RTL8852CE、MediaTek MT7902）",
-  "homepage": "https://github.com/zheznanohana/nekodrop",
-  "license": "GPL-2.0-only",
-  "architecture": {
-    "64bit": {
-      "url": "https://github.com/zheznanohana/nekodrop/releases/download/v3.2.0/nekodrop-3.2.0-setup.exe",
-      "hash": "177d8767fa115072fda59a55cf10ff121f7eed245099ec0a9528d3cfac3a4279"
-    }
-  },
-  "innosetup": true,
-  "extract_dir": "{tmp}\\nekodrop-stage",
-  "shortcuts": [
-    [
-      "nekodrop.exe",
-      "nekodrop"
-    ]
-  ],
-  "pre_install": [
-    "$isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)",
-    "if (-not $isAdmin) { throw 'Administrator privileges are required to install or update nekodrop. Please run Scoop in an elevated terminal.' }"
-  ],
-  "post_install": [
-    "$savedModules = Join-Path $env:TEMP 'nekodrop-modules.json'",
-    "if (Test-Path $savedModules) { Move-Item $savedModules (Join-Path $dir 'modules.json') -Force }",
-    "$targetDir = if ((Get-Item -LiteralPath $dir -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) { Join-Path (Split-Path $dir -Parent) $version } else { $dir }",
-    "$stage = Join-Path $env:TEMP \"nekodrop-stage-$PID\"",
-    "Copy-Item $targetDir $stage -Recurse -Force",
-    "try {",
-    "    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File \"$stage\\install.ps1\" -Target $targetDir -Modules auto",
-    "    if ($LASTEXITCODE -ne 0) { throw \"nekodrop install.ps1 exited with code $LASTEXITCODE.\" }",
-    "} finally {",
-    "    Remove-Item $stage -Recurse -Force -ErrorAction SilentlyContinue",
-    "}"
-  ],
-  "pre_uninstall": [
-    "$isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)",
-    "if (-not $isAdmin) { throw 'Administrator privileges are required to uninstall or update nekodrop. Please run Scoop in an elevated terminal.' }",
-    "if ($cmd -eq 'update' -and (Test-Path (Join-Path $dir 'modules.json'))) {",
-    "    Copy-Item (Join-Path $dir 'modules.json') (Join-Path $env:TEMP 'nekodrop-modules.json') -Force",
-    "}",
-    "if (Get-Service 'NekoDropService' -ErrorAction SilentlyContinue) {",
-    "    Stop-Service 'NekoDropService' -Force -ErrorAction SilentlyContinue",
-    "}",
-    "Get-Process 'nekodrop*', 'awdld' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue",
-    "$svcExe = Join-Path $dir 'nekodrop-service-rs.exe'",
-    "if (Test-Path $svcExe) { & $svcExe --give-back }",
-    "if ($cmd -eq 'uninstall') {",
-    "    if (Get-Service 'NekoDropService' -ErrorAction SilentlyContinue) {",
-    "        sc.exe delete 'NekoDropService' | Out-Null",
-    "    }",
-    "    Get-NetFirewallRule -Group 'nekodrop AirDrop' -ErrorAction SilentlyContinue | Remove-NetFirewallRule -ErrorAction SilentlyContinue",
-    "    Get-ChildItem (Join-Path $env:windir 'INF') -Filter 'oem*.inf' -File -ErrorAction SilentlyContinue | Where-Object {",
-    "        -not ($_.Attributes -band [IO.FileAttributes]::ReparsePoint) -and",
-    "        (($t = Get-Content -LiteralPath $_.FullName -Raw -ErrorAction SilentlyContinue) -match '(?i)winawdl_regproxy') -and",
-    "        ($t -match '(?i)winairdrop project')",
-    "    } | ForEach-Object { pnputil /delete-driver $_.Name /uninstall /force | Out-Null }",
-    "    foreach ($s in 'Root', 'TrustedPublisher') {",
-    "        $store = New-Object System.Security.Cryptography.X509Certificates.X509Store($s, 'LocalMachine')",
-    "        $store.Open('ReadWrite')",
-    "        try {",
-    "            $store.Certificates | Where-Object { $_.Subject -eq 'CN=nekodrop driver (signed on this PC)' } | ForEach-Object { $store.Remove($_) }",
-    "        } finally {",
-    "            $store.Close()",
-    "        }",
-    "    }",
-    "}"
-  ],
-  "notes": "由于安装脚本会部署系统服务与驱动并锁定目录权限，安装、更新与卸载均需在管理员终端中执行。",
-  "checkver": "github",
-  "autoupdate": {
+    "version": "3.2.0",
+    "description": "Native AirDrop on Windows using the built-in Wi-Fi card, plus Android/Xiaomi/Quick Share/Huawei Share/LocalSend file sharing",
+    "homepage": "https://github.com/zheznanohana/nekodrop",
+    "license": "GPL-2.0",
+    "notes": "Disable the in-app update check in Settings > About & Updates; use `scoop update nekodrop` instead. Install needs admin rights and takes over the Wi-Fi adapter (service, driver, TAP adapter), so create a Windows restore point first. Only supported Wi-Fi cards work: newer models such as Intel AX211 GF (8086:E440) need a preview build from the upstream Releases page.",
     "architecture": {
-      "64bit": {
-        "url": "https://github.com/zheznanohana/nekodrop/releases/download/v$version/nekodrop-$version-setup.exe"
-      }
+        "64bit": {
+            "url": "https://github.com/zheznanohana/nekodrop/releases/download/v3.2.0/nekodrop-3.2.0-setup.exe",
+            "hash": "177d8767fa115072fda59a55cf10ff121f7eed245099ec0a9528d3cfac3a4279"
+        }
+    },
+    "bin": "nekodrop.exe",
+    "installer": {
+        "script": [
+            "Invoke-ExternalCommand \"$dir\\$fname\" -ArgumentList @('/VERYSILENT', '/SP-', '/SUPPRESSMSGBOXES', '/NORESTART', \"/DIR=$dir\") -RunAs | Out-Null",
+            "Remove-Item \"$dir\\$fname\""
+        ]
+    },
+    "uninstaller": {
+        "script": "Invoke-ExternalCommand \"$dir\\unins000.exe\" -ArgumentList @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART') -RunAs | Out-Null"
+    },
+    "checkver": {
+        "github": "https://github.com/zheznanohana/nekodrop"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/zheznanohana/nekodrop/releases/download/v$version/nekodrop-$version-setup.exe"
+            }
+        }
     }
-  }
 }

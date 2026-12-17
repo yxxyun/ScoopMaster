@@ -18,9 +18,17 @@
         ]
     ],
     "checkver": {
-        "url": "https://api.github.com/repos/tw93/Pake/releases/latest",
-        "jsonpath": "$.tag_name",
-        "regex": "^V([\\d.]+)$"
+        "script": [
+            "$ErrorActionPreference = 'Stop'",
+            "$ProgressPreference = 'SilentlyContinue'",
+            "$headers = @{ Accept = 'application/vnd.github+json'; 'User-Agent' = 'kirobucket-checkver' }",
+            "if (-not [string]::IsNullOrWhiteSpace($env:SCOOP_GH_TOKEN)) { $headers.Authorization = \"Bearer $env:SCOOP_GH_TOKEN\" }",
+            "$releases = Invoke-RestMethod -Uri 'https://api.github.com/repos/tw93/Pake/releases?per_page=100' -Headers $headers -TimeoutSec 30",
+            "$release = $releases | Where-Object { @($_.assets | ForEach-Object { $_.name }) -contains 'WeChat_x64.msi' } | Select-Object -First 1",
+            "if (-not $release) { throw 'No Pake release with the WeChat_x64.msi asset was found.' }",
+            "$release.tag_name"
+        ],
+        "regex": "^V(?<version>[\\d.]+)$"
     },
     "autoupdate": {
         "url": "https://github.com/tw93/Pake/releases/download/V$version/WeChat_x64.msi#/dl.msi",

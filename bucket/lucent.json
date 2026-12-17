@@ -14,7 +14,23 @@
         ]
     ],
     "checkver": {
-        "github": "https://github.com/Ayoub-Yone/Lucent"
+        "script": [
+            "$ErrorActionPreference = 'Stop'",
+            "$ProgressPreference = 'SilentlyContinue'",
+            "$headers = @{ Accept = 'application/vnd.github+json'; 'User-Agent' = 'kirobucket-checkver' }",
+            "if (-not [string]::IsNullOrWhiteSpace($env:SCOOP_GH_TOKEN)) { $headers.Authorization = \"Bearer $env:SCOOP_GH_TOKEN\" }",
+            "$releases = Invoke-RestMethod -Uri 'https://api.github.com/repos/Ayoub-Yone/Lucent/releases?per_page=100' -Headers $headers -TimeoutSec 30",
+            "$release = $null",
+            "foreach ($candidate in $releases) {",
+            "    $versionMatch = [regex]::Match([string]$candidate.tag_name, '^v(?<version>\\d+(?:\\.\\d+)+)$')",
+            "    if (-not $versionMatch.Success) { continue }",
+            "    $assetName = \"Lucent_$($versionMatch.Groups['version'].Value)_x64-setup.exe\"",
+            "    if (@($candidate.assets | ForEach-Object { $_.name }) -contains $assetName) { $release = $candidate; break }",
+            "}",
+            "if ($null -eq $release) { throw 'No Lucent Windows x64 setup release was found.' }",
+            "$release.tag_name"
+        ],
+        "regex": "^v(?<version>[\\d.]+)$"
     },
     "autoupdate": {
         "url": "https://github.com/Ayoub-Yone/Lucent/releases/download/v$version/Lucent_$version_x64-setup.exe#/dl.7z",

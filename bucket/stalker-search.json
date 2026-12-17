@@ -1,13 +1,13 @@
 {
     "##": "Uses the standalone Windows x64 executable; the companion browser extension is a separate release asset.",
-    "version": "1.0",
+    "version": "1.2.0",
     "description": "Local-first Windows privacy and OSINT scanner for personal exposure audits, with a companion Firefox-based browser extension.",
     "homepage": "https://github.com/Venky7514/Stalker-Search",
     "license": "MIT",
     "architecture": {
         "64bit": {
-            "url": "https://github.com/Venky7514/Stalker-Search/releases/download/1.0/stalker-search-v1.exe#/stalker-search.exe",
-            "hash": "dcbd0d146763692e4442451c22aae8584f043d08d17e9c3da7f692430600450d"
+            "url": "https://github.com/Venky7514/Stalker-Search/releases/download/v1.2.0/stalker-search_v1.2.exe#/stalker-search.exe",
+            "hash": "fb74fd1f6efeea1226ee446219e1e6b2a31085e5c0d6030c1ceed91685bdd5d6"
         }
     },
     "bin": "stalker-search.exe",
@@ -18,14 +18,28 @@
         ]
     ],
     "checkver": {
-        "github": "https://github.com/Venky7514/Stalker-Search"
+        "script": [
+            "$ErrorActionPreference = 'Stop'",
+            "$ProgressPreference = 'SilentlyContinue'",
+            "$headers = @{ Accept = 'application/vnd.github+json'; 'User-Agent' = 'kirobucket-checkver' }",
+            "if (-not [string]::IsNullOrWhiteSpace($env:SCOOP_GH_TOKEN)) { $headers.Authorization = \"Bearer $env:SCOOP_GH_TOKEN\" }",
+            "$releases = Invoke-RestMethod -Uri 'https://api.github.com/repos/Venky7514/Stalker-Search/releases?per_page=20' -Headers $headers -TimeoutSec 30",
+            "$release = $releases | Where-Object { $_.tag_name -match '^v(?<version>\\d+(?:\\.\\d+)+)$' -and @($_.assets | ForEach-Object { $_.name }) -match '^stalker-search_v(?<assetVersion>\\d+(?:\\.\\d+)?)\\.exe$' } | Select-Object -First 1",
+            "if (-not $release) { throw 'No Stalker Search Windows executable release was found.' }",
+            "$tagMatch = [regex]::Match($release.tag_name, '^v(?<version>\\d+(?:\\.\\d+)+)$')",
+            "$asset = $release.assets | Where-Object { $_.name -match '^stalker-search_v(?<assetVersion>\\d+(?:\\.\\d+)?)\\.exe$' } | Select-Object -First 1",
+            "$assetMatch = [regex]::Match($asset.name, '^stalker-search_v(?<assetVersion>\\d+(?:\\.\\d+)?)\\.exe$')",
+            "\"$($tagMatch.Groups['version'].Value) $($assetMatch.Groups['assetVersion'].Value)\""
+        ],
+        "regex": "^(?<version>[\\d.]+)\\s(?<assetVersion>[\\d.]+)$"
     },
     "autoupdate": {
         "architecture": {
             "64bit": {
-                "url": "https://github.com/Venky7514/Stalker-Search/releases/download/$version/stalker-search-v1.exe#/stalker-search.exe",
+                "url": "https://github.com/Venky7514/Stalker-Search/releases/download/v$version/stalker-search_v$matchAssetVersion.exe#/stalker-search.exe",
                 "hash": {
-                    "url": "https://api.github.com/repos/Venky7514/Stalker-Search/releases/tags/$version",
+                    "mode": "json",
+                    "url": "https://api.github.com/repos/Venky7514/Stalker-Search/releases/tags/v$version",
                     "jsonpath": "$.assets[?(@.name == '$basename')].digest"
                 }
             }

@@ -1,53 +1,59 @@
 {
     "version": "11.36.1",
-    "homepage": "https://tools.pdf24.org/en/creator",
-    "description": "Free and easy to use PDF software with several functions",
+    "description": "PDF24 Creator - 免费离线的 PDF 工具箱，集成合并、拆分、压缩、转换、OCR、阅读器等工具（PDF 虚拟打印机需管理员权限安装）| Offline PDF toolbox with merge, split, compress, convert, OCR and reader tools",
+    "homepage": "https://tools.pdf24.org/creator",
     "license": {
         "identifier": "Freeware",
         "url": "https://www.pdf24.org/en/terms-of-use"
     },
     "architecture": {
         "64bit": {
-            "url": "https://download.pdf24.org/pdf24-creator-11.36.1-x64.msi#/setup.msi_",
-            "hash": "1ac000e030e8a2dcd56e3f23a905c3b3ffdee18d1a0187472013e3d6eecb5622"
-        },
-        "32bit": {
-            "url": "https://download.pdf24.org/pdf24-creator-11.36.1-x86.msi#/setup.msi_",
-            "hash": "509951d534f6030b2f693b753231b9e3d943a8350361abf4f8415030b6e9fa6b"
+            "url": "https://download.pdf24.org/pdf24-creator-11.36.1-x64.exe",
+            "hash": "c48920497e28f076db43bb40f1f6029fb10c59faf8c7403a210aaf67e69f826a"
         },
         "arm64": {
-            "url": "https://download.pdf24.org/pdf24-creator-11.36.1-arm64.msi#/setup.msi_",
-            "hash": "06c309e5dbe42ba5aa9b6489dc401e64f12e76700983712e869acc38d6f982b4"
+            "url": "https://download.pdf24.org/pdf24-creator-11.36.1-arm64.exe",
+            "hash": "9bad19e84669d4507b271f13bbe9f73ec0242fcb482ace7849cbbf8e66c9e780"
         }
     },
-    "post_install": [
-        "if (!(is_admin)) { error \"$app requires admin rights to $cmd\"; break }",
-        "Write-Host \"Please wait and don't cancel the script...\" -F 'Yellow'",
-        "Start-Process 'msiexec' -Wait -Verb 'RunAs' -WindowStyle 'Hidden' -ArgumentList @('/i', \"$dir\\setup.msi_\", '/qn', \"INSTALLDIR=$dir\", \"TARGETDIR=$dir\")",
-        "Stop-Service -Name 'pdf24' -Force -ErrorAction 'SilentlyContinue'; Stop-Process -Name 'pdf24' -Force -ErrorAction 'SilentlyContinue'"
+    "installer": {
+        "script": "Expand-InnoArchive \"$dir\\$fname\" -Removal"
+    },
+    "uninstaller": {
+        "script": [
+            "# 结束进程（终止后等待文件句柄释放，避免文件锁定导致卸载失败）",
+            "Stop-Process -Name 'pdf24', 'pdf24-Toolbox', 'pdf24-Creator', 'pdf24-Reader', 'pdf24-Launcher', 'pdf24-Ocr', 'pdf24-Compress', 'pdf24-DocTool', 'pdf24-Assistant', 'pdf24-Fax', 'pdf24-Settings', 'pdf24-Updater', 'pdf24-wpp' -Force -ErrorAction SilentlyContinue",
+            "Start-Sleep -Milliseconds 1500"
+        ]
+    },
+    "shortcuts": [
+        [
+            "pdf24-Toolbox.exe",
+            "..\\PDF24-工具箱"
+        ]
     ],
-    "pre_uninstall": [
-        "if (!(is_admin)) { error \"$app requires admin rights to $cmd\"; break }",
-        "Stop-Service -Name 'pdf24' -Force -ErrorAction 'SilentlyContinue'; Stop-Process -Name 'pdf24' -Force -ErrorAction 'SilentlyContinue'",
-        "Write-Host \"Please wait and don't cancel the script...\" -F 'Yellow'",
-        "Start-Process 'msiexec' -Wait -Verb 'RunAs' -WindowStyle 'Hidden' -ArgumentList @('/x', \"$dir\\setup.msi_\", '/qn')"
-    ],
-    "checkver": "Version\\s([\\d.]+)",
+    "persist": "tesseract\\tessdata",
+    "notes": "本安装不注册 PDF 虚拟打印机，可在 PDF24 设置 (pdf24-Settings.exe) 中添加 PDF 打印机，该操作需要管理员权限。",
+    "checkver": {
+        "url": "https://creator.pdf24.org/listVersions.php",
+        "regex": "<td>([\\d.]+)</td>\\s*<td>x64</td>\\s*<td>EXE</td>"
+    },
     "autoupdate": {
         "architecture": {
             "64bit": {
-                "url": "https://download.pdf24.org/pdf24-creator-$version-x64.msi#/setup.msi_"
-            },
-            "32bit": {
-                "url": "https://download.pdf24.org/pdf24-creator-$version-x86.msi#/setup.msi_"
+                "url": "https://download.pdf24.org/pdf24-creator-$version-x64.exe",
+                "hash": {
+                    "url": "https://creator.pdf24.org/listVersions.php",
+                    "regex": "<td>$version</td>\\s*<td>x64</td>\\s*<td>EXE</td>\\s*<td><a href=\"[^\"]*\">[^<]*</a></td>\\s*<td>([0-9A-F]{64})</td>"
+                }
             },
             "arm64": {
-                "url": "https://download.pdf24.org/pdf24-creator-$version-arm64.msi#/setup.msi_"
+                "url": "https://download.pdf24.org/pdf24-creator-$version-arm64.exe",
+                "hash": {
+                    "url": "https://creator.pdf24.org/listVersions.php",
+                    "regex": "<td>$version</td>\\s*<td>arm64</td>\\s*<td>EXE</td>\\s*<td><a href=\"[^\"]*\">[^<]*</a></td>\\s*<td>([0-9A-F]{64})</td>"
+                }
             }
-        },
-        "hash": {
-            "url": "https://creator.pdf24.org/listVersions.php",
-            "regex": "$basename</a></td>\\n<td>$sha256"
         }
     }
 }
