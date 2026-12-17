@@ -1,0 +1,54 @@
+{
+  "version": "0.6.9",
+  "description": "Qoder CN（国内版，qoder.com.cn / qoder.cn）——阿里云 Qoder 中国站桌面端，以编程智能体为核心：编程/通用双模式，可读写本地文件、执行终端命令、操作内置浏览器，支持 Skills / Plugins / Connectors 扩展与历史任务导入",
+  "homepage": "https://qoder.com.cn/",
+  "license": "Proprietary",
+  "url": "https://static.qoder.com.cn/qoder-app/releases/0.6.9/Qoder-CN-win-x64-user.exe",
+  "pre_install": [
+    "if (Get-Process -Name 'Qoder CN' -ErrorAction SilentlyContinue) { throw '检测到 Qoder CN 正在运行，请先完全退出（含系统托盘图标）后重试' }",
+    "$pkg = Get-ChildItem -LiteralPath $dir -File | Sort-Object Length -Descending | Select-Object -First 1; if (!$pkg -or $pkg.Length -lt 100MB) { throw \"未找到有效安装包（下载可能被服务端拒绝或为 0 字节）。请先执行 scoop cache rm qoder-cn 清掉坏缓存后重试；若仍失败，执行 scoop config aria2-enabled false 换普通下载再装。目录: $dir\" }",
+    "7z x -y \"-o$dir\\_s\" $pkg.FullName | Out-Null",
+    "$a = Join-Path $dir '_s\\$PLUGINSDIR\\app-64.7z'; if (!(Test-Path -LiteralPath $a)) { throw '安装包布局已变：未找到 $PLUGINSDIR\\app-64.7z' }",
+    "7z x -y \"-o$dir\\_app\" $a | Out-Null",
+    "Get-ChildItem -LiteralPath (Join-Path $dir '_app') -Force | Move-Item -Destination \"$dir\\\" -Force",
+    "Remove-Item -LiteralPath (Join-Path $dir '_s'),(Join-Path $dir '_app'),$pkg.FullName -Recurse -Force -ErrorAction SilentlyContinue",
+    "if (!(Test-Path -LiteralPath (Join-Path $dir 'Qoder CN.exe'))) { throw '解包失败：未找到 Qoder CN.exe' }",
+    "$link = Join-Path $env:USERPROFILE '.qoder-cn'; $target = Join-Path $persist_dir 'data\\dotqoder-cn'; if (!(Test-Path -LiteralPath $target)) { New-Item -ItemType Directory -Path $target -Force | Out-Null }; $cur = Get-Item -LiteralPath $link -Force -ErrorAction SilentlyContinue; if ($cur) { if ($cur.LinkType) { if ((@($cur.Target) -join '') -ne $target) { $cur.Delete() } } else { robocopy $link $target /E /COPY:DAT /R:1 /W:1 /MT:16 /NFL /NDL /NJH /NJS /NP | Out-Null; if ($LASTEXITCODE -ge 8) { throw \"迁移旧 CLI 数据失败（robocopy 退出码 $LASTEXITCODE），原目录未改动: $link\" }; Remove-Item -LiteralPath $link -Recurse -Force -ErrorAction Stop } }; if (!(Test-Path -LiteralPath $link)) { New-Item -ItemType Junction -Path $link -Target $target -ErrorAction Stop | Out-Null }"
+  ],
+  "shortcuts": [
+    [
+      "Qoder CN.exe",
+      "Qoder CN"
+    ]
+  ],
+  "post_install": [
+    "$ld = Join-Path $env:LOCALAPPDATA 'Qoder CN\\Qoder CN Launcher'; New-Item -ItemType Directory -Path $ld -Force | Out-Null; Copy-Item -Path (Join-Path $dir 'resources\\launcher\\*') -Destination $ld -Recurse -Force; $ini = \"[launcher]`nschemaVersion=3`nstatus=healthy`ninstallDir=$dir`nappExecutable=Qoder CN.exe`ntargetVersion=$version`nupdatedAt=$((Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ss.fffZ'))`n\"; [IO.File]::WriteAllText((Join-Path $ld 'state.ini'), $ini, (New-Object System.Text.UTF8Encoding($false)))",
+    "$yml = Join-Path $dir 'resources\\app-update.yml'; if (Test-Path -LiteralPath $yml) { Move-Item -LiteralPath $yml -Destination ($yml + '.disabled') -Force }",
+    "$fu = Join-Path $dir 'resources\\fast-update'; if (Test-Path -LiteralPath $fu) { Move-Item -LiteralPath $fu -Destination ($fu + '.disabled') -Force }",
+    "$t = Join-Path $env:LOCALAPPDATA 'qoder-cn-updater'; if (Test-Path -LiteralPath $t) { try { (Get-Item -LiteralPath $t -Force).Attributes = 'Normal' } catch { }; try { $acl = Get-Acl -LiteralPath $t; @($acl.Access) | Where-Object { $_.AccessControlType -eq 'Deny' } | ForEach-Object { $acl.RemoveAccessRule($_) | Out-Null }; Set-Acl -LiteralPath $t -AclObject $acl } catch { }; Remove-Item -LiteralPath $t -Recurse -Force -ErrorAction SilentlyContinue }; if (!(Test-Path -LiteralPath $t)) { New-Item -ItemType File -Path $t -Force | Out-Null }; try { (Get-Item -LiteralPath $t -Force).Attributes = 'ReadOnly, Hidden' } catch { }; try { $acl = Get-Acl -LiteralPath $t; $acl.SetAccessRuleProtection($true, $true); @($acl.Access) | Where-Object { $_.AccessControlType -eq 'Deny' } | ForEach-Object { $acl.RemoveAccessRule($_) | Out-Null }; $acl.AddAccessRule((New-Object Security.AccessControl.FileSystemAccessRule([Security.Principal.WindowsIdentity]::GetCurrent().Name, 'Write, Delete, DeleteSubdirectoriesAndFiles', 'Deny'))) | Out-Null; Set-Acl -LiteralPath $t -AclObject $acl } catch { Write-Host ('警告：更新缓存落点未锁定 ' + $t + '：' + $_.Exception.Message) }"
+  ],
+  "pre_uninstall": [
+    "if (Get-Process -Name 'Qoder CN' -ErrorAction SilentlyContinue) { throw '检测到 Qoder CN 正在运行，请先完全退出（含系统托盘图标）后再升级/卸载' }"
+  ],
+  "uninstaller": {
+    "script": [
+      "$t = Join-Path $env:LOCALAPPDATA 'qoder-cn-updater'; if (Test-Path -LiteralPath $t) { try { (Get-Item -LiteralPath $t -Force).Attributes = 'Normal' } catch { }; try { $acl = Get-Acl -LiteralPath $t; @($acl.Access) | Where-Object { $_.AccessControlType -eq 'Deny' } | ForEach-Object { $acl.RemoveAccessRule($_) | Out-Null }; Set-Acl -LiteralPath $t -AclObject $acl } catch { }; try { Remove-Item -LiteralPath $t -Recurse -Force -ErrorAction Stop } catch { } }",
+      "$link = Join-Path $env:USERPROFILE '.qoder-cn'; $target = Join-Path $persist_dir 'data\\dotqoder-cn'; $cur = Get-Item -LiteralPath $link -Force -ErrorAction SilentlyContinue; if ($cur -and $cur.LinkType -and ((@($cur.Target) -join '') -eq $target)) { $cur.Delete() }",
+      "$ld = Join-Path $env:LOCALAPPDATA 'Qoder CN\\Qoder CN Launcher'; $si = Join-Path $ld 'state.ini'; if (Test-Path -LiteralPath $si) { $d0 = ((Get-Content -LiteralPath $si -ErrorAction SilentlyContinue | Where-Object { $_ -like 'installDir=*' }) -join '') -replace '^installDir=',''; if ($d0 -and ($d0.TrimEnd('\\') -ieq $dir.TrimEnd('\\'))) { Remove-Item -LiteralPath $ld -Recurse -Force -ErrorAction SilentlyContinue; if (Test-Path -LiteralPath $ld) { Start-Sleep -Milliseconds 800; $old = Join-Path (Split-Path $ld -Parent) ((Split-Path $ld -Leaf) + '.old-' + [guid]::NewGuid().ToString('N').Substring(0, 8)); try { Rename-Item -LiteralPath $ld -NewName (Split-Path $old -Leaf) -ErrorAction Stop; Remove-Item -LiteralPath $old -Recurse -Force -ErrorAction SilentlyContinue } catch { } } } }"
+    ]
+  },
+  "notes": [
+    "打包的是 Qoder CN 国内版官方 NSIS 安装包（官方 user 版，约 300 MB），pre_install 只取内嵌的 $PLUGINSDIR\\app-64.7z 解包成绿色程序 Qoder CN.exe，免安装免管理员。",
+    "post_install 会把包里自带的 resources\\launcher 引导程序复制到 %LOCALAPPDATA%\\Qoder CN\\Qoder CN Launcher，并重写同目录的 state.ini（installDir 指向当前安装目录、appExecutable=Qoder CN.exe、targetVersion=本次版本、status=healthy）。桌面版启动时会校验这套引导记录，缺文件或指向旧安装就会弹「应用服务无法完成初始化」（日志里是 WINDOWS_LAUNCHER_INSTALLATION_MISMATCH）。因此请用开始菜单/桌面的 Scoop 快捷方式（指向 current 目录）启动，直接运行带版本号的 exe 会因 installDir 对不上而报错。",
+    "用户数据不再做 Junction：Qoder 自带「本地数据目录」迁移与安全校验（%USERPROFILE%\\.qoder-cn\\desktop\\storage\\<channel>\\location.v1.json 会登记重定位目标），把 %APPDATA%\\com.qodercn.app.stable 换成 Junction 会被登记成重定位记录，之后目录一动就报「无法安全打开数据目录」。所以 %APPDATA%\\com.qodercn.app.stable（登录态、会话与任务数据库、设置、日志）保持官方默认的真实目录，本来就位于 scoop 安装目录之外，升级/重装不会丢；只有 %USERPROFILE%\\.qoder-cn（CLI 运行时、项目、记忆、插件）用 Junction 指向 $persist_dir\\data\\dotqoder-cn，首次安装时若已有真实目录会先用 robocopy 迁移过去。",
+    "安装或升级前请先完全退出 Qoder CN（含系统托盘图标）；检测到 Qoder CN 进程在运行会中止安装，避免数据目录里的 SQLite 数据库与缓存文件被占用。",
+    "已禁用自动更新（官方自研更新器 + electron-updater 两层）：① post_install 把 resources\\app-update.yml 改名为 .disabled，electron-updater 因缺配置停用；② 把 resources\\fast-update 改名为 .disabled，Windows 增量快更通道失效；③ 用零字节只读占位文件 + 拒绝 Write/Delete 的 ACL 占住 %LOCALAPPDATA%\\qoder-cn-updater（官方全量更新包下载落点，原下载缓存会被清掉），使更新包下载必然失败。升级请执行 scoop update qoder-cn，post_install 会同步刷新 state.ini 里的 targetVersion，不要用应用内更新。",
+    "国内版与国际版（qoder）是两条独立产品线：账号、模型、数据目录与协议（qoder-cn / qoder）均不互通，可并存安装；Qoder CN 系列前身是通义灵码（Lingma），2026-05 起统一改名。",
+    "版本源用官方 electron-updater 源 https://static.qoder.com.cn/qoder-app/releases/latest.yml（同一文件里给出最新版本号与 Windows 安装包路径），版本与下载同源。",
+    "首次使用可用应用内的数据导入，把 Qoder IDE、Codex 等应用的任务记录、记忆与扩展配置迁移进来；与官方安装版并存时两者共用同一份数据目录，建议先卸载官方版，避免两份程序与引导器互相覆盖。"
+  ],
+  "checkver": {
+    "url": "https://static.qoder.com.cn/qoder-app/releases/latest.yml",
+    "regex": "version:\\s*(?<version>[\\d.]+)"
+  }
+}

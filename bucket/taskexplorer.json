@@ -1,23 +1,60 @@
 {
     "version": "2.1.1",
-    "description": "Task Explorer is an advanced Task Manager tool with emphasis on, not just monitoring what applications are running, but on finding out what applications are doing.",
+    "description": "Task Explorer - 高级任务管理器，深度洞察进程行为，支持内核驱动级监控 | An advanced Task Manager with deep process analysis and kernel driver monitoring",
     "homepage": "https://github.com/DavidXanatos/TaskExplorer",
-    "license": "GPL-3.0-only",
-    "url": "https://github.com/DavidXanatos/TaskExplorer/releases/download/v2.1.1/TaskExplorer-v2.1.1.exe",
-    "hash": "01c5fafaa6cbc677bf31090fdfc19aa6ed0720c8c4748098f34fd49315847b9c",
-    "innosetup": true,
+    "license": {
+        "identifier": "GPL-3.0-only",
+        "url": "https://github.com/DavidXanatos/TaskExplorer/blob/master/LICENSE"
+    },
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/DavidXanatos/TaskExplorer/releases/download/v2.1.1/TaskExplorer-v2.1.1.exe",
+            "hash": "01c5fafaa6cbc677bf31090fdfc19aa6ed0720c8c4748098f34fd49315847b9c"
+        }
+    },
+    "pre_install": [
+        "# 创建空配置文件占位，确保 persist 将其视为文件而非文件夹",
+        "if (!(Test-Path \"$dir\\TaskExplorer.ini\")) { New-Item -ItemType File \"$dir\\TaskExplorer.ini\" -Force | Out-Null }"
+    ],
+    "post_install": [
+        "# 删除安装残留（调试符号、数字签名、解包脚本等，便携版无需这些文件）",
+        "Remove-Item \"$dir\\*.pdb\", \"$dir\\*.sig\", \"$dir\\install_script.iss\" -Force -ErrorAction SilentlyContinue"
+    ],
+    "installer": {
+        "script": "Expand-InnoArchive \"$dir\\$fname\" -Removal"
+    },
+    "uninstaller": {
+        "script": [
+            "# 结束进程（终止后等待文件句柄释放，避免文件锁定导致卸载失败）",
+            "Stop-Process -Name 'TaskExplorer' -Force -ErrorAction SilentlyContinue",
+            "Stop-Process -Name 'TaskHelper' -Force -ErrorAction SilentlyContinue",
+            "Start-Sleep -Milliseconds 1500",
+            "# 清理开始菜单快捷方式残留（校验目标路径指向本应用目录，避免误删同名非 Scoop 快捷方式）",
+            "$appDir = Split-Path $dir -Parent",
+            "$shell = New-Object -ComObject WScript.Shell",
+            "@(\"$env:APPDATA\", \"$env:ProgramData\") | ForEach-Object {",
+            "    $lnk = \"$_\\Microsoft\\Windows\\Start Menu\\Programs\\Task Explorer.lnk\"",
+            "    if ((Test-Path $lnk) -and ($shell.CreateShortcut($lnk).TargetPath -like \"$appDir\\*\")) {",
+            "        Remove-Item $lnk -Force -ErrorAction SilentlyContinue",
+            "    }",
+            "}"
+        ]
+    },
     "shortcuts": [
         [
             "TaskExplorer.exe",
-            "Task Explorer"
+            "..\\Task Explorer"
         ]
     ],
-    "pre_uninstall": "Copy-Item \"$dir\\TaskExplorer.ini\" \"$persist_dir\\config\\\" -Force -ErrorAction SilentlyContinue",
-    "pre_install": "if (Test-Path \"$persist_dir\\config\\TaskExplorer.ini\") { Copy-Item \"$persist_dir\\config\\TaskExplorer.ini\" \"$dir\\\" -Force -ErrorAction SilentlyContinue }",
-    "post_install": "if (!(Test-Path \"$dir\\TaskExplorer.ini\")) { Set-Content -Encoding ASCII -Path \"$dir\\TaskExplorer.ini\" -Value $null }",
-    "persist": "config",
-    "checkver": "github",
+    "persist": "TaskExplorer.ini",
+    "checkver": {
+        "github": "https://github.com/DavidXanatos/TaskExplorer"
+    },
     "autoupdate": {
-        "url": "https://github.com/DavidXanatos/TaskExplorer/releases/download/v$version/TaskExplorer-v$version.exe"
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/DavidXanatos/TaskExplorer/releases/download/v$version/TaskExplorer-v$version.exe"
+            }
+        }
     }
 }

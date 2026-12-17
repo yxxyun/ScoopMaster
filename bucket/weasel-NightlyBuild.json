@@ -1,0 +1,63 @@
+{
+    "version": "0.17.4.102.fc26b97",
+    "homepage": "https://rime.im/",
+    "license": "GPL-3.0-or-later",
+    "url": "https://github.com/rime/weasel/releases/download/latest/weasel-0.17.4.102.fc26b97-installer.exe",
+    "hash": "cfb712dd90982e3bdea91a720725ade4c1b4f64a5b5c043e56bade1b6649bf57",
+    "architecture": {
+        "64bit": {
+            "installer": {
+                "script": [
+                    "# 64-bit files before 32-bit",
+                    "Expand-7zipArchive -Path \"$dir\\$fname\" -Overwrite Skip -Removal | Out-Null",
+                    "Invoke-ExternalCommand \"$dir\\WeaselSetup.exe\" -ArgumentList '/s'"
+                ]
+            }
+        }
+    },
+    "post_install": [
+        "$AdDir   = \"$env:APPDATA\\Rime\"",
+        "$AdBuild = \"$env:APPDATA\\Rime\\build\"",
+        "$PersistUser = \"$persist_dir\\RimeUser\"",
+        "$AppBuild = \"$dir\\build\"",
+        "New-Item -ItemType Directory -Force -Path $PersistUser  | Out-Null",
+        "New-Item -ItemType Directory -Force -Path $AppBuild     | Out-Null",
+        "Remove-Item -LiteralPath $AdBuild -Force -Recurse",
+        "Remove-Item -LiteralPath $AdDir   -Force -Recurse",
+        "New-Item -ItemType Junction -Path $AdDir   -Target $PersistUser  | Out-Null",
+        "New-Item -ItemType Junction -Path $AdBuild -Target $AppBuild | Out-Null",
+        "# 移除其他输入法 ",
+        "$langs = Get-WinUserLanguageList",
+        "$zh = $langs | Where-Object { $_.LanguageTag -like 'zh-*' }",
+        "if ($zh) {",
+        "    $toRemove = @($zh.InputMethodTips | Where-Object { $_ -notmatch 'A3F4CDED-B1E9-41EE-9CA6-7B4D0DE6CB0A' })",
+        "    if (($toRemove.Count -gt 0) -and ($zh.InputMethodTips.Count -gt $toRemove.Count)) {",
+        "        foreach ($tip in $toRemove) { [void]$zh.InputMethodTips.Remove($tip) }",
+        "        Set-WinUserLanguageList $langs -Force -WarningAction SilentlyContinue",
+        "        Write-Host '[Rime] 已移除其他输入法，仅保留小狼毫。' -ForegroundColor Green",
+        "    }",
+        "}",
+        "Invoke-ExternalCommand \"$dir\\WeaselDeployer.exe\" -ArgumentList '/deploy'"
+    ],
+    "shortcuts": [
+        [
+            "WeaselServer.exe",
+            "WeaselServer"
+        ]
+    ],
+    "pre_uninstall": [
+        "Invoke-ExternalCommand \"$dir\\WeaselServer.exe\" -ArgumentList '/quit'",
+        "Invoke-ExternalCommand \"$dir\\WeaselSetup.exe\"  -ArgumentList '/u'"
+    ],
+    "post_uninstall": [
+        "Remove-Item -LiteralPath \"$env:APPDATA\\Rime\\build\" -Force -Recurse",
+        "Remove-Item -LiteralPath \"$env:APPDATA\\Rime\"        -Force -Recurse"
+    ],
+    "checkver": {
+        "url": "https://api.github.com/repos/rime/weasel/releases/tags/latest",
+        "regex": "weasel-(?<version>[\\d.]+\\.[0-9a-f]{7})-installer\\.exe"
+    },
+    "autoupdate": {
+        "url": "https://github.com/rime/weasel/releases/download/latest/weasel-$version-installer.exe"
+    }
+}
