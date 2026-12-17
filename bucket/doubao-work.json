@@ -17,13 +17,18 @@
     ["DoubaoWork.exe", "doubao-work"]
   ],
   "post_install": [
-    "$flags = @((Join-Path $dir 'disallow_auto_update.flag'), (Join-Path $persist_dir 'data\\localappdata-DoubaoWork\\disallow_auto_update.flag')); foreach ($f in $flags) { $parent = Split-Path -Parent $f; if (!(Test-Path -LiteralPath $parent)) { New-Item -ItemType Directory -Path $parent -Force | Out-Null }; if (!(Test-Path -LiteralPath $f)) { New-Item -ItemType File -Path $f -Force | Out-Null } }"
+    "$flags = @((Join-Path $dir 'disallow_auto_update.flag'), (Join-Path $persist_dir 'data\\localappdata-DoubaoWork\\disallow_auto_update.flag')); foreach ($f in $flags) { $parent = Split-Path -Parent $f; if (!(Test-Path -LiteralPath $parent)) { New-Item -ItemType Directory -Path $parent -Force | Out-Null }; if (!(Test-Path -LiteralPath $f)) { New-Item -ItemType File -Path $f -Force | Out-Null } }",
+    "$appRoot = Split-Path -Parent $dir; $me = [Security.Principal.WindowsIdentity]::GetCurrent().Name; $targets = @((Join-Path $appRoot 'update'), (Join-Path $persist_dir 'data\\localappdata-DoubaoWork\\User Data\\update\\update_download')); foreach ($t in $targets) { $parent = Split-Path -Parent $t; if (!(Test-Path -LiteralPath $parent)) { New-Item -ItemType Directory -Path $parent -Force | Out-Null }; if (Test-Path -LiteralPath $t -PathType Container) { try { Remove-Item -LiteralPath $t -Recurse -Force -ErrorAction Stop } catch { } }; if (!(Test-Path -LiteralPath $t)) { New-Item -ItemType File -Path $t -Force | Out-Null }; try { (Get-Item -LiteralPath $t -Force).Attributes = 'ReadOnly, Hidden' } catch { }; try { $acl = Get-Acl -LiteralPath $t; $acl.SetAccessRuleProtection($true, $true); @($acl.Access) | Where-Object { $_.AccessControlType -eq 'Deny' } | ForEach-Object { $acl.RemoveAccessRule($_) | Out-Null }; $acl.AddAccessRule((New-Object Security.AccessControl.FileSystemAccessRule($me, 'Write, Delete, DeleteSubdirectoriesAndFiles', 'Deny'))) | Out-Null; Set-Acl -LiteralPath $t -AclObject $acl } catch { Write-Host ('警告：更新落盘点未锁定 ' + $t + '：' + $_.Exception.Message) } }; [Environment]::SetEnvironmentVariable('VULCAN_UPDATE_DISALLOW_AUTO_UPDATE', '1', 'User')"
   ],
   "shortcuts": [
     ["DoubaoWork.exe", "豆包工作", "--disable-upgrade-auto-install"]
   ],
+  "pre_uninstall": [
+    "if (Get-Process -Name 'DoubaoWork','DoubaoWork_browser_proxy','DoubaoWork_proxy','DoubaoLinkRouter' -ErrorAction SilentlyContinue) { throw '检测到豆包工作正在运行，请先完全退出（含系统托盘图标）后再升级/卸载' }"
+  ],
   "uninstaller": {
     "script": [
+      "$appRoot = Split-Path -Parent $dir; foreach ($t in @((Join-Path $appRoot 'update'), (Join-Path $persist_dir 'data\\localappdata-DoubaoWork\\User Data\\update\\update_download'))) { if (Test-Path -LiteralPath $t) { try { $acl = Get-Acl -LiteralPath $t; @($acl.Access) | Where-Object { $_.AccessControlType -eq 'Deny' } | ForEach-Object { $acl.RemoveAccessRule($_) | Out-Null }; Set-Acl -LiteralPath $t -AclObject $acl } catch { }; try { (Get-Item -LiteralPath $t -Force).Attributes = 'Normal' } catch { }; try { Remove-Item -LiteralPath $t -Recurse -Force -ErrorAction Stop } catch { } } }",
       "$link = Join-Path $env:LOCALAPPDATA 'DoubaoWork'; $cur = Get-Item -LiteralPath $link -Force -ErrorAction SilentlyContinue; if ($cur -and $cur.LinkType -and ((@($cur.Target) -join '') -eq (Join-Path $persist_dir 'data\\localappdata-DoubaoWork'))) { $cur.Delete() }"
     ]
   },
@@ -32,8 +37,9 @@
     "包体是 PE 内嵌 zstd 流 + tar（约 2 GB），pre_install 按 magic 定位并两级解包成绿色程序 DoubaoWork.exe，免安装免管理员。",
     "用户数据已持久化：整个 %LOCALAPPDATA%\\DoubaoWork（含 User Data 登录态/缓存、AI 生成素材、任务数据）建立 Junction 指向 $persist_dir\\data\\localappdata-DoubaoWork；首次安装自动迁移已有数据，升级/重装不丢失。",
     "安装或升级前请先完全退出豆包工作（含托盘图标）；检测到 DoubaoWork 相关进程在运行会中止安装，避免数据迁移时被占用。",
-    "已禁用自动更新（参考 trae 的双保险）：快捷方式带 --disable-upgrade-auto-install 参数（saman 更新器 CheckUpdateAllowed 认这个开关，跳过启动自动装更新），post_install 在程序根与 $persist_dir\\data\\localappdata-DoubaoWork 各放一个空文件 disallow_auto_update.flag（saman 见到该 flag 即不启动更新，放 persist 里升级不丢）。升级请执行 scoop update doubao-work。",
-    "不要用应用内「检查更新 / 升级」：官方 updater 会写回安装目录、绕开 Scoop 版本管理；上述开关只屏蔽自动更新，手动点更新仍可能触发官方 updater。",
+    "自动更新按三层堵死（官方 saman/vulcan 更新器）：① 快捷方式带 --disable-upgrade-auto-install，使 CheckUpdateAllowed 跳过启动时自动装更新；② 程序根与 $persist_dir\\data\\localappdata-DoubaoWork 各放空文件 disallow_auto_update.flag；③ 前两条管不住静默更新链（SilentUpdateBizImpl::OnTimer 约 33 分钟一轮，拉 www.doubao.com/version/upgrade/pull 后先下到 User Data\\update\\update_download、再解包到 <app>\\update，全程不看那两个开关），所以 post_install 用零字节只读占位文件 + 拒绝 Write/Delete 的 ACL 把这两个落盘点占住，使下载与解包必然失败、UPDATE 目录无法再生。",
+    "scoop update doubao-work 可以照常用：scoop 的升级流程是「跑 uninstaller 钩子 → 装新版本目录 → 重指 current」，uninstaller 里先解除 ACL 并删掉两个占位文件，新版本的 post_install 再自动恢复锁定，全程不碰这两个落盘点以外的目录。前提是完全退出豆包工作（pre_uninstall/pre_install 都会检测进程并中止；upgrade 会先删 LOCALAPPDATA 的 junction，应用在跑时升级会把数据目录拆散）。scoop uninstall 同理；scoop cleanup 认不出隐藏占位文件，不会报错。真要手工解锁：两个占位文件各执行 icacls <路径> /remove:d %USERNAME% 再删掉；手工改这棵目录务必走 F: 真实路径，%LOCALAPPDATA%\\DoubaoWork 是 junction，经它删除会报成功但实际不生效。",
+    "不要用应用内「检查更新 / 升级」：官方 updater 会写回安装目录、绕开 Scoop 版本管理；上述锁定生效后应用内点更新只会失败，属正常现象。",
     "版本号用官方构建号（如 2041009 = 2.41.9）；checkver 走官方 landpage_click 接口（POST，豆包工作专用 NwGQs token），从返回的离线包直链里同时取版本与下载地址，版本源与下载源同源。",
     "下载源是 bilibili 渠道豆包工作离线包（NwGQs token，官网「立即下载」同源官方 CDN），包内程序与其它渠道一致；若要换渠道可改 checkver.body 里的 surl_token（如 F2KHe 本地任务、NW5Kp 弹窗等，均为 doubao_work_desktop 离线包）。"
   ],
