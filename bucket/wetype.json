@@ -4,8 +4,10 @@
     "homepage": "https://z.weixin.qq.com/",
     "license": "Freeware",
     "notes": [
-        "这是系统安装器，不是绿色便携版。",
-        "安装器会安装到系统目录，可能触发 UAC。"
+        "系统级安装器：装到 C:\\Program Files\\Tencent\\WeType 并注册 WeType Management Service，需要管理员权限。",
+        "卸载会先自动停服务、杀 wetype_* 进程，过程会短暂中断中文输入。",
+        "卸载向导需要手动点击：该卸载器没有可用的静默开关（实测 /s 无动作、/S 会删掉卸载器本体）。",
+        "上游可能用同一版本号重发安装包，导致 hash 校验失败；遇到就重新算 sha256 并更新清单。"
     ],
     "architecture": {
         "64bit": {
@@ -20,31 +22,55 @@
     "installer": {
         "script": [
             "$installer = \"$dir\\WeTypeSetup.exe\"",
-            "$arguments = '/s'",
-            "",
             "$identity = [Security.Principal.WindowsIdentity]::GetCurrent()",
             "$principal = [Security.Principal.WindowsPrincipal]::new($identity)",
-            "$isAdmin = $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)",
-            "",
-            "if (-not $isAdmin) {",
-            "    error '微信输入法是系统级输入法安装器，需要管理员权限。请右键以管理员身份打开 PowerShell / Windows Terminal 后重新执行：scoop install wetype'",
+            "if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {",
+            "    error '微信输入法是系统级安装器，需要管理员权限。请右键以管理员身份打开 PowerShell / Windows Terminal 后执行：scoop install wetype'",
             "    exit 1",
             "}",
-            "",
-            "$process = Start-Process -FilePath $installer -ArgumentList $arguments -Wait -PassThru",
-            "",
+            "$process = Start-Process -FilePath $installer -ArgumentList '/s' -Wait -PassThru",
             "if ($null -ne $process.ExitCode -and $process.ExitCode -ne 0) {",
             "    error \"微信输入法安装失败，退出码：$($process.ExitCode)\"",
             "    exit $process.ExitCode",
             "}"
         ]
     },
+    "post_install": [
+        "$svc = Get-Service -Name 'WeType Management Service' -ErrorAction SilentlyContinue",
+        "if (-not $svc) {",
+        "    error '安装结束了，但没有注册 WeType Management Service，安装可能未生效。'",
+        "    exit 1",
+        "}",
+        "Write-Host \"WeType Management Service: $($svc.Status)\""
+    ],
+    "pre_uninstall": [
+        "$identity = [Security.Principal.WindowsIdentity]::GetCurrent()",
+        "$principal = [Security.Principal.WindowsPrincipal]::new($identity)",
+        "if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {",
+        "    error '卸载系统级输入法需要管理员权限，请右键以管理员身份打开 PowerShell 后重试。'",
+        "    exit 1",
+        "}",
+        "$svc = Get-Service -Name 'WeType Management Service' -ErrorAction SilentlyContinue",
+        "if ($svc -and $svc.Status -eq 'Running') { Stop-Service -Name 'WeType Management Service' -Force -ErrorAction SilentlyContinue }",
+        "Get-Process -Name 'wetype_*' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue",
+        "Start-Sleep -Seconds 2"
+    ],
     "uninstaller": {
         "script": [
-            "$app = Get-ItemProperty 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*', 'HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*' -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -eq '微信输入法' } | Select-Object -First 1",
-            "if (-not $app) { error '没有找到微信输入法卸载信息。'; exit 1 }",
-            "$uninstaller = $app.UninstallString.Trim('\"')",
-            "Start-Process -FilePath $uninstaller -Wait"
+            "$app = Get-ItemProperty 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*', 'HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*', 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*' -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -like '*微信输入法*' -or $_.UninstallString -like '*WeType*' } | Select-Object -First 1",
+            "if ($app) {",
+            "    $uninstaller = if ($app.QuietUninstallString) { $app.QuietUninstallString } else { $app.UninstallString }",
+            "    if ($uninstaller -match '^\\s*\"([^\"]+)\"\\s*(.*)$') { $exe = $Matches[1]; $rest = $Matches[2] }",
+            "    elseif ($uninstaller -match '^\\s*(\\S+)\\s*(.*)$') { $exe = $Matches[1]; $rest = $Matches[2] }",
+            "    else { error \"无法解析卸载命令：$uninstaller\"; exit 1 }",
+            "    if (-not (Test-Path $exe)) { error \"卸载程序不存在：$exe\"; exit 1 }",
+            "    Write-Host '即将弹出卸载向导，请按提示点完成。' -ForegroundColor Yellow",
+            "    Start-Process -FilePath $exe -ArgumentList $rest -Wait",
+            "} elseif (Test-Path 'C:\\Program Files\\Tencent\\WeType') {",
+            "    Write-Host '注册表里没有卸载信息，但 Program Files 下有残留目录，需要手动删除：C:\\Program Files\\Tencent\\WeType' -ForegroundColor Yellow",
+            "} else {",
+            "    Write-Host '系统里已经没有微信输入法的安装，跳过系统卸载。'",
+            "}"
         ]
     },
     "checkver": {

@@ -5,28 +5,41 @@
     "license": "AGPL-3.0-only",
     "architecture": {
         "64bit": {
-            "url": "https://download.zotero.org/client/release/10.0.11/Zotero-10.0.11_win-x64.zip",
-            "hash": "5b2c40f7a4ef2d7c5d922e5ad494555756c79cc29d31ad698374fb0e7e9fd728"
+            "url": "https://download.zotero.org/client/release/10.0.11/Zotero-10.0.11_x64_setup.exe#/dl.7z",
+            "hash": "177cb20f844fb76ddd7d2cf83bbd7dc9c9919eddbef49d34eddde1c1f51bb25d"
         },
         "32bit": {
-            "url": "https://download.zotero.org/client/release/10.0.11/Zotero-10.0.11_win32.zip",
-            "hash": "03a93702de0cf9d52fe3f45286e8311fce5d24b1b12c509b784a9fc358de2468"
+            "url": "https://download.zotero.org/client/release/10.0.11/Zotero-10.0.11_win32_setup.exe#/dl.7z",
+            "hash": "f79b489dc8180d186e5629b0b41ba5f69351c47f6c55fd7a1cbc3c17ba577191"
         },
         "arm64": {
-            "url": "https://download.zotero.org/client/release/10.0.11/Zotero-10.0.11_win-arm64.zip",
-            "hash": "f0d459425f64b7aa1226bde4916ce0f2f4c6838f440951afc59cbd3492593c65"
+            "url": "https://download.zotero.org/client/release/10.0.11/Zotero-10.0.11_arm64_setup.exe#/dl.7z",
+            "hash": "2fd06811f3d35db150665af1713ecaa3be959d03cf804c833f125fc0cecdff73"
         }
     },
-    "pre_install": [
-        "$subdir = Get-ChildItem -Path $dir -Directory | Select-Object -First 1",
-        "if ($subdir) { Move-Item -Path \"$($subdir.FullName)\\*\" -Destination $dir -Force }"
-    ],
+    "extract_dir": "core",
     "bin": "zotero.exe",
     "shortcuts": [
         [
             "zotero.exe",
             "Zotero"
         ]
+    ],
+    "post_install": [
+        "$scriptsDir = \"$bucketsdir\\extras\\scripts\"",
+        "Get-ChildItem \"$scriptsDir\\zotero\\*.ps1\" | ForEach-Object {",
+        "    $content = Get-Content $_",
+        "    $content = $content.Replace('REPLACE_HERE', $dir)",
+        "    if ($global) { $content = $content.Replace('HKCU', 'HKLM') }",
+        "    Set-Content \"$dir\\$($_.Name)\" $content -Encoding 'utf8' -Force",
+        "}"
+    ],
+    "pre_uninstall": [
+        "if ($cmd -eq 'uninstall') {",
+        "    Write-Host 'Unregistering the ''zotero://'' URL protocol...'",
+        "    Remove-Item 'HKCU:\\SOFTWARE\\Classes\\zotero', 'HKLM:\\SOFTWARE\\Classes\\zotero' -ErrorAction 'SilentlyContinue' -Recurse -Force",
+        "    Write-Host 'Done!'",
+        "}"
     ],
     "checkver": {
         "script": [
@@ -38,13 +51,13 @@
     "autoupdate": {
         "architecture": {
             "64bit": {
-                "url": "https://download.zotero.org/client/release/$version/Zotero-$version_win-x64.zip"
+                "url": "https://download.zotero.org/client/release/$version/Zotero-$version_x64_setup.exe#/dl.7z"
             },
             "32bit": {
-                "url": "https://download.zotero.org/client/release/$version/Zotero-$version_win32.zip"
+                "url": "https://download.zotero.org/client/release/$version/Zotero-$version_win32_setup.exe#/dl.7z"
             },
             "arm64": {
-                "url": "https://download.zotero.org/client/release/$version/Zotero-$version_win-arm64.zip"
+                "url": "https://download.zotero.org/client/release/$version/Zotero-$version_arm64_setup.exe#/dl.7z"
             }
         }
     }

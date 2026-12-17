@@ -1,0 +1,68 @@
+{
+    "##": "上游未提供校验和文件，GitHub Release 也没有 sha256 digest；hash 为下载资产后本地计算，autoupdate 使用 download 兜底。",
+    "version": "2.304",
+    "description": "JetBrains Mono NL 编程等宽字体（无连字版，安装到当前用户字体目录）。",
+    "homepage": "https://www.jetbrains.com/lp/mono/",
+    "license": "OFL-1.1",
+    "url": "https://github.com/JetBrains/JetBrainsMono/releases/download/v2.304/JetBrainsMono-2.304.zip",
+    "hash": "6f6376c6ed2960ea8a963cd7387ec9d76e3f629125bc33d1fdcd7eb7012f7bbf",
+    "installer": {
+        "script": [
+            "$fontDir = Join-Path $env:LOCALAPPDATA 'Microsoft\\Windows\\Fonts'",
+            "$regPath = 'HKCU:\\Software\\Microsoft\\Windows NT\\CurrentVersion\\Fonts'",
+            "New-Item -ItemType Directory -Force -Path $fontDir | Out-Null",
+            "if (-not (Test-Path $regPath)) { New-Item -Path $regPath -Force | Out-Null }",
+            "if (-not ('ScoopFontHelper.Fonts' -as [type])) { Add-Type -Namespace ScoopFontHelper -Name Fonts -MemberDefinition '[DllImport(\"gdi32.dll\", CharSet = CharSet.Unicode)] public static extern int AddFontResourceW(string lpFileName); [DllImport(\"gdi32.dll\", CharSet = CharSet.Unicode)] public static extern bool RemoveFontResourceW(string lpFileName); [DllImport(\"user32.dll\", CharSet = CharSet.Unicode)] public static extern IntPtr SendMessageTimeoutW(IntPtr hWnd, uint Msg, UIntPtr wParam, IntPtr lParam, uint fuFlags, uint uTimeout, out UIntPtr lpdwResult); public static void BroadcastFontChange() { UIntPtr result; SendMessageTimeoutW((IntPtr)0xffff, 0x001D, UIntPtr.Zero, IntPtr.Zero, 0x0002, 1000, out result); }' }",
+            "$family = 'JetBrains Mono NL'",
+            "$prefix = 'JetBrainsMonoNL-'",
+            "Get-ChildItem -Path (Join-Path $dir 'fonts\\ttf') -Filter 'JetBrainsMonoNL-*.ttf' -File | ForEach-Object {",
+            "    $style = $_.BaseName.Substring($prefix.Length)",
+            "    $italic = $style.EndsWith('Italic')",
+            "    $base = if ($italic) { $style.Substring(0, $style.Length - 6) } else { $style }",
+            "    $parts = @($family)",
+            "    if ($base -and $base -ne 'Regular') { $parts += $base }",
+            "    if ($italic) { $parts += 'Italic' }",
+            "    $label = ($parts -join ' ') + ' (TrueType)'",
+            "    $target = Join-Path $fontDir $_.Name",
+            "    Copy-Item -LiteralPath $_.FullName -Destination $target -Force",
+            "    New-ItemProperty -Path $regPath -Name $label -Value $target -PropertyType String -Force | Out-Null",
+            "    [ScoopFontHelper.Fonts]::AddFontResourceW($target) | Out-Null",
+            "}",
+            "[ScoopFontHelper.Fonts]::BroadcastFontChange()"
+        ]
+    },
+    "uninstaller": {
+        "script": [
+            "$fontDir = Join-Path $env:LOCALAPPDATA 'Microsoft\\Windows\\Fonts'",
+            "$regPath = 'HKCU:\\Software\\Microsoft\\Windows NT\\CurrentVersion\\Fonts'",
+            "if (-not ('ScoopFontHelper.Fonts' -as [type])) { Add-Type -Namespace ScoopFontHelper -Name Fonts -MemberDefinition '[DllImport(\"gdi32.dll\", CharSet = CharSet.Unicode)] public static extern int AddFontResourceW(string lpFileName); [DllImport(\"gdi32.dll\", CharSet = CharSet.Unicode)] public static extern bool RemoveFontResourceW(string lpFileName); [DllImport(\"user32.dll\", CharSet = CharSet.Unicode)] public static extern IntPtr SendMessageTimeoutW(IntPtr hWnd, uint Msg, UIntPtr wParam, IntPtr lParam, uint fuFlags, uint uTimeout, out UIntPtr lpdwResult); public static void BroadcastFontChange() { UIntPtr result; SendMessageTimeoutW((IntPtr)0xffff, 0x001D, UIntPtr.Zero, IntPtr.Zero, 0x0002, 1000, out result); }' }",
+            "$family = 'JetBrains Mono NL'",
+            "$prefix = 'JetBrainsMonoNL-'",
+            "Get-ChildItem -Path (Join-Path $dir 'fonts\\ttf') -Filter 'JetBrainsMonoNL-*.ttf' -File -ErrorAction SilentlyContinue | ForEach-Object {",
+            "    $style = $_.BaseName.Substring($prefix.Length)",
+            "    $italic = $style.EndsWith('Italic')",
+            "    $base = if ($italic) { $style.Substring(0, $style.Length - 6) } else { $style }",
+            "    $parts = @($family)",
+            "    if ($base -and $base -ne 'Regular') { $parts += $base }",
+            "    if ($italic) { $parts += 'Italic' }",
+            "    $label = ($parts -join ' ') + ' (TrueType)'",
+            "    $target = Join-Path $fontDir $_.Name",
+            "    if (Test-Path -LiteralPath $target) {",
+            "        [ScoopFontHelper.Fonts]::RemoveFontResourceW($target) | Out-Null",
+            "        Remove-Item -LiteralPath $target -Force -ErrorAction SilentlyContinue",
+            "    }",
+            "    if (Test-Path $regPath) { Remove-ItemProperty -Path $regPath -Name $label -ErrorAction SilentlyContinue }",
+            "}",
+            "[ScoopFontHelper.Fonts]::BroadcastFontChange()"
+        ]
+    },
+    "checkver": {
+        "github": "https://github.com/JetBrains/JetBrainsMono"
+    },
+    "autoupdate": {
+        "url": "https://github.com/JetBrains/JetBrainsMono/releases/download/v$version/JetBrainsMono-$version.zip",
+        "hash": {
+            "mode": "download"
+        }
+    }
+}

@@ -1,0 +1,90 @@
+{
+    "version": "c36e37bca6ebf620bad036b739d5fa7b81a00491",
+    "description": "Recolors Windows 11 folder resources while preserving folder content thumbnails.",
+    "homepage": "https://github.com/TriptoAfsin/win-11-folder-colors",
+    "license": "MIT",
+    "depends": [
+        "versions/python312",
+        "extras/resource-hacker"
+    ],
+    "url": "https://github.com/TriptoAfsin/win-11-folder-colors/archive/c36e37bca6ebf620bad036b739d5fa7b81a00491.zip",
+    "hash": "f09bd9ab16853126a37e92246d83193fc3de39f1170c81ee73e156b210ae9e00",
+    "extract_dir": "win-11-folder-colors-c36e37bca6ebf620bad036b739d5fa7b81a00491",
+    "installer": {
+        "script": [
+            "$ErrorActionPreference = 'Stop'",
+            "$pythonRoot = \"$(appdir python312)\\current\"",
+            "$pythonExe = Join-Path $pythonRoot 'python.exe'",
+            "if (-not (Test-Path -LiteralPath $pythonExe -PathType Leaf)) { abort 'Scoop Python 3.12 was not found.' }",
+            "$resourceHackerRoot = \"$(appdir resource-hacker)\\current\"",
+            "if (-not (Test-Path -LiteralPath (Join-Path $resourceHackerRoot 'ResourceHacker.exe') -PathType Leaf)) { abort 'Scoop Resource Hacker dependency was not found.' }",
+            "$runtimeLink = Join-Path $dir 'python'",
+            "if (Test-Path -LiteralPath $runtimeLink) { Remove-Item -LiteralPath $runtimeLink -Force }",
+            "New-Item -ItemType Junction -Path $runtimeLink -Target $pythonRoot | Out-Null",
+            "$rhParent = Join-Path $dir 'tools'",
+            "New-Item -ItemType Directory -Path $rhParent -Force | Out-Null",
+            "$rhLink = Join-Path $rhParent 'ResourceHacker'",
+            "if (Test-Path -LiteralPath $rhLink) { Remove-Item -LiteralPath $rhLink -Force }",
+            "New-Item -ItemType Junction -Path $rhLink -Target $resourceHackerRoot | Out-Null",
+            "$pythonLibs = Join-Path $dir 'python-libs'",
+            "New-Item -ItemType Directory -Path $pythonLibs -Force | Out-Null",
+            "& $pythonExe -m pip install --disable-pip-version-check --no-warn-script-location --no-cache-dir --only-binary=:all: --target $pythonLibs -r (Join-Path $dir 'requirements.txt')",
+            "if ($LASTEXITCODE -ne 0) { abort \"Folder Colors dependency installation failed with exit code $LASTEXITCODE.\" }",
+            "$pythonScript = Join-Path $dir 'folder_colors.py'\n$pythonSource = [IO.File]::ReadAllText($pythonScript)\nif ($pythonSource -notmatch '(?m)^import sys\\r?$') { abort 'Could not find the Python import section in folder_colors.py.' }\nif ($pythonSource -notmatch [regex]::Escape(\"'python-libs'\")) {\n  $pythonSource = [regex]::Replace($pythonSource, '(?m)^import sys\\r?$', \"import sys`r`nsys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'python-libs'))\", 1)\n}\nSet-Content -LiteralPath $pythonScript -Value $pythonSource -Encoding UTF8",
+            "$pythonSource = [IO.File]::ReadAllText($pythonScript)",
+            "$pythonAnchor = 'HERE = os.path.dirname(os.path.abspath(__file__))'",
+            "if (-not $pythonSource.Contains($pythonAnchor)) { abort 'Could not locate the folder_colors.py dependency path insertion point.' }",
+            "if (-not $pythonSource.Contains(\"'python-libs'\")) { $pythonSource = $pythonSource.Replace($pythonAnchor, \"$pythonAnchor`nsys.path.insert(0, os.path.join(HERE, 'python-libs'))\") }",
+            "Set-Content -LiteralPath $pythonScript -Value $pythonSource -Encoding UTF8",
+            "$applyScript = Join-Path $dir 'apply.ps1'",
+            "$applySource = [IO.File]::ReadAllText($applyScript)",
+            "$oldPythonCall = \"& python (Join-Path `$here 'folder_colors.py')\"",
+            "$newPythonCall = \"& (Join-Path `$here 'python\\python.exe') (Join-Path `$here 'folder_colors.py')\"",
+            "if (-not $applySource.Contains($oldPythonCall)) { abort 'Could not locate apply.ps1 Python invocation.' }",
+            "$applySource = $applySource.Replace($oldPythonCall, $newPythonCall)",
+            "Set-Content -LiteralPath $applyScript -Value $applySource -Encoding UTF8",
+            "$shortcutRoot = Join-Path ([Environment]::GetFolderPath('StartMenu')) 'Programs\\Scoop Apps'",
+            "New-Item -ItemType Directory -Path $shortcutRoot -Force | Out-Null",
+            "$powershell = Join-Path $env:WINDIR 'System32\\WindowsPowerShell\\v1.0\\powershell.exe'",
+            "$shell = New-Object -ComObject WScript.Shell",
+            "try {",
+            "  $applyLink = $shell.CreateShortcut((Join-Path $shortcutRoot 'Win 11 Folder Colors.lnk'))",
+            "  $applyLink.TargetPath = $powershell",
+            "  $applyLink.Arguments = \"-NoProfile -ExecutionPolicy Bypass -File `\"$dir\\apply.ps1`\"\"",
+            "  $applyLink.WorkingDirectory = $dir",
+            "  $applyLink.Save()",
+            "  $restoreLink = $shell.CreateShortcut((Join-Path $shortcutRoot 'Restore Win 11 Folder Colors.lnk'))",
+            "  $restoreLink.TargetPath = $powershell",
+            "  $restoreLink.Arguments = \"-NoProfile -ExecutionPolicy Bypass -File `\"$dir\\apply.ps1`\" yellow\"",
+            "  $restoreLink.WorkingDirectory = $dir",
+            "  $restoreLink.Save()",
+            "} finally { [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($shell) }"
+        ]
+    },
+    "uninstaller": {
+        "script": [
+            "$shortcutRoot = Join-Path ([Environment]::GetFolderPath('StartMenu')) 'Programs\\Scoop Apps'",
+            "Remove-Item -LiteralPath (Join-Path $shortcutRoot 'Win 11 Folder Colors.lnk') -Force -ErrorAction SilentlyContinue",
+            "Remove-Item -LiteralPath (Join-Path $shortcutRoot 'Restore Win 11 Folder Colors.lnk') -Force -ErrorAction SilentlyContinue"
+        ]
+    },
+    "persist": [
+        "backup",
+        "state.json"
+    ],
+    "checkver": {
+        "url": "https://api.github.com/repos/TriptoAfsin/win-11-folder-colors/commits/main",
+        "regex": "\"sha\"\\s*:\\s*\"(?<version>[a-f0-9]{40})\""
+    },
+    "autoupdate": {
+        "url": "https://github.com/TriptoAfsin/win-11-folder-colors/archive/$version.zip",
+        "hash": {
+            "mode": "download"
+        }
+    },
+    "notes": "Applying a color replaces the protected Windows imageres.dll.mun and restarts Explorer; run Restore before uninstalling.",
+    "pre_install": [
+        "New-Item -ItemType Directory -Path (Join-Path $dir 'backup') -Force | Out-Null",
+        "Set-Content -LiteralPath (Join-Path $dir 'state.json') -Value '{\"color\":\"yellow\",\"patchedHash\":\"\",\"appliedAt\":\"\"}' -Encoding UTF8"
+    ]
+}

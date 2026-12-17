@@ -1,0 +1,55 @@
+{
+    "version": "1.1.0",
+    "description": "Design custom folder icons with colours, gradients, image covers, light, shadow and PNG emblems.",
+    "homepage": "https://github.com/cleitinhodev/dosye",
+    "license": "GPL-3.0-or-later",
+    "depends": [
+        "versions/python312"
+    ],
+    "url": "https://github.com/cleitinhodev/dosye/archive/refs/tags/v1.1.0.zip",
+    "hash": "0a6ae54b5c57d8147b3594b606ac93eb5762d239e1da0d0b554377c2d9f70890",
+    "extract_dir": "dosye-1.1.0",
+    "installer": {
+        "script": [
+            "$ErrorActionPreference = 'Stop'",
+            "$pythonRoot = \"$(appdir python312)\\current\"",
+            "$pythonExe = Join-Path $pythonRoot 'python.exe'",
+            "if (-not (Test-Path -LiteralPath $pythonExe -PathType Leaf)) { abort 'Scoop Python 3.12 was not found.' }",
+            "$site = Join-Path $dir 'site-packages'",
+            "New-Item -ItemType Directory -Path $site -Force | Out-Null",
+            "& $pythonExe -m pip install --disable-pip-version-check --no-warn-script-location --no-cache-dir --only-binary=:all: --target $site -r (Join-Path $dir 'requirements.txt')",
+            "if ($LASTEXITCODE -ne 0) { abort \"Dosye dependency installation failed with exit code $LASTEXITCODE.\" }",
+            "Copy-Item -LiteralPath (Join-Path $dir 'src\\dosye') -Destination (Join-Path $site 'dosye') -Recurse -Force",
+            "$launcher = @'\nimport os\nimport sys\nsys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'site-packages'))\nos.environ['APPDATA'] = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'appdata')\nfrom dosye.app import main\nif __name__ == '__main__':\n    raise SystemExit(main())\n'@",
+            "Set-Content -LiteralPath (Join-Path $dir 'Dosye.py') -Value $launcher -Encoding UTF8",
+            "$runtimeLink = Join-Path $dir 'python'",
+            "if (Test-Path -LiteralPath $runtimeLink) { Remove-Item -LiteralPath $runtimeLink -Force }",
+            "New-Item -ItemType Junction -Path $runtimeLink -Target $pythonRoot | Out-Null"
+        ]
+    },
+    "shortcuts": [
+        [
+            "python\\pythonw.exe",
+            "Dosye",
+            "$dir\\Dosye.py"
+        ]
+    ],
+    "checkver": {
+        "url": "https://api.github.com/repos/cleitinhodev/dosye/releases/latest",
+        "jsonpath": "$.tag_name",
+        "regex": "^v(?<version>[\\d.]+)$"
+    },
+    "autoupdate": {
+        "url": "https://github.com/cleitinhodev/dosye/archive/refs/tags/v$version.zip",
+        "hash": {
+            "mode": "download"
+        }
+    },
+    "notes": "Uses the documented Python source build; the upstream Windows one-file EXE is not used.",
+    "persist": [
+        "appdata"
+    ],
+    "pre_install": [
+        "New-Item -ItemType Directory -Path (Join-Path $dir 'appdata') -Force | Out-Null"
+    ]
+}
