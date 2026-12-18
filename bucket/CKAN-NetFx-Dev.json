@@ -1,0 +1,90 @@
+{
+    "version": "1.36.5.26274",
+    "description": "Development builds of CKAN (Comprehensive Kerbal Archive Network): mod manager for Kerbal Space Program. Finds, installs, updates and removes mods with their dependencies; GUI and command line. Small build for .NET Framework 4.8.1 (also runs on Mono).",
+    "homepage": "https://github.com/KSP-CKAN/CKAN",
+    "license": {
+        "identifier": "MIT",
+        "url": "https://github.com/KSP-CKAN/CKAN/blob/HEAD/LICENSE.md"
+    },
+    "notes": [
+        "Development channel: unstable builds. Back up %LOCALAPPDATA%\\CKAN and the game CKAN folder before switching.",
+        "All CKAN variants share settings and mod state. Only one variant may be installed.",
+        "S3 downloads are rolling files: a newer build can cause a hash mismatch until the manifest updates. Never bypass it.",
+        "",
+        "Small build for .NET Framework 4.8.1 (ckan.exe, the one upstream ships for Mono), without the dark theme.",
+        "Windows 11 22H2 and later include .NET Framework 4.8.1; elsewhere, if CKAN does not start: scoop install -g gesu/NetFx-4",
+        "",
+        "Update CKAN with 'scoop update CKAN-NetFx-Dev': on the first start CKAN asks whether to check for its own updates",
+        "on launch; answer No. Its updater replaces the exe in the app folder behind Scoop's back.",
+        "",
+        "CKAN keeps its settings, the list of game instances and the download cache (it can grow to gigabytes)",
+        "in %LOCALAPPDATA%\\CKAN, and each game's list of installed mods in the CKAN folder inside the game folder.",
+        "'scoop uninstall -p' deletes neither. The cache folder and its size limit can be changed in CKAN's settings.",
+        "",
+        "Mod changes fail while the game runs: Windows locks the mods' DLLs. Close KSP first.",
+        "",
+        "CKAN refuses to start with administrator rights (an elevated shell, or any program when UAC is off).",
+        "The second shortcut, 'CKAN Dev (.NET Framework, --asroot)', starts it with --asroot, which skips that check. Files CKAN",
+        "then writes into the game folder belong to Administrators, so a non-elevated CKAN or KSP may not change them.",
+        "",
+        "ckan:// links: on the first start CKAN offers to register them for all users, which needs admin rights (UAC).",
+        "'scoop uninstall CKAN-NetFx-Dev' removes them if they point to this copy (from an elevated shell, if they were registered for all users).",
+        "",
+        "Play-KSP.cmd (a command on the PATH) starts KSP through Steam and waits until it exits, so both Steam and CKAN",
+        "count the play time. In CKAN: Play -> Edit command lines..., add the line: Play-KSP.cmd"
+    ],
+    "suggest": {
+        ".NET Framework 4.8.1": "gesu/NetFx-4"
+    },
+    "url": "https://ksp-ckan.s3-us-west-2.amazonaws.com/ckan.exe?scoop-version=1.36.5.26274",
+    "hash": "020256d778bc32bdc822620f226f793d2135ec545778e71b5329d9c0b1316e7b",
+    "pre_install": [
+        "# All variants share the ckan shim, Play-KSP.cmd and user data.",
+        "foreach ($other in 'CKAN', 'CKAN-NetFx', 'CKAN-Dev', 'ksp-ckan') {",
+        "  if (installed $other) { error \"$app conflicts with $other. Run 'scoop uninstall $other' first; CKAN data stays. Remove this failed install with 'scoop uninstall $app' or install again.\"; throw \"Conflicting CKAN package\" }",
+        "}",
+        "$actual = [Diagnostics.FileVersionInfo]::GetVersionInfo((Join-Path $dir 'ckan.exe')).FileVersion",
+        "if ($actual -ne $version) { error \"CKAN dev metadata and binary disagree: expected $version, got $actual. Run scoop update and retry; do not bypass the hash check.\"; break }",
+        "",
+        "# Play-KSP.cmd: starts KSP through Steam and waits for it, so both Steam and CKAN count play time (see the package page).",
+        "$source = Join-Path (Find-BucketDirectory -Name $bucket -Root) 'scripts\\ckan\\Play-KSP.cmd'",
+        "if (!(Test-Path -LiteralPath $source)) { error \"Play-KSP.cmd is missing from the bucket: run 'scoop update' and install again.\"; break }",
+        "Copy-Item -LiteralPath $source -Destination $dir -Force"
+    ],
+    "bin": [
+        "ckan.exe",
+        "Play-KSP.cmd"
+    ],
+    "shortcuts": [
+        [
+            "ckan.exe",
+            "CKAN Dev (.NET Framework)"
+        ],
+        [
+            "ckan.exe",
+            "CKAN Dev (.NET Framework, --asroot)",
+            "--asroot"
+        ]
+    ],
+    "uninstaller": {
+        "script": [
+            "if ($cmd -ne 'uninstall') { return }",
+            "# CKAN registers ckan:// in HKCR, which lands in HKLM unless the key already exists for the current user.",
+            "# Remove it only if it points to this package's folder.",
+            "$appRoot = (Split-Path $dir) + '\\'",
+            "foreach ($key in 'HKCU:\\Software\\Classes\\ckan', 'HKLM:\\Software\\Classes\\ckan') {",
+            "  $command = (Get-ItemProperty \"$key\\shell\\open\\command\" -ErrorAction SilentlyContinue).'(default)'",
+            "  if (!$command -or ($command.IndexOf($appRoot, [StringComparison]::OrdinalIgnoreCase) -lt 0)) { continue }",
+            "  try { Remove-Item $key -Recurse -Force -ErrorAction Stop }",
+            "  catch { warn \"Could not remove the ckan:// link handler ($($key -replace ':', '')): run 'reg delete $($key -replace ':', '') /f' from an elevated shell.\" }",
+            "}"
+        ]
+    },
+    "checkver": {
+        "url": "https://ksp-ckan.s3-us-west-2.amazonaws.com/version.json",
+        "regex": "\"version\"\\s*:\\s*\"v?([\\d.]+)\""
+    },
+    "autoupdate": {
+        "url": "https://ksp-ckan.s3-us-west-2.amazonaws.com/ckan.exe?scoop-version=$version"
+    }
+}

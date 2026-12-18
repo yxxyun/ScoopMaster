@@ -1,39 +1,56 @@
 {
+    "$schema": "https://raw.githubusercontent.com/ScoopInstaller/Scoop/master/schema.json",
     "version": "0.1.936-beta",
-    "description": "Local UI to run and train LLMs and diffusion models",
+    "description": "Desktop app for running, fine-tuning, and serving local LLMs and diffusion models, including GGUF and MLX.",
     "homepage": "https://unsloth.ai/",
     "license": "AGPL-3.0-only",
-    "notes": "First launch sets up the Unsloth environment (Python, uv, PyTorch, models) under $env:USERPROFILE\\.unsloth\\studio and may download several GB.",
     "architecture": {
         "64bit": {
-            "url": "https://github.com/unslothai/unsloth/releases/download/v0.1.936-beta/Unsloth-Desktop-Windows-x64.exe#/dl.7z",
-            "hash": "37459b49399ba45d18c4f5ab9a1559ce6c3f33fb15f1862b81edce31ee3c7fe1"
+            "url": "https://github.com/unslothai/unsloth/releases/download/v0.1.936-beta/Unsloth-Desktop-Windows.exe",
+            "hash": "57fa8ad3e123299a6a3d4179206ed0c3e26b53889d66a9c6008fbf0abcadd0af"
         },
         "arm64": {
-            "url": "https://github.com/unslothai/unsloth/releases/download/v0.1.936-beta/Unsloth-Desktop-Windows-ARM64.exe#/dl.7z",
+            "url": "https://github.com/unslothai/unsloth/releases/download/v0.1.936-beta/Unsloth-Desktop-Windows-ARM64.exe",
             "hash": "18ce4a0b0fd4e7223489c53845340658f245d28ad0bb04a898d3d6b78082342b"
         }
     },
-    "post_install": "Remove-Item \"$dir\\`$PLUGINSDIR\", \"$dir\\`$TEMP\", \"$dir\\uninstall.exe\" -Force -Recurse -ErrorAction SilentlyContinue",
-    "bin": "unsloth-studio.exe",
-    "shortcuts": [
-        [
-            "unsloth-studio.exe",
-            "Unsloth Studio"
+    "installer": {
+        "args": [
+            "/S",
+            "/D=$dir"
         ]
-    ],
+    },
+    "uninstaller": {
+        "script": [
+            "$uninstaller = Join-Path $dir 'uninstall.exe'",
+            "if (-not (Test-Path -LiteralPath $uninstaller -PathType Leaf)) { throw 'Unsloth Tauri NSIS uninstaller was not found in the Scoop version directory.' }",
+            "$process = Start-Process -FilePath $uninstaller -ArgumentList '/S' -WorkingDirectory $dir -Wait -PassThru",
+            "if ($process.ExitCode -ne 0) { throw ('Unsloth uninstaller exited with code {0}.' -f $process.ExitCode) }"
+        ]
+    },
     "checkver": {
-        "url": "https://api.github.com/repos/unslothai/unsloth/releases?per_page=10",
-        "regex": "\"tag_name\"\\s*:\\s*\"v(\\d+(?:\\.\\d+)*(?:-[\\w.]+)?)\""
+        "url": "https://api.github.com/repos/unslothai/unsloth/releases/latest",
+        "jsonpath": "$.tag_name",
+        "regex": "^v(?<version>[\\d.]+(?:-[A-Za-z0-9.]+)?)$"
     },
     "autoupdate": {
         "architecture": {
             "64bit": {
-                "url": "https://github.com/unslothai/unsloth/releases/download/v$version/Unsloth-Desktop-Windows-x64.exe#/dl.7z"
+                "url": "https://github.com/unslothai/unsloth/releases/download/v$version/Unsloth-Desktop-Windows.exe"
             },
             "arm64": {
-                "url": "https://github.com/unslothai/unsloth/releases/download/v$version/Unsloth-Desktop-Windows-ARM64.exe#/dl.7z"
+                "url": "https://github.com/unslothai/unsloth/releases/download/v$version/Unsloth-Desktop-Windows-ARM64.exe"
             }
+        },
+        "hash": {
+            "mode": "json",
+            "url": "https://api.github.com/repos/unslothai/unsloth/releases/tags/v$version",
+            "jp": "$.assets[?(@.name == '$basename')].digest"
         }
-    }
+    },
+    "##": "Installer Type: NSIS",
+    "notes": [
+        "Nonportable: runs the official Tauri NSIS current-user installer silently, registers the unsloth:// protocol and Windows shortcuts, and silently bootstraps Microsoft Edge WebView2 Runtime when it is missing.",
+        "The official uninstaller preserves shared models, environments, outputs, and settings under %USERPROFILE%\\.unsloth."
+    ]
 }
