@@ -1,0 +1,59 @@
+{
+    "version": "0.2.1",
+    "description": "Private email client with optional AI writing, rewriting, and conversation summaries",
+    "homepage": "https://openwren.app",
+    "license": "Apache-2.0",
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/VinceGHER/openwren/releases/download/v0.2.1/OpenWren_0.2.1_x64-setup.exe#/setup.exe",
+            "hash": "5317135fe27740f3c90e968b5a7af0ab10617553a9e6b352840e6b9ed820ebf5"
+        }
+    },
+    "pre_install": "if ($dir -match ' ') { error 'OpenWren requires a Scoop installation path without spaces.'; break }",
+    "installer": {
+        "script": [
+            "$ErrorActionPreference = 'Stop'",
+            "$setup = Join-Path $dir 'setup.exe'",
+            "$stagedSetup = Join-Path (Split-Path -Parent $dir) 'openwren-setup.exe'",
+            "Move-Item -LiteralPath $setup -Destination $stagedSetup -Force",
+            "$process = Start-Process -FilePath $stagedSetup -ArgumentList @('/S', \"/D=$dir\") -Wait -PassThru",
+            "if ($process.ExitCode -ne 0) { throw \"OpenWren setup failed with exit code $($process.ExitCode).\" }"
+        ]
+    },
+    "post_install": [
+        "Remove-Item -LiteralPath (Join-Path (Split-Path -Parent $dir) 'openwren-setup.exe') -Force -ErrorAction SilentlyContinue",
+        "Set-Content -LiteralPath (Join-Path $dir '.managed-install') -Value 'scoop' -NoNewline -Encoding ASCII"
+    ],
+    "uninstaller": {
+        "script": [
+            "$ErrorActionPreference = 'Stop'",
+            "$uninstaller = Join-Path $dir 'uninstall.exe'",
+            "if (-not (Test-Path -LiteralPath $uninstaller -PathType Leaf)) { throw 'OpenWren uninstaller is missing; refusing to remove the Scoop app directory.' }",
+            "$process = Start-Process -FilePath $uninstaller -ArgumentList @('/S', \"_?=$dir\") -Wait -PassThru",
+            "if ($process.ExitCode -ne 0) { throw \"OpenWren uninstaller failed with exit code $($process.ExitCode).\" }"
+        ]
+    },
+    "shortcuts": [
+        [
+            "openwren.exe",
+            "OpenWren"
+        ]
+    ],
+    "checkver": {
+        "url": "https://api.github.com/repos/VinceGHER/openwren/releases/latest",
+        "jsonpath": "$.tag_name",
+        "regex": "^v(?<version>[\\d.]+)$"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/VinceGHER/openwren/releases/download/v$version/OpenWren_$version_x64-setup.exe#/setup.exe",
+                "hash": {
+                    "mode": "json",
+                    "url": "https://api.github.com/repos/VinceGHER/openwren/releases/tags/v$version",
+                    "jsonpath": "$.assets[?(@.name == 'OpenWren_$version_x64-setup.exe')].digest"
+                }
+            }
+        }
+    }
+}

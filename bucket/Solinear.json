@@ -1,0 +1,59 @@
+{
+    "version": "0.3.0",
+    "description": "Private-network remote desktop for streaming and controlling Windows and Mac computers",
+    "homepage": "https://www.solinear.stream",
+    "license": "GPL-3.0-only",
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/v7ren/solinear/releases/download/v0.3.0/Solinear-windows.msi#/Solinear-windows.msi_",
+            "hash": "62622fe84e322d16c7c5b95e6979fb9d2cd2cc3827e3505303d1b09996d04e35"
+        }
+    },
+    "pre_install": "if ($dir -match ' ') { error 'Solinear requires a Scoop installation path without spaces.'; break }",
+    "installer": {
+        "script": [
+            "$ErrorActionPreference = 'Stop'",
+            "$msi = Join-Path $dir 'Solinear-windows.msi_'",
+            "if (-not (Test-Path -LiteralPath $msi -PathType Leaf)) { throw 'Solinear Windows MSI was not found in the Scoop app directory.' }",
+            "$log = Join-Path $dir 'install.log'",
+            "$arguments = @('/i', \"`\"$msi`\"\", '/qn', '/norestart', \"INSTALLDIR=$dir\", 'ALLUSERS=1', 'REBOOT=ReallySuppress', '/l*v', \"`\"$log`\"\")",
+            "$process = Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\\msiexec.exe') -ArgumentList $arguments -Wait -PassThru",
+            "if ($process.ExitCode -notin @(0, 3010)) { throw \"Solinear MSI installation failed with exit code $($process.ExitCode). See $log.\" }",
+            "if (-not (Test-Path -LiteralPath (Join-Path $dir 'Solinear.exe') -PathType Leaf)) { throw 'Solinear.exe was not found after MSI installation.' }"
+        ]
+    },
+    "uninstaller": {
+        "script": [
+            "$ErrorActionPreference = 'Stop'",
+            "$uninstallPaths = @('HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*', 'HKLM:\\Software\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*')",
+            "$entry = @(Get-ItemProperty -Path $uninstallPaths -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -match '(?i)^Solinear(?:$|\\s)' -and $_.PSChildName -match '^\\{[0-9A-Fa-f-]{36}\\}$' } | Select-Object -First 1)",
+            "if ($entry.Count -eq 0) { throw 'Solinear MSI uninstall registration was not found; refusing to remove the Scoop app directory.' }",
+            "$productCode = $entry[0].PSChildName",
+            "$process = Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\\msiexec.exe') -ArgumentList @('/x', $productCode, '/qn', '/norestart', 'REBOOT=ReallySuppress') -Wait -PassThru",
+            "if ($process.ExitCode -notin @(0, 3010, 1605)) { throw \"Solinear MSI uninstallation failed with exit code $($process.ExitCode).\" }"
+        ]
+    },
+    "shortcuts": [
+        [
+            "Solinear.exe",
+            "Solinear"
+        ]
+    ],
+    "checkver": {
+        "url": "https://api.github.com/repos/v7ren/solinear/releases/latest",
+        "jsonpath": "$.tag_name",
+        "regex": "^v(?<version>[\\d.]+)$"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/v7ren/solinear/releases/download/v$version/Solinear-windows.msi#/Solinear-windows.msi_",
+                "hash": {
+                    "mode": "json",
+                    "url": "https://api.github.com/repos/v7ren/solinear/releases/tags/v$version",
+                    "jsonpath": "$.assets[?(@.name == 'Solinear-windows.msi')].digest"
+                }
+            }
+        }
+    }
+}

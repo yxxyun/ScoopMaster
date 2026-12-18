@@ -1,22 +1,81 @@
 {
-    "version": "3.0.5",
+    "version": "3.2.0",
+    "description": "Windows Explorer shell extension for calculating file hashes and verifying checksum files on Windows.",
     "homepage": "https://github.com/namazso/OpenHashTab",
-    "description": "A shell extension for conveniently calculating and checking file hashes from file properties. As well as the context menu.",
     "license": "GPL-3.0",
-    "url": "https://github.com/namazso/OpenHashTab/releases/download/v3.0.5/OpenHashTab_setup.exe",
-    "hash": "98fb1f2d230dfa0a26915c5b314881fbb9fa76b9edbb720fdeaca35f3cb35f95",
-    "post_install": [
-        "if (!(is_admin)) { error \"$app requires admin rights to $cmd\"; break }",
-        "Start-Process \"$dir\\OpenHashTab_setup.exe\" -Wait -Verb 'RunAs' -Args @('/VERYSILENT', \"/DIR=$dir\", '/ALLUSERS', '/SUPPRESSMSGBOXES')",
-        "Remove-Item \"$dir\\OpenHashTab_setup.exe\""
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/namazso/OpenHashTab/releases/download/3.2.0/OpenHashTab_User_x64.msi#/setup.msi_",
+            "hash": "1d722dc1f9244ceb6dffa179b75c14e411b86b953ce4ebff4d6c1da06706827e"
+        },
+        "32bit": {
+            "url": "https://github.com/namazso/OpenHashTab/releases/download/3.2.0/OpenHashTab_User_x86.msi#/setup.msi_",
+            "hash": "9ba3d743d4bdd4aca1cd0f86f2602e39799154b9d4acd69d25639fec7e910244"
+        },
+        "arm64": {
+            "url": "https://github.com/namazso/OpenHashTab/releases/download/3.2.0/OpenHashTab_User_ARM64.msi#/setup.msi_",
+            "hash": "179d27684dd62550a82c618ac2ee79bf4be6e827a46450ff559c31137fb78873"
+        }
+    },
+    "installer": {
+        "script": [
+            "$ErrorActionPreference = 'Stop'",
+            "$setup = Get-ChildItem -LiteralPath $dir -File | Where-Object { $_.Name -match '\\.msi_?$' } | Select-Object -First 1",
+            "if ($null -eq $setup) { throw 'OpenHashTab MSI was not found in the Scoop app directory.' }",
+            "$log = Join-Path $dir 'install.log'",
+            "$arguments = @('/i', \"`\"$($setup.FullName)`\"\", '/qn', '/norestart', \"INSTALLDIR=$dir\", \"INSTALLDIR32=$dir\", 'REBOOT=ReallySuppress', '/l*v', \"`\"$log`\"\")",
+            "$process = Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\\msiexec.exe') -ArgumentList $arguments -Wait -PassThru",
+            "if ($process.ExitCode -notin @(0, 3010)) { throw \"OpenHashTab MSI installation failed with exit code $($process.ExitCode). See $log.\" }",
+            "if (-not (Test-Path -LiteralPath (Join-Path $dir 'OpenHashTab.exe') -PathType Leaf)) { throw 'OpenHashTab.exe was not found after MSI installation.' }"
+        ]
+    },
+    "uninstaller": {
+        "script": [
+            "$ErrorActionPreference = 'Stop'",
+            "$entries = @(Get-ItemProperty -Path 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*' -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -eq 'OpenHashTab' -and $_.PSChildName -match '^\\{[0-9A-Fa-f-]{36}\\}$' })",
+            "if ($entries.Count -gt 0) {",
+            "    $productCode = $entries[0].PSChildName",
+            "    $process = Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\\msiexec.exe') -ArgumentList @('/x', $productCode, '/qn', '/norestart', 'REBOOT=ReallySuppress') -Wait -PassThru",
+            "    if ($process.ExitCode -notin @(0, 3010, 1605)) { throw \"OpenHashTab MSI uninstallation failed with exit code $($process.ExitCode).\" }",
+            "}"
+        ]
+    },
+    "shortcuts": [
+        [
+            "OpenHashTab.exe",
+            "OpenHashTab"
+        ]
     ],
-    "pre_uninstall": [
-        "if (!(is_admin)) { error \"$app requires admin rights to $cmd\"; break }",
-        "Start-Process \"$dir\\unins000.exe\" -Wait -Verb 'RunAs' -ArgumentList @('/VERYSILENT', '/FORCECLOSEAPPLICATIONS', '/SUPPRESSMSGBOXES')",
-        "Stop-Process -Name 'explorer' -Force -ErrorAction 'SilentlyContinue'; Start-Sleep -Seconds 2"
-    ],
-    "checkver": "github",
+    "checkver": {
+        "url": "https://github.com/namazso/OpenHashTab/releases/latest",
+        "regex": "/releases/tag/(?<version>[\\d.]+)"
+    },
     "autoupdate": {
-        "url": "https://github.com/namazso/OpenHashTab/releases/download/v$version/OpenHashTab_setup.exe"
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/namazso/OpenHashTab/releases/download/$version/OpenHashTab_User_x64.msi#/setup.msi_",
+                "hash": {
+                    "mode": "json",
+                    "url": "https://api.github.com/repos/namazso/OpenHashTab/releases/tags/$version",
+                    "jsonpath": "$.assets[?(@.name == 'OpenHashTab_User_x64.msi')].digest"
+                }
+            },
+            "32bit": {
+                "url": "https://github.com/namazso/OpenHashTab/releases/download/$version/OpenHashTab_User_x86.msi#/setup.msi_",
+                "hash": {
+                    "mode": "json",
+                    "url": "https://api.github.com/repos/namazso/OpenHashTab/releases/tags/$version",
+                    "jsonpath": "$.assets[?(@.name == 'OpenHashTab_User_x86.msi')].digest"
+                }
+            },
+            "arm64": {
+                "url": "https://github.com/namazso/OpenHashTab/releases/download/$version/OpenHashTab_User_ARM64.msi#/setup.msi_",
+                "hash": {
+                    "mode": "json",
+                    "url": "https://api.github.com/repos/namazso/OpenHashTab/releases/tags/$version",
+                    "jsonpath": "$.assets[?(@.name == 'OpenHashTab_User_ARM64.msi')].digest"
+                }
+            }
+        }
     }
 }

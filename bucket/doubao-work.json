@@ -1,5 +1,5 @@
 {
-  "version": "2041009",
+  "version": "2.41.9",
   "description": "豆包工作（DoubaoWork）——字节跳动旗下独立办公 Agent 客户端（doubao.com/work，非通用豆包桌面版）：操作电脑与浏览器、AI 编辑文档/PPT、接入飞书，本地自动完成多步任务；绿色解包免安装，用户数据目录持久化",
   "homepage": "https://www.doubao.com/work",
   "license": "Proprietary",
@@ -40,14 +40,15 @@
     "自动更新按四层堵死（官方 saman/vulcan 更新器，结论来自 saman 日志实证）：① 快捷方式带 --disable-upgrade-auto-install、② 空文件 disallow_auto_update.flag 与环境变量 VULCAN_UPDATE_DISALLOW_AUTO_UPDATE=1，这三样只作用于旧的启动更新链（update.cc(67) 打 `VULCAN_UPDATE_DISALLOW_AUTO_UPDATE is set, won't start update`），已验证有效但不完整；③ 新的静默流水线（SilentUpdateBizImpl::OnTimer，约 20 分钟一轮，拉 www.doubao.com/version/upgrade/pull 再 download_acquire）根本不看这些开关，且下载与解包都带 unique_fallback 兜底——update_download 不可写就换成 update_download_unique_fallback_<随机数>，<app>\\update 不可写就换到 User Data\\update\\unpack，所以只占主路径会被绕过；④ 真正的硬阻断是把父目录 $persist_dir\\data\\localappdata-DoubaoWork\\User Data\\update 设为 Deny CreateFiles/CreateDirectories——主路径和任意 fallback 都必须在该目录下新建，全部被拒，下载与解包必然失败；两个主路径另放只读隐藏占位文件 + Deny Write/Delete 作双保险。副作用是应用可能弹一次「更新下载失败」，属预期。",
     "scoop update doubao-work 可以照常用：scoop 的升级流程是「跑 uninstaller 钩子 → 装新版本目录 → 重指 current」，uninstaller 里先解除 ACL 并删掉两个占位文件，新版本的 post_install 再自动恢复锁定，全程不碰这两个落盘点以外的目录。前提是完全退出豆包工作（pre_uninstall/pre_install 都会检测进程并中止；upgrade 会先删 LOCALAPPDATA 的 junction，应用在跑时升级会把数据目录拆散）。scoop uninstall 同理；scoop cleanup 认不出隐藏占位文件，不会报错。真要手工解锁：两个占位文件各执行 icacls <路径> /remove:d %USERNAME% 再删掉；手工改这棵目录务必走 F: 真实路径，%LOCALAPPDATA%\\DoubaoWork 是 junction，经它删除会报成功但实际不生效。",
     "不要用应用内「检查更新 / 升级」：官方 updater 会写回安装目录、绕开 Scoop 版本管理；上述锁定生效后应用内点更新只会失败，属正常现象。",
-    "版本号用官方构建号（如 2041009 = 2.41.9）；checkver 走官方 landpage_click 接口（POST，豆包工作专用 NwGQs token），从返回的离线包直链里同时取版本与下载地址，版本源与下载源同源。",
+    "version 字段用点分版本（如 2.41.9），方便和官网/应用内版本号直接比大小；官方构建号是 7 位数 = 主(1) + 次(3) + 修(3)，去前导零即点分（2041009 = 2.41.9、2040021 = 2.40.21）。checkver 走官方 landpage_click 接口（POST，豆包工作专用 NwGQs token）拿离线包直链，regex 捕获构建号三段、replace 拼成点分版本，url_regex 取完整下载直链——下载 URL 里仍是原始构建号，版本格式与 URL 互不影响。",
     "下载源是 bilibili 渠道豆包工作离线包（NwGQs token，官网「立即下载」同源官方 CDN），包内程序与其它渠道一致；若要换渠道可改 checkver.body 里的 surl_token（如 F2KHe 本地任务、NW5Kp 弹窗等，均为 doubao_work_desktop 离线包）。"
   ],
   "checkver": {
     "url": "https://99uri.com/ug/pc/landpage_click",
     "method": "POST",
     "body": "{\"type\":1,\"content\":\"{\\\"surl_token\\\":\\\"NwGQs\\\",\\\"web_url\\\":\\\"https%3A%2F%2Fwww.doubao.com%2Fwork\\\"}\",\"os\":\"windows\"}",
-    "regex": "package/pc/doubao_work_desktop/(?<version>\\d+)/doubao_work_desktop_[^\"?]+\\.exe",
+    "regex": "package/pc/doubao_work_desktop/(?<major>\\d)0*(?<minor>\\d{1,2})0*(?<patch>\\d{1,3})/doubao_work_desktop_[^\"?]+\\.exe",
+    "replace": "${major}.${minor}.${patch}",
     "url_regex": "\"download_url\":\"(?<url>[^\"?]+\\.exe)"
   }
 }
