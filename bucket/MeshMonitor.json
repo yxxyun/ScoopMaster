@@ -1,0 +1,69 @@
+{
+    "version": "4.18.3",
+    "description": "Mesh network monitoring dashboard with a Windows tray launcher and bundled server.",
+    "homepage": "https://meshmonitor.org/",
+    "license": {
+        "identifier": "BSD-3-Clause",
+        "url": "https://github.com/Yeraze/meshmonitor/blob/HEAD/LICENSE"
+    },
+    "notes": [
+        "Extracted from the official Windows x64 NSIS installer; Docker and a separate Node.js installation are not required.",
+        "Requires Microsoft Edge WebView2 Runtime. Setup checks for an existing runtime; it does not install a machine-wide runtime or policy.",
+        "Launch MeshMonitor from Scoop Apps, then use its tray menu to open the dashboard (default http://localhost:8080). First-run application setup and radio source configuration happen after installation.",
+        "Configuration, database and logs stay in %APPDATA%\\MeshMonitor, outside Scoop persist. Existing data is reused, not moved or deleted. Back it up before updates.",
+        "Quit MeshMonitor from its tray menu before updating or uninstalling. Use Scoop for package updates.",
+        "The upstream server may listen on all network interfaces. Review access settings before exposing the dashboard.",
+        "The stable and RC packages share %APPDATA%\\MeshMonitor and cannot coexist. Back up before switching; an older build may require a database backup from that version."
+    ],
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/Yeraze/meshmonitor/releases/download/v4.18.3/MeshMonitor-Desktop-4.18.3-x64-setup.exe#/dl.7z",
+            "hash": "db5b1619c0b9515ba3767f8a58929959bacfc730604ba46ddaf5ea042450936b"
+        }
+    },
+    "pre_install": [
+        "$bucketDir = if ($bucket) { Find-BucketDirectory -Name $bucket -Root } else { $null }",
+        "$helper = if ($bucketDir) { Join-Path $bucketDir 'scripts\\meshmonitor\\Initialize-MeshMonitor.ps1' } else { $null }",
+        "if (!$helper -or !(Test-Path -LiteralPath $helper)) { error 'MeshMonitor preparation helper is missing. Update the gesu bucket and retry; failed install files can be removed by uninstalling the package or installing again.'; break }",
+        "try { & $helper -App $app -Dir $dir -BucketRoot $bucketDir } catch { error ($_.Exception.Message -replace [regex]::Escape($env:USERPROFILE), '%USERPROFILE%'); break }"
+    ],
+    "pre_uninstall": [
+        "$running = @(Get-Process -Name 'meshmonitor-desktop' -ErrorAction SilentlyContinue)",
+        "if ($running.Count) { error 'MeshMonitor is running. Quit it from the tray and retry. Failed install files can be removed with scoop uninstall MeshMonitor or by installing again.'; break }",
+        "$bucketDir = if ($bucket) { Find-BucketDirectory -Name $bucket -Root } else { $null }",
+        "$helper = if ($bucketDir) { Join-Path $bucketDir 'scripts\\common\\Test-AppBusy.ps1' } else { $null }",
+        "if ($helper -and (Test-Path -LiteralPath $helper)) {",
+        "  $busy = @(& $helper -ProcessName 'meshmonitor-desktop' -Path (Join-Path $env:APPDATA 'MeshMonitor'))",
+        "  if ($busy.Count) { $busy | ForEach-Object { warn $_ }; error 'MeshMonitor data is in use. Close the program and retry. Failed install files can be removed with scoop uninstall MeshMonitor or by installing again.'; break }",
+        "} else { warn 'MeshMonitor data-lock helper is unavailable; close other copies before continuing.' }"
+    ],
+    "shortcuts": [
+        [
+            "meshmonitor-desktop.exe",
+            "MeshMonitor"
+        ]
+    ],
+    "checkver": {
+        "url": "https://api.github.com/repos/Yeraze/meshmonitor/releases/latest",
+        "script": [
+            "$release = $page | ConvertFrom-Json",
+            "$asset = 'MeshMonitor-Desktop-' + $release.tag_name.TrimStart('v') + '-x64-setup.exe'",
+            "if (!$release.draft -and !$release.prerelease -and $release.assets.name -contains $asset) { $release.tag_name }"
+        ],
+        "regex": "^v([\\d.]+)$"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/Yeraze/meshmonitor/releases/download/v$version/MeshMonitor-Desktop-$version-x64-setup.exe#/dl.7z",
+                "hash": {
+                    "url": "https://api.github.com/repos/Yeraze/meshmonitor/releases/tags/v$version",
+                    "jsonpath": "$.assets[?(@.name == 'MeshMonitor-Desktop-$version-x64-setup.exe')].digest"
+                }
+            }
+        }
+    },
+    "suggest": {
+        "Microsoft Edge WebView2 Runtime": "gesu/WebView2-Runtime"
+    }
+}
