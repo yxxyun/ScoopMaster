@@ -1,23 +1,47 @@
 {
     "version": "0.2.0",
-    "description": "An alternative Windows context menu, and more.",
+    "description": "Alternative context menu for Windows 10 and 11.",
     "homepage": "https://github.com/std-microblock/breeze-shell",
     "license": "AGPL-3.0-only",
     "architecture": {
         "64bit": {
             "url": "https://github.com/std-microblock/breeze-shell/releases/download/0.2.0/windows-build.zip",
-            "extract_dir": "x64\\releasedbg",
-            "hash": "9720b58152c47cbc5f980000e349df945410b525691bd7058d8c2f9bdec709c7"
+            "hash": "9720b58152c47cbc5f980000e349df945410b525691bd7058d8c2f9bdec709c7",
+            "extract_dir": "x64/releasedbg"
         }
     },
+    "persist": "scoop-data",
     "shortcuts": [
         [
             "breeze.exe",
-            "breeze-shell"
+            "Breeze Shell"
         ]
     ],
-    "post_uninstall": "if ($purge) { Remove-Item \"$env:USERPROFILE\\.breeze-shell\" -Force -Recurse -ErrorAction SilentlyContinue }",
-    "notes": "breeze-shell is NOT portable. Settings are stored in '%USERPROFILE%\\.breeze-shell', and will be purged during uninstallation.",
+    "post_install": [
+        "$dataPath = Join-Path $env:USERPROFILE '.breeze-shell'",
+        "$persistPath = Join-Path $persist_dir 'scoop-data'",
+        "New-Item -ItemType Directory -Path $persistPath -Force | Out-Null",
+        "if (Test-Path -LiteralPath $dataPath) {",
+        "    $item = Get-Item -LiteralPath $dataPath -Force",
+        "    if ($item.LinkType -ne 'Junction') {",
+        "        $existing = @(Get-ChildItem -LiteralPath $dataPath -Force)",
+        "        if ($existing.Count -gt 0) {",
+        "            $saved = @(Get-ChildItem -LiteralPath $persistPath -Force)",
+        "            if ($saved.Count -eq 0) { $existing | Move-Item -Destination $persistPath -Force }",
+        "            else { $existing | Copy-Item -Destination $persistPath -Recurse -Force }",
+        "        }",
+        "        [System.IO.Directory]::Delete($dataPath, $true)",
+        "    }",
+        "}",
+        "if (-not (Test-Path -LiteralPath $dataPath)) { New-Item -ItemType Junction -Path $dataPath -Target $persistPath | Out-Null }"
+    ],
+    "pre_uninstall": [
+        "$dataPath = Join-Path $env:USERPROFILE '.breeze-shell'",
+        "if (Test-Path -LiteralPath $dataPath) {",
+        "    $item = Get-Item -LiteralPath $dataPath -Force",
+        "    if ($item.LinkType -eq 'Junction') { [System.IO.Directory]::Delete($dataPath) }",
+        "}"
+    ],
     "checkver": "github",
     "autoupdate": {
         "architecture": {
