@@ -1,0 +1,43 @@
+{
+    "version": "20261126",
+    "description": "FreeDict dictionary files for sdcv.",
+    "homepage": "https://github.com/scillidan/share_freedict",
+    "license": "MIT",
+    "url": "https://github.com/scillidan/share_freedict/releases/download/eng-zho-20261126/freedict-eng-zho-20261126-sdcv.zip",
+    "hash": "f3ad2db5e3e0d56b8edb0747036190b1eae9725b806114b50ec14e012c3009f1",
+    "suggest": {
+        "sdcv": "pile/sdcv"
+    },
+    "notes": "Dictionaries are linked into %STARDICT_DATA_DIR%\\dic, or %USERPROFILE%\\.stardict\\dic when unset.",
+    "post_install": [
+        "$dataDir = $env:STARDICT_DATA_DIR",
+        "if (-not $dataDir) { $dataDir = [Environment]::GetEnvironmentVariable('STARDICT_DATA_DIR', 'User') }",
+        "if (-not $dataDir) { $dataDir = [Environment]::GetEnvironmentVariable('STARDICT_DATA_DIR', 'Machine') }",
+        "if (-not $dataDir) { $dataDir = Join-Path $env:USERPROFILE '.stardict' }",
+        "$dataDir = [IO.Path]::GetFullPath($dataDir.Trim())",
+        "$dicDir = Join-Path $dir 'dic'",
+        "$null = New-Item -ItemType Directory -Force -Path $dicDir",
+        "Get-ChildItem -Path $dir -File -Recurse | Where-Object { $_.Extension -in '.ifo','.idx','.dict','.dz','.syn' } | Move-Item -Destination $dicDir -Force",
+        "$target = Join-Path (Join-Path $dataDir 'dic') $app",
+        "$null = New-Item -ItemType Directory -Force -Path (Split-Path $target)",
+        "$link = Get-Item -LiteralPath $target -Force -ErrorAction SilentlyContinue",
+        "if ($link) { if ($link.LinkType -ne 'Junction') { throw 'Not a junction, refusing to replace: ' + $target }; $link.Delete() }",
+        "$null = New-Item -ItemType Junction -Path $target -Target $dicDir"
+    ],
+    "post_uninstall": [
+        "$dataDir = $env:STARDICT_DATA_DIR",
+        "if (-not $dataDir) { $dataDir = [Environment]::GetEnvironmentVariable('STARDICT_DATA_DIR', 'User') }",
+        "if (-not $dataDir) { $dataDir = [Environment]::GetEnvironmentVariable('STARDICT_DATA_DIR', 'Machine') }",
+        "if (-not $dataDir) { $dataDir = Join-Path $env:USERPROFILE '.stardict' }",
+        "$dataDir = [IO.Path]::GetFullPath($dataDir.Trim())",
+        "$link = Get-Item -LiteralPath (Join-Path (Join-Path $dataDir 'dic') $app) -Force -ErrorAction SilentlyContinue",
+        "if ($link -and $link.LinkType -eq 'Junction') { $link.Delete() }"
+    ],
+    "checkver": {
+        "url": "https://github.com/scillidan/share_freedict/releases.atom",
+        "regex": "eng-zho-([0-9]+)</title>"
+    },
+    "autoupdate": {
+        "url": "https://github.com/scillidan/share_freedict/releases/download/eng-zho-$version/freedict-eng-zho-$version-sdcv.zip"
+    }
+}

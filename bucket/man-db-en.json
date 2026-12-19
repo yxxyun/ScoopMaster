@@ -1,0 +1,30 @@
+{
+    "version": "6.20",
+    "description": "Linux man pages (English) for Zeal docsets.",
+    "homepage": "https://github.com/scillidan/share_man-db",
+    "license": "MIT",
+    "url": "https://github.com/scillidan/share_man-db/releases/download/6.20/man-6.20-en.zip",
+    "hash": "f964a074475431227db5954f623bcf914160c63530b0df8fcfe56c6803411a3e",
+    "notes": "If MAN_DB_DOCS_DIR is set (User/Machine recommended), the extracted man pages folder is linked into MAN_DB_DOCS_DIR, excluding Scoop metadata files; otherwise no link is created.",
+    "extract_dir": "man",
+    "post_install": [
+        "$dataDir = $env:MAN_DB_DOCS_DIR",
+        "if (-not $dataDir) { $dataDir = [Environment]::GetEnvironmentVariable('MAN_DB_DOCS_DIR', 'User') }",
+        "if (-not $dataDir) { $dataDir = [Environment]::GetEnvironmentVariable('MAN_DB_DOCS_DIR', 'Machine') }",
+        "if ($dataDir) { $pages = [IO.Path]::GetFullPath((Join-Path $dir 'man')).TrimEnd('\\'); if (-not (Test-Path -LiteralPath $pages)) { $null = New-Item -ItemType Directory -Path $pages; @(Get-ChildItem -LiteralPath $dir -Force) | Where-Object { $_.Name -ne 'man' -and $_.Name -ne 'scoop-install.json' -and $_.Name -ne 'scoop-manifest.json' } | ForEach-Object { Move-Item -LiteralPath $_.FullName -Destination $pages } }; $dataDir = [IO.Path]::GetFullPath($dataDir.Trim()); $link = Get-Item -LiteralPath $dataDir -Force -ErrorAction SilentlyContinue; if (-not $link) { $null = New-Item -ItemType Directory -Force -Path (Split-Path $dataDir); $null = New-Item -ItemType Junction -Path $dataDir -Target $pages } elseif ($link.LinkType -eq 'Junction') { if (\"$($link.Target)\".TrimEnd('\\') -ne $pages) { $link.Delete(); $null = New-Item -ItemType Junction -Path $dataDir -Target $pages } } else { throw ('MAN_DB_DOCS_DIR exists and is not a junction: ' + $dataDir) } }"
+    ],
+    "post_uninstall": [
+        "$dataDir = $env:MAN_DB_DOCS_DIR",
+        "if (-not $dataDir) { $dataDir = [Environment]::GetEnvironmentVariable('MAN_DB_DOCS_DIR', 'User') }",
+        "if (-not $dataDir) { $dataDir = [Environment]::GetEnvironmentVariable('MAN_DB_DOCS_DIR', 'Machine') }",
+        "if ($dataDir) { $dataDir = [IO.Path]::GetFullPath($dataDir.Trim()); $link = Get-Item -LiteralPath $dataDir -Force -ErrorAction SilentlyContinue; if ($link -and $link.LinkType -eq 'Junction' -and \"$($link.Target)\" -like \"*\\apps\\$app\\*\\man\") { $link.Delete() } }"
+    ],
+    "checkver": "github",
+    "autoupdate": {
+        "url": "https://github.com/scillidan/share_man-db/releases/download/$version/man-$version-en.zip",
+        "hash": {
+            "url": "$baseurl/checksums.txt",
+            "regex": "$sha256\\s+artifacts/$basename"
+        }
+    }
+}

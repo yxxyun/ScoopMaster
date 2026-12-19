@@ -1,0 +1,43 @@
+{
+    "version": "w46133",
+    "description": "\"Online Etymology Dictionary\" dictionary files for sdcv.",
+    "homepage": "https://github.com/scillidan/share_etymonline",
+    "license": "MIT",
+    "url": "https://github.com/scillidan/share_etymonline/releases/download/w46133/etymonline-w46133-sdcv.zip",
+    "hash": "381deda20d6fadaad44fb1cd812a1eb2c798203974f0132efb18f2b095d44a19",
+    "suggest": {
+        "sdcv": "pile/sdcv"
+    },
+    "notes": "Dictionaries are linked into %STARDICT_DATA_DIR%\\dic, or %USERPROFILE%\\.stardict\\dic when unset.",
+    "post_install": [
+        "$dataDir = $env:STARDICT_DATA_DIR",
+        "if (-not $dataDir) { $dataDir = [Environment]::GetEnvironmentVariable('STARDICT_DATA_DIR', 'User') }",
+        "if (-not $dataDir) { $dataDir = [Environment]::GetEnvironmentVariable('STARDICT_DATA_DIR', 'Machine') }",
+        "if (-not $dataDir) { $dataDir = Join-Path $env:USERPROFILE '.stardict' }",
+        "$dataDir = [IO.Path]::GetFullPath($dataDir.Trim())",
+        "$dicDir = Join-Path $dir 'dic'",
+        "$null = New-Item -ItemType Directory -Force -Path $dicDir",
+        "Get-ChildItem -Path $dir -File -Recurse | Where-Object { $_.Extension -in '.ifo','.idx','.dict','.dz','.syn' } | Move-Item -Destination $dicDir -Force",
+        "$target = Join-Path (Join-Path $dataDir 'dic') $app",
+        "$null = New-Item -ItemType Directory -Force -Path (Split-Path $target)",
+        "$link = Get-Item -LiteralPath $target -Force -ErrorAction SilentlyContinue",
+        "if ($link) { if ($link.LinkType -ne 'Junction') { throw 'Not a junction, refusing to replace: ' + $target }; $link.Delete() }",
+        "$null = New-Item -ItemType Junction -Path $target -Target $dicDir"
+    ],
+    "post_uninstall": [
+        "$dataDir = $env:STARDICT_DATA_DIR",
+        "if (-not $dataDir) { $dataDir = [Environment]::GetEnvironmentVariable('STARDICT_DATA_DIR', 'User') }",
+        "if (-not $dataDir) { $dataDir = [Environment]::GetEnvironmentVariable('STARDICT_DATA_DIR', 'Machine') }",
+        "if (-not $dataDir) { $dataDir = Join-Path $env:USERPROFILE '.stardict' }",
+        "$dataDir = [IO.Path]::GetFullPath($dataDir.Trim())",
+        "$link = Get-Item -LiteralPath (Join-Path (Join-Path $dataDir 'dic') $app) -Force -ErrorAction SilentlyContinue",
+        "if ($link -and $link.LinkType -eq 'Junction') { $link.Delete() }"
+    ],
+    "checkver": {
+        "github": "https://github.com/scillidan/share_etymonline",
+        "regex": "(w[\\d.]+)"
+    },
+    "autoupdate": {
+        "url": "https://github.com/scillidan/share_etymonline/releases/download/$version/etymonline-$version-sdcv.zip"
+    }
+}

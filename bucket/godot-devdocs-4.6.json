@@ -1,0 +1,35 @@
+{
+    "version": "4.6",
+    "description": "Godot document files in DevDocs format.",
+    "homepage": "https://github.com/scillidan/share_godot",
+    "license": "MIT",
+    "url": "https://github.com/scillidan/share_godot/releases/download/devdocs-4.6/godot-4.6.tar.gz",
+    "hash": "c029998180d383c3236d9a1285b605cb4c5f06e4196e84a6fb7470239a090e37",
+    "notes": "The 'godot~4.6' docset directory is junctioned into the shared docs root (DEVDOCS_DOCS_DIR, or ~/.local/share/devdocs by default), so files from other packages already there are left untouched.",
+    "post_install": [
+        "$dataDir = $env:DEVDOCS_DOCS_DIR",
+        "if (-not $dataDir) { $dataDir = [Environment]::GetEnvironmentVariable('DEVDOCS_DOCS_DIR', 'User') }",
+        "if (-not $dataDir) { $dataDir = [Environment]::GetEnvironmentVariable('DEVDOCS_DOCS_DIR', 'Machine') }",
+        "if (-not $dataDir) { $dataDir = Join-Path $env:USERPROFILE '.local\\share\\devdocs' }",
+        "$dataDir = [IO.Path]::GetFullPath($dataDir.Trim()).TrimEnd('\\')",
+        "$appDir = [IO.Path]::GetFullPath((Split-Path $dir -Parent)).TrimEnd('\\')",
+        "$root = Get-Item -LiteralPath $dataDir -Force -ErrorAction SilentlyContinue",
+        "if ($root -and $root.LinkType -eq 'Junction') { $t = \"$($root.Target)\".TrimEnd('\\'); if ([IO.Path]::GetFullPath((Split-Path $t -Parent)).TrimEnd('\\') -eq $appDir) { $root.Delete(); $root = $null } else { throw ('DEVDOCS_DOCS_DIR is a junction pointing elsewhere; migrate it manually: ' + $dataDir) } }",
+        "if (-not $root) { $null = New-Item -ItemType Directory -Force -Path $dataDir } elseif (-not $root.PSIsContainer) { throw ('DEVDOCS_DOCS_DIR exists and is not a directory: ' + $dataDir) }",
+        "$docs = @(Get-ChildItem -LiteralPath $dir -Force -Directory | Where-Object { $_.Name -like 'godot~*' })",
+        "$keep = @($docs | ForEach-Object { $_.Name })",
+        "@(Get-ChildItem -LiteralPath $dataDir -Force) | Where-Object { $_.LinkType -eq 'Junction' } | ForEach-Object { $t = \"$($_.Target)\".TrimEnd('\\'); $p = [IO.Path]::GetFullPath((Split-Path $t -Parent)).TrimEnd('\\'); $owner = [IO.Path]::GetFullPath((Split-Path $p -Parent)).TrimEnd('\\'); if ($owner -eq $appDir -and $keep -notcontains $_.Name) { $_.Delete() } }",
+        "$docs | ForEach-Object { $target = [IO.Path]::GetFullPath($_.FullName).TrimEnd('\\'); $linkPath = Join-Path $dataDir $_.Name; $existing = Get-Item -LiteralPath $linkPath -Force -ErrorAction SilentlyContinue; if ($existing) { if ($existing.LinkType -eq 'Junction') { $t = \"$($existing.Target)\".TrimEnd('\\'); if ($t -ne $target) { $existing.Delete(); $null = New-Item -ItemType Junction -Path $linkPath -Target $target } } else { Write-Warning ('Skipped: already exists and is not a junction: ' + $linkPath) } } else { $null = New-Item -ItemType Junction -Path $linkPath -Target $target } }"
+    ],
+    "post_uninstall": [
+        "$dataDir = $env:DEVDOCS_DOCS_DIR",
+        "if (-not $dataDir) { $dataDir = [Environment]::GetEnvironmentVariable('DEVDOCS_DOCS_DIR', 'User') }",
+        "if (-not $dataDir) { $dataDir = [Environment]::GetEnvironmentVariable('DEVDOCS_DOCS_DIR', 'Machine') }",
+        "if (-not $dataDir) { $dataDir = Join-Path $env:USERPROFILE '.local\\share\\devdocs' }",
+        "$dataDir = [IO.Path]::GetFullPath($dataDir.Trim()).TrimEnd('\\')",
+        "$appDir = [IO.Path]::GetFullPath((Split-Path $dir -Parent)).TrimEnd('\\')",
+        "$root = Get-Item -LiteralPath $dataDir -Force -ErrorAction SilentlyContinue",
+        "if ($root -and $root.LinkType -eq 'Junction') { $t = \"$($root.Target)\".TrimEnd('\\'); if ([IO.Path]::GetFullPath((Split-Path $t -Parent)).TrimEnd('\\') -eq $appDir) { $root.Delete() } }",
+        "if (Test-Path -LiteralPath $dataDir) { @(Get-ChildItem -LiteralPath $dataDir -Force) | Where-Object { $_.LinkType -eq 'Junction' } | ForEach-Object { $t = \"$($_.Target)\".TrimEnd('\\'); $p = [IO.Path]::GetFullPath((Split-Path $t -Parent)).TrimEnd('\\'); $owner = [IO.Path]::GetFullPath((Split-Path $p -Parent)).TrimEnd('\\'); if ($owner -eq $appDir) { $_.Delete() } } }"
+    ]
+}

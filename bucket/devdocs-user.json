@@ -1,0 +1,60 @@
+{
+    "version": "20260203",
+    "description": "DevDocs documentation files used by individual users.",
+    "homepage": "https://github.com/scillidan/file_devdocs",
+    "license": "MIT",
+    "url": "https://github.com/scillidan/file_devdocs/releases/download/20260203/devdocs-user-html.zip",
+    "hash": "94252b735ac0be1c13ecb16c4c8941e0e713c385a939567ac89dc01c3ec54aad",
+    "notes": "Each docset directory under '_docs' is junctioned individually into the shared docs root (DEVDOCS_DOCS_DIR, or ~/.local/share/devdocs by default); other files and directories already there are left untouched.",
+    "post_install": [
+        "$dataDir = $env:DEVDOCS_DOCS_DIR",
+        "if (-not $dataDir) { $dataDir = [Environment]::GetEnvironmentVariable('DEVDOCS_DOCS_DIR', 'User') }",
+        "if (-not $dataDir) { $dataDir = [Environment]::GetEnvironmentVariable('DEVDOCS_DOCS_DIR', 'Machine') }",
+        "if (-not $dataDir) { $dataDir = Join-Path $env:USERPROFILE '.local\\share\\devdocs' }",
+        "$dataDir = [IO.Path]::GetFullPath($dataDir.Trim()).TrimEnd('\\')",
+        "$appDir = [IO.Path]::GetFullPath((Split-Path $dir -Parent)).TrimEnd('\\')",
+        "$pages = [IO.Path]::GetFullPath((Join-Path $dir '_docs')).TrimEnd('\\')
+if (-not (Test-Path -LiteralPath $pages)) { $null = New-Item -ItemType Directory -Path $pages; @(Get-ChildItem -LiteralPath $dir -Force) | Where-Object { $_.Name -ne '_docs' -and $_.Name -ne 'scoop-install.json' -and $_.Name -ne 'scoop-manifest.json' } | ForEach-Object { Move-Item -LiteralPath $_.FullName -Destination $pages } }
+$root = Get-Item -LiteralPath $dataDir -Force -ErrorAction SilentlyContinue
+if ($root -and $root.LinkType -eq 'Junction') { $t = \"$($root.Target)\".TrimEnd('\\'); $p = [IO.Path]::GetFullPath((Split-Path $t -Parent)).TrimEnd('\\'); $v = [IO.Path]::GetFullPath((Split-Path $p -Parent)).TrimEnd('\\'); if ((Split-Path $t -Leaf) -eq '_docs' -and $v -eq $appDir) { $root.Delete(); $root = $null } }
+if (-not $root) { $null = New-Item -ItemType Directory -Force -Path $dataDir } elseif (-not $root.PSIsContainer) { throw ('DEVDOCS_DOCS_DIR exists and is not a directory: ' + $dataDir) }",
+        "@(Get-ChildItem -LiteralPath $pages -Force -Directory) | ForEach-Object {
+  $target = [IO.Path]::GetFullPath($_.FullName).TrimEnd('\\')
+  $linkPath = Join-Path $dataDir $_.Name
+  $existing = Get-Item -LiteralPath $linkPath -Force -ErrorAction SilentlyContinue
+  if ($existing) {
+    if ($existing.LinkType -eq 'Junction') {
+      $t = \"$($existing.Target)\".TrimEnd('\\')
+      if ($t -ne $target) { $existing.Delete(); $null = New-Item -ItemType Junction -Path $linkPath -Target $target }
+    } else { Write-Warning ('Skipped: already exists and is not a junction: ' + $linkPath) }
+  } else { $null = New-Item -ItemType Junction -Path $linkPath -Target $target }
+}"
+    ],
+    "post_uninstall": [
+        "$dataDir = $env:DEVDOCS_DOCS_DIR",
+        "if (-not $dataDir) { $dataDir = [Environment]::GetEnvironmentVariable('DEVDOCS_DOCS_DIR', 'User') }",
+        "if (-not $dataDir) { $dataDir = [Environment]::GetEnvironmentVariable('DEVDOCS_DOCS_DIR', 'Machine') }",
+        "if (-not $dataDir) { $dataDir = Join-Path $env:USERPROFILE '.local\\share\\devdocs' }",
+        "$dataDir = [IO.Path]::GetFullPath($dataDir.Trim()).TrimEnd('\\')",
+        "$appDir = [IO.Path]::GetFullPath((Split-Path $dir -Parent)).TrimEnd('\\')",
+        "$root = Get-Item -LiteralPath $dataDir -Force -ErrorAction SilentlyContinue
+if ($root -and $root.LinkType -eq 'Junction') {
+  $t = \"$($root.Target)\".TrimEnd('\\')
+  $p = [IO.Path]::GetFullPath((Split-Path $t -Parent)).TrimEnd('\\')
+  $v = [IO.Path]::GetFullPath((Split-Path $p -Parent)).TrimEnd('\\')
+  if ((Split-Path $t -Leaf) -eq '_docs' -and $v -eq $appDir) { $root.Delete() }
+}
+if (Test-Path -LiteralPath $dataDir) {
+  @(Get-ChildItem -LiteralPath $dataDir -Force) | Where-Object { $_.LinkType -eq 'Junction' } | ForEach-Object {
+    $t = \"$($_.Target)\".TrimEnd('\\')
+    $p = [IO.Path]::GetFullPath((Split-Path $t -Parent)).TrimEnd('\\')
+    $v = [IO.Path]::GetFullPath((Split-Path $p -Parent)).TrimEnd('\\')
+    if ((Split-Path $p -Leaf) -eq '_docs' -and (Split-Path $v -Parent) -eq $appDir -and (Split-Path $t -Leaf) -eq $_.Name) { $_.Delete() }
+  }
+}"
+    ],
+    "checkver": "github",
+    "autoupdate": {
+        "url": "https://github.com/scillidan/file_devdocs/releases/download/$version/devdocs-user-html.zip"
+    }
+}
