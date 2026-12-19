@@ -1,26 +1,59 @@
 {
     "version": "2026.1219.2",
-    "description": "A desktop app that lets AI agents use your phone, with you in the loop.",
+    "description": "让 AI 智能体（MCP）操控你的 iPhone 或 Android 手机，每一步都由你确认：macOS、Windows、Linux 上的任意 MCP Agent 或 Pinky 自身都能直接在手机上操作",
     "homepage": "https://github.com/DIYgod/pinky",
     "license": "Apache-2.0",
+    "notes": [
+        "用户数据（设置、历史记录、媒体、Agent 令牌、规则等）通过 PINKY_HOME 环境变量重定向到 Scoop 的 persist 目录，升级与卸载（不带 -p）都不会丢失；该环境变量在安装时写入用户环境，已打开的终端需重开后才生效。",
+        "应用内置的自动更新已在安装时关闭（设置文件中的 AutoUpdate 固定为 false），请用 scoop update pinky 升级；应用内 Update now 会下载官方安装包、可能装出第二份副本，建议忽略。",
+        "如果你此前用官方安装包装过 Pinky，旧数据位于 %APPDATA%\\Pinky 与 %LOCALAPPDATA%\\Pinky；本清单不会自动迁移（运行中的数据库复制有损坏风险）。需要沿用旧数据时，请先退出 Pinky，再把这两个目录的内容分别复制到 persist 目录的 config 与 data 子目录。",
+        "内置 adb 与 FFmpeg，无需另行安装；Agent 接入使用 pinky mcp 命令。"
+    ],
+    "env_set": {
+        "PINKY_HOME": "$persist_dir"
+    },
     "architecture": {
         "64bit": {
             "url": "https://github.com/DIYgod/pinky/releases/download/v2026.1219.2/pinky-2026.1219.2-windows-amd64.zip",
             "hash": "6440f312c5db46d3b87ee299c39a329eeafc7107d0bda778223f6286113e12e2"
         }
     },
+    "bin": [
+        [
+            "Pinky.exe",
+            "pinky"
+        ]
+    ],
     "shortcuts": [
         [
             "Pinky.exe",
             "Pinky"
         ]
     ],
-    "checkver": "github",
+    "post_install": [
+        "$settingsFile = \"$persist_dir\\config\\settings.json\"",
+        "$settings = $null",
+        "if (Test-Path -LiteralPath $settingsFile -PathType Leaf) {",
+        "    try { $settings = Get-Content -LiteralPath $settingsFile -Raw | ConvertFrom-Json }",
+        "    catch { warn \"无法解析 $settingsFile，请手动把 AutoUpdate 改为 false\" }",
+        "}",
+        "if (-not $settings) { $settings = [pscustomobject]@{} }",
+        "$settings | Add-Member -NotePropertyName AutoUpdate -NotePropertyValue $false -Force",
+        "New-Item -ItemType Directory -Force -Path (Split-Path $settingsFile) | Out-Null",
+        "try { $settings | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $settingsFile -Encoding ASCII }",
+        "catch { warn \"写入 $settingsFile 失败，请手动把 AutoUpdate 改为 false\" }"
+    ],
+    "checkver": {
+        "github": "https://github.com/DIYgod/pinky"
+    },
     "autoupdate": {
         "architecture": {
             "64bit": {
                 "url": "https://github.com/DIYgod/pinky/releases/download/v$version/pinky-$version-windows-amd64.zip"
             }
+        },
+        "hash": {
+            "url": "$baseurl/SHA256SUMS"
         }
     }
 }
