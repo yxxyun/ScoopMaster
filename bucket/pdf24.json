@@ -1,0 +1,93 @@
+{
+    "version": "11.36.1",
+    "description": "PDF24 Creator and Toolbox for offline PDF editing, conversion and OCR without virtual printers.",
+    "homepage": "https://tools.pdf24.org/en/creator",
+    "license": "Freeware",
+    "notes": [
+        "PDF24 installs for all users. Scoop removes its printer service after each install or update. Run Scoop as administrator to install, update or uninstall PDF24.",
+        "To open Toolbox, press Win+R and enter pdf24-Toolbox.exe."
+    ],
+    "architecture": {
+        "64bit": {
+            "url": "https://download.pdf24.org/pdf24-creator-11.36.1-x64.msi#/pdf24.msi_",
+            "hash": "1ac000e030e8a2dcd56e3f23a905c3b3ffdee18d1a0187472013e3d6eecb5622"
+        },
+        "arm64": {
+            "url": "https://download.pdf24.org/pdf24-creator-11.36.1-arm64.msi#/pdf24.msi_",
+            "hash": "06c309e5dbe42ba5aa9b6489dc401e64f12e76700983712e869acc38d6f982b4"
+        }
+    },
+    "installer": {
+        "script": [
+            "if (!(is_admin)) { throw 'Run Scoop as administrator to install PDF24 for all users.' }",
+            "if ($cmd -ne 'update' -and (Get-ItemPropertyValue 'HKLM:\\SOFTWARE\\PDF24' InstallDir -ErrorAction SilentlyContinue)) {",
+            "    throw 'Uninstall the existing PDF24 installation before installing it with Scoop.'",
+            "}",
+            "# ADDLOCAL overrides the MSI's automatic WebView2 selection. Check both machine-wide locations used by the MSI.",
+            "$client = 'Microsoft\\EdgeUpdate\\Clients\\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}'",
+            "$runtime = Get-ItemPropertyValue -Path \"HKLM:\\SOFTWARE\\WOW6432Node\\$client\", \"HKLM:\\SOFTWARE\\$client\" -Name pv -ErrorAction SilentlyContinue",
+            "$features = 'PDF24Creator,Ghostscript,QPDF,Tesseract,JRE'",
+            "if (!($runtime | Where-Object { ($_ -as [version]) -gt [version]'0.0.0.0' })) { $features += ',WebView2' }",
+            "Move-Item -LiteralPath \"$dir\\pdf24.msi_\" -Destination \"$dir\\pdf24.msi\" -Force -ErrorAction Stop",
+            "$arguments = @(",
+            "    '/i', \"$dir\\pdf24.msi\", '/qb', '/norestart', \"ADDLOCAL=$features\",",
+            "    'DESKTOPICONS=No', 'PROGRAMMENU=No', 'REGISTERREADER=No', 'ADDOPENWITHPROGIDS=No',",
+            "    'EXTENDSHELLCONTEXTMENU=No', 'TRAYICON=No', 'AUTOUPDATE=No'",
+            ")",
+            "try {",
+            "    if (!(Invoke-ExternalCommand msiexec.exe -ArgumentList $arguments -ContinueExitCodes @{ 3010 = 'Restart required.' })) { throw 'PDF24 installation failed.' }",
+            "} finally {",
+            "    Remove-Item -LiteralPath \"$dir\\pdf24.msi\"",
+            "}",
+            "# The MSI installs the service even when both printers are omitted, including on upgrades.",
+            "$status = (Get-Service -Name PDF24 -ErrorAction SilentlyContinue).Status",
+            "if ($status) {",
+            "    $pdf24 = Join-Path (Get-ItemPropertyValue 'HKLM:\\SOFTWARE\\PDF24' InstallDir -ErrorAction Stop) 'pdf24.exe'",
+            "    if ($status -ne 'Stopped' -and !(Invoke-ExternalCommand $pdf24 -ArgumentList '-stop')) { throw 'Failed to stop the PDF24 service.' }",
+            "    if (!(Invoke-ExternalCommand $pdf24 -ArgumentList '-uninstall')) { throw 'Failed to remove the PDF24 service.' }",
+            "    for ($i = 0; $i -lt 20 -and (Get-Service -Name PDF24 -ErrorAction SilentlyContinue); $i++) { Start-Sleep -Milliseconds 250 }",
+            "    if (Get-Service -Name PDF24 -ErrorAction SilentlyContinue) { throw 'The PDF24 service is still registered after removal.' }",
+            "}",
+            "# TRAYICON hides the icon but the MSI still registers pdf24.exe at sign-in. Respect an existing startup preference.",
+            "$startup = 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\Run'",
+            "if ($null -eq (Get-ItemPropertyValue $startup PDF24 -ErrorAction SilentlyContinue)) {",
+            "    if (!(Test-Path $startup)) { New-Item -Path $startup | Out-Null }",
+            "    New-ItemProperty -Path $startup -Name PDF24 -PropertyType Binary -Value ([byte[]](3,0,0,0,0,0,0,0,0,0,0,0)) -ErrorAction Stop | Out-Null",
+            "    New-Item -Path \"$dir\\..\\startup-disabled\" -ItemType File -Force | Out-Null",
+            "}"
+        ]
+    },
+    "uninstaller": {
+        "script": [
+            "if (!(is_admin)) { throw 'Run Scoop as administrator to update or uninstall PDF24.' }",
+            "# Let the next MSI upgrade PDF24 in place.",
+            "if ($cmd -eq 'update') { return }",
+            "$product = Get-ItemProperty 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*' | Where-Object {",
+            "    $_.WindowsInstaller -eq 1 -and $_.DisplayName -eq 'PDF24 Creator' -and $_.DisplayVersion -eq $manifest.version",
+            "}",
+            "if ($product) {",
+            "    $arguments = '/x', ([guid]$product.PSChildName).ToString('B'), '/qb', '/norestart'",
+            "    if (!(Invoke-ExternalCommand msiexec.exe -ArgumentList $arguments -ContinueExitCodes @{ 3010 = 'Restart required.' })) { throw 'PDF24 removal failed.' }",
+            "}",
+            "$startup = 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\Run'",
+            "if (Test-Path \"$dir\\..\\startup-disabled\") {",
+            "    $value = Get-ItemPropertyValue $startup PDF24 -ErrorAction SilentlyContinue",
+            "    if (($value -join ',') -eq '3,0,0,0,0,0,0,0,0,0,0,0') { Remove-ItemProperty -Path $startup -Name PDF24 }",
+            "    Remove-Item -LiteralPath \"$dir\\..\\startup-disabled\"",
+            "}"
+        ]
+    },
+    "checkver": {
+        "regex": "\"softwareVersion\"\\s*:\\s*\"(\\d+\\.\\d+\\.\\d+)\""
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://download.pdf24.org/pdf24-creator-$version-x64.msi#/pdf24.msi_"
+            },
+            "arm64": {
+                "url": "https://download.pdf24.org/pdf24-creator-$version-arm64.msi#/pdf24.msi_"
+            }
+        }
+    }
+}

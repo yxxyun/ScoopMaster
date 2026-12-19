@@ -1,12 +1,27 @@
 {
     "version": "0.1.0-beta.1",
-    "description": "A lightweight native email, calendar, and contacts client",
+    "description": "A native, offline-first email client for Gmail, Outlook and standard IMAP, POP3 and JMAP accounts.",
     "homepage": "https://github.com/flectar/mail",
-    "license": "AGPL-3.0",
+    "license": {
+        "identifier": "AGPL-3.0-only",
+        "url": "https://github.com/flectar/mail/blob/main/LICENSE"
+    },
+    "notes": [
+        "Mail, accounts, settings and drafts are kept in %APPDATA%\\flectar-mail, linked to '$persist_dir\\AppData\\Roaming\\flectar-mail'; the rebuildable cache is linked from %LOCALAPPDATA%\\flectar-mail to '$persist_dir\\AppData\\Local\\flectar-mail'.",
+        "On first install, existing Flectar Mail data is moved into those folders; if both copies have data, the old folder is kept next to it as 'flectar-mail.original-<timestamp>'.",
+        "This is an unsigned Windows preview; SmartScreen may warn on first start.",
+        "Release builds carry no Gmail or Outlook OAuth keys, so those sign-ins stay disabled until you add your own Google or Microsoft app registration in Sign-in settings. IMAP, POP3 and JMAP accounts, including Gmail with an app password, work without one.",
+        "Windows previews update manually: use 'scoop update flectar-mail' rather than installing a release file.",
+        "Account passwords and OAuth refresh tokens live in Windows Credential Manager, not in the persisted folder; uninstalling leaves them behind, so remove accounts in the app first if you want them gone."
+    ],
     "architecture": {
         "64bit": {
             "url": "https://github.com/flectar/mail/releases/download/v0.1.0-beta.1/flectar-mail-0.1.0-beta.1-windows-x64.zip",
             "hash": "09633f32face040c93747273fdf83602b3d3fd1f57a2e0acd4cf57e8ef090c6f"
+        },
+        "arm64": {
+            "url": "https://github.com/flectar/mail/releases/download/v0.1.0-beta.1/flectar-mail-0.1.0-beta.1-windows-arm64.zip",
+            "hash": "9f86916282adfa56f3cac5f0244b693acd5eb0637cf8805ad9a60149a1e43efa"
         }
     },
     "bin": "flectar-mail.exe",
@@ -16,19 +31,95 @@
             "Flectar Mail"
         ]
     ],
+    "post_install": [
+        "$dirs = @(",
+        "    @(\"$env:APPDATA\\flectar-mail\", \"$persist_dir\\AppData\\Roaming\\flectar-mail\"),",
+        "    @(\"$env:LOCALAPPDATA\\flectar-mail\", \"$persist_dir\\AppData\\Local\\flectar-mail\")",
+        ")",
+        "foreach ($pair in $dirs) {",
+        "    $source, $target = $pair",
+        "    if (!(Test-Path -LiteralPath $target)) { New-Item -ItemType Directory -Path $target -Force | Out-Null }",
+        "    if (Test-Path -LiteralPath $source) {",
+        "        $item = Get-Item -LiteralPath $source -Force",
+        "        if ($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) { continue }",
+        "        $entries = @(Get-ChildItem -LiteralPath $source -Force)",
+        "        if ($entries.Count -gt 0) {",
+        "            if (@(Get-ChildItem -LiteralPath $target -Force).Count -eq 0) {",
+        "                $entries | Copy-Item -Destination $target -Recurse -Force -ErrorAction Stop",
+        "            } else {",
+        "                $backup = \"$source.original-$(Get-Date -Format 'yyyyMMddHHmmss')\"",
+        "                Move-Item -LiteralPath $source -Destination $backup -ErrorAction Stop",
+        "            }",
+        "        }",
+        "    }",
+        "    if (Test-Path -LiteralPath $source) { Remove-Item -LiteralPath $source -Recurse -Force -ErrorAction Stop }",
+        "    New-DirectoryJunction $source $target | Out-Null",
+        "}"
+    ],
+    "pre_uninstall": [
+        "if ($cmd -ne 'uninstall') { return }",
+        "Get-Process -Name 'flectar-mail' -ErrorAction SilentlyContinue | ForEach-Object { $_.CloseMainWindow() | Out-Null }",
+        "Start-Sleep -Milliseconds 1500",
+        "Get-Process -Name 'flectar-mail' -ErrorAction SilentlyContinue | Stop-Process -Force",
+        "$base = (Split-Path -Parent $dir).ToLowerInvariant()",
+        "function Test-FlectarCommand($command) {",
+        "    if (-not $command) { return $false }",
+        "    $value = ([string]$command).ToLowerInvariant()",
+        "    return $value.Contains(\"$base\\\") -and $value.Contains('flectar-mail.exe')",
+        "}",
+        "# The portable build registers a per-user mail handler and a toast activator while it runs.",
+        "$classKey = 'HKCU:\\Software\\Classes\\FlectarMail.Portable.Url.mailto'",
+        "$command = (Get-ItemProperty -LiteralPath \"$classKey\\shell\\open\\command\" -Name '(default)' -ErrorAction SilentlyContinue).'(default)'",
+        "if (Test-FlectarCommand $command) {",
+        "    Remove-Item -LiteralPath $classKey -Recurse -Force -ErrorAction SilentlyContinue",
+        "    Remove-Item -LiteralPath 'HKCU:\\Software\\Clients\\Mail\\Flectar Mail (Portable)' -Recurse -Force -ErrorAction SilentlyContinue",
+        "    Remove-ItemProperty -LiteralPath 'HKCU:\\Software\\RegisteredApplications' -Name 'Flectar Mail (Portable)' -ErrorAction SilentlyContinue",
+        "}",
+        "$serverKey = 'HKCU:\\Software\\Classes\\CLSID\\{41EF731B-ECFA-4F1F-8DB4-9B7B00AD4804}\\LocalServer32'",
+        "$server = (Get-ItemProperty -LiteralPath $serverKey -Name '(default)' -ErrorAction SilentlyContinue).'(default)'",
+        "if (Test-FlectarCommand $server) {",
+        "    Remove-Item -LiteralPath 'HKCU:\\Software\\Classes\\AppUserModelId\\Flectar.FlectarMail.Portable' -Recurse -Force -ErrorAction SilentlyContinue",
+        "    Remove-Item -LiteralPath (Split-Path -Path $serverKey -Parent) -Recurse -Force -ErrorAction SilentlyContinue",
+        "}",
+        "# Drop the login item this copy wrote, and the Task Manager record of it.",
+        "$runKey = 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run'",
+        "$run = (Get-ItemProperty -LiteralPath $runKey -Name 'Flectar Mail' -ErrorAction SilentlyContinue).'Flectar Mail'",
+        "if (Test-FlectarCommand $run) {",
+        "    Remove-ItemProperty -LiteralPath $runKey -Name 'Flectar Mail' -ErrorAction SilentlyContinue",
+        "    Remove-ItemProperty -LiteralPath 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\Run' -Name 'Flectar Mail' -ErrorAction SilentlyContinue",
+        "}",
+        "function Remove-FlectarJunction($source, $target) {",
+        "    $item = Get-Item -LiteralPath $source -Force -ErrorAction SilentlyContinue",
+        "    if (-not $item -or $item.LinkType -ne 'Junction') { return }",
+        "    $current = @($item.Target)[0]",
+        "    $resolved = Get-Item -LiteralPath $current -Force -ErrorAction SilentlyContinue",
+        "    if ($resolved) { $current = $resolved.FullName }",
+        "    $expected = Get-Item -LiteralPath $target -Force -ErrorAction SilentlyContinue",
+        "    if ($expected -and $current -eq $expected.FullName) { $item.Delete() }",
+        "}",
+        "Remove-FlectarJunction \"$env:LOCALAPPDATA\\flectar-mail\" \"$persist_dir\\AppData\\Local\\flectar-mail\"",
+        "Remove-FlectarJunction \"$env:APPDATA\\flectar-mail\" \"$persist_dir\\AppData\\Roaming\\flectar-mail\""
+    ],
     "checkver": {
-        "url": "https://api.github.com/repos/flectar/mail/releases",
-        "jsonpath": "$[0].tag_name",
-        "regex": "v(.+)"
+        "github": "https://api.github.com/repos/flectar/mail/releases/latest",
+        "regex": "^v?([\\w.-]+)$"
     },
     "autoupdate": {
         "architecture": {
             "64bit": {
-                "url": "https://github.com/flectar/mail/releases/download/v$version/flectar-mail-$version-windows-x64.zip"
+                "url": "https://github.com/flectar/mail/releases/download/v$version/flectar-mail-$version-windows-x64.zip",
+                "hash": {
+                    "url": "https://github.com/flectar/mail/releases/download/v$version/SHA256SUMS",
+                    "regex": "(?m)^([a-fA-F0-9]{64})\\s+flectar-mail-$version-windows-x64\\.zip\\s*$"
+                }
+            },
+            "arm64": {
+                "url": "https://github.com/flectar/mail/releases/download/v$version/flectar-mail-$version-windows-arm64.zip",
+                "hash": {
+                    "url": "https://github.com/flectar/mail/releases/download/v$version/SHA256SUMS",
+                    "regex": "(?m)^([a-fA-F0-9]{64})\\s+flectar-mail-$version-windows-arm64\\.zip\\s*$"
+                }
             }
-        },
-        "hash": {
-            "url": "$baseurl/SHA256SUMS"
         }
     }
 }
