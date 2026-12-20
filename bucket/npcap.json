@@ -1,43 +1,62 @@
 {
     "version": "1.90",
-    "description": "A packet capture and sending library and driver for Windows, used by Nmap, Wireshark and other network tools.",
-    "homepage": "https://npcap.com/",
-    "license": "Freeware",
+    "description": "Packet capture and injection driver for Windows from the Nmap project (WinPcap's successor), used by Nmap, Wireshark and other capture tools.",
+    "homepage": "https://npcap.com",
+    "license": {
+        "identifier": "LicenseRef-Npcap",
+        "url": "https://github.com/nmap/npcap/blob/master/LICENSE"
+    },
     "notes": [
-        "The free edition may be installed on at most 5 systems and may not be redistributed; use with Nmap, Wireshark and/or Microsoft Defender for Identity does not count toward that limit. See https://npcap.com/#license for the full license.",
-        "The free installer has no silent mode (/S is available only in Npcap OEM). Installation and updates open the official installer wizard with a UAC prompt; choose the options there and finish the wizard. Scoop waits until it closes. A reboot may be required.",
-        "The driver and DLLs are installed system-wide under %SystemRoot%\\System32, not under Scoop. Keep the default installation directory (C:\\Program Files\\Npcap), which Scoop uses to run the official uninstaller.",
-        "Uninstall runs the official uninstaller with /S (silent uninstall is supported by all editions) and requires UAC elevation."
+        "Not portable: this runs upstream's installer, which puts Npcap in %ProgramFiles%\\Npcap and installs its",
+        "driver and the npcap service. Install, update and uninstall globally from an elevated shell:",
+        "scoop install -g gesu/Npcap",
+        "The free Npcap cannot install silently (that needs Npcap OEM), so its installer window opens:",
+        "click through it. Updates run the newer installer the same way; 'scoop uninstall -g Npcap' opens",
+        "Npcap's uninstaller. Nmap, Wireshark and other programs that use Npcap stop capturing without it.",
+        "",
+        "A fresh install stops if Npcap is already installed without Scoop. To let Scoop take over that copy",
+        "(the installer then reinstalls or upgrades it, and 'scoop uninstall' removes it), run",
+        "$env:GESU_ALLOW_EXISTING = '1' in the same shell and install again."
     ],
     "url": "https://npcap.com/dist/npcap-1.90.exe",
     "hash": "682b57e1c05ef375931975c9d6ded40888f4bfdf9f4b11571e654f962f1199b6",
+    "pre_install": [
+        "if (!$global) { error \"$app installs a driver for the whole system: run 'scoop install -g $app' from an elevated shell.\"; break }",
+        "if (!(is_admin)) { error \"$app installs a driver: run this from an elevated shell.\"; break }"
+    ],
     "installer": {
         "script": [
-            "Write-Host 'The free Npcap installer has no silent mode. The official installer wizard will open; follow its prompts (including UAC) to completion.' -ForegroundColor Cyan",
-            "$proc = Start-Process -FilePath \"$dir\\$fname\" -Verb RunAs -Wait -PassThru",
-            "if ($proc.ExitCode -notin @(0, 3010)) { throw \"Npcap installer exited with code $($proc.ExitCode).\" }",
-            "$npcapDir = Join-Path $env:ProgramFiles 'Npcap'",
-            "if (-not (Test-Path -LiteralPath (Join-Path $npcapDir 'Uninstall.exe'))) { throw \"Npcap installer did not leave an uninstaller in '$npcapDir'.\" }",
-            "Remove-Item \"$dir\\$fname\" -Force -ErrorAction SilentlyContinue"
+            "$roots = 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall', 'HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall'",
+            "$entry = Get-ChildItem $roots -ErrorAction SilentlyContinue | Get-ItemProperty -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -like 'Npcap*' } | Select-Object -First 1",
+            "# Do not adopt a copy installed outside Scoop, or 'scoop uninstall' would remove it; updates are fine.",
+            "if ($cmd -eq 'install' -and $entry -and $env:GESU_ALLOW_EXISTING -ne '1') {",
+            "    error \"$($entry.DisplayName) is already installed without Scoop; Nmap and Wireshark can use it as it is. Set `$env:GESU_ALLOW_EXISTING = '1' to let Scoop take it over. Scoop has already downloaded ${app}: run 'scoop uninstall -g $app' or simply install again, which cleans that up.\"",
+            "    break",
+            "}",
+            "info 'Npcap''s installer window opens now (the free edition has no silent mode): click through it.'",
+            "$setup = Get-ChildItem \"$dir\\npcap-*.exe\" | Select-Object -First 1",
+            "$proc = Start-Process $setup.FullName -Wait -PassThru",
+            "if ($proc.ExitCode -ne 0) { error \"Npcap's installer was cancelled or failed (exit code $($proc.ExitCode)).\"; break }",
+            "if (!(Get-Service -Name npcap -ErrorAction SilentlyContinue)) { warn 'The npcap service was not found after installing; reboot, or run the installer again.' }"
         ]
     },
     "uninstaller": {
         "script": [
-            "$npcapDir = Join-Path $env:ProgramFiles 'Npcap'",
-            "$uninst = Join-Path $npcapDir 'Uninstall.exe'",
-            "if (Test-Path -LiteralPath $uninst) {",
-            "    Write-Host 'Running the official Npcap uninstaller (confirm the UAC prompt)...' -ForegroundColor Cyan",
-            "    $proc = Start-Process -FilePath $uninst -ArgumentList '/S' -Verb RunAs -Wait -PassThru",
-            "    if ($proc.ExitCode -notin @(0, 3010)) { throw \"Npcap uninstaller exited with code $($proc.ExitCode).\" }",
-            "    Remove-Item -LiteralPath $npcapDir -Recurse -Force -ErrorAction SilentlyContinue",
-            "} else {",
-            "    Write-Host \"Npcap's official uninstaller was not found in '$npcapDir'; skipping it.\" -ForegroundColor Yellow",
-            "}"
+            "# On update the new installer replaces the old copy itself; only a real uninstall removes the driver.",
+            "if ($cmd -ne 'uninstall') { return }",
+            "if (!(is_admin)) { error \"$app removes a driver: run this from an elevated shell.\"; break }",
+            "$uninstaller = \"$env:ProgramFiles\\Npcap\\Uninstall.exe\"",
+            "if (!(Test-Path $uninstaller)) { warn 'Npcap''s uninstaller was not found; nothing to remove.'; return }",
+            "info 'Npcap''s uninstaller window opens now: click through it.'",
+            "# _?= keeps the NSIS uninstaller in place, so Scoop can wait for it.",
+            "$proc = Start-Process $uninstaller -ArgumentList \"_?=$env:ProgramFiles\\Npcap\" -Wait -PassThru",
+            "if ($proc.ExitCode -ne 0) { warn \"Npcap's uninstaller was cancelled or failed (exit code $($proc.ExitCode)); remove Npcap in Settings > Apps.\"; return }",
+            "Remove-Item \"$env:ProgramFiles\\Npcap\" -Recurse -Force -ErrorAction SilentlyContinue"
         ]
     },
     "checkver": {
         "url": "https://npcap.com/",
-        "regex": "Npcap\\s+(?<version>[\\d.]+)\\s+installer"
+        "regex": "npcap-([\\d.]+)\\.exe"
     },
     "autoupdate": {
         "url": "https://npcap.com/dist/npcap-$version.exe"

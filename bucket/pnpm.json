@@ -1,17 +1,24 @@
 {
-    "version": "12.30.1",
+    "version": "13.0.0-alpha.0",
     "description": "A fast and disk space efficient Node package manager.",
     "homepage": "https://pnpm.io/",
     "license": "MIT",
     "architecture": {
         "64bit": {
-            "url": "https://github.com/pnpm/pnpm/releases/download/v12.30.1/pnpm-win32-x64.zip",
-            "hash": "90e7697be80a6ccc0d34cdd5cf69594060979a920553e4e0f8459edb44cd05ac"
+            "url": "https://github.com/pnpm/pnpm/releases/download/v13.0.0-alpha.0/pnpm-win32-x64.zip",
+            "hash": "922005b630984189e80654f181dd7c8f4c440e83aa57fda3235b4d661f43602c"
         },
         "arm64": {
-            "url": "https://github.com/pnpm/pnpm/releases/download/v12.30.1/pnpm-win32-arm64.zip",
-            "hash": "5f1a06936ed0afc555126fbb553d59f371b21ebe5056ff6d42f9035f69dbc17d"
+            "url": "https://github.com/pnpm/pnpm/releases/download/v13.0.0-alpha.0/pnpm-win32-arm64.zip",
+            "hash": "7de7ac5220af48a126e903245e6b5247af9b7722b1d9ff39992802aa127098a7"
         }
+    },
+    "env_add_path": "$persist_dir\\bin",
+    "env_set": {
+        "PNPM_HOME": "$persist_dir",
+        "PNPM_CONFIG_STORE_DIR": "$persist_dir\\store",
+        "PNPM_CONFIG_CACHE_DIR": "$persist_dir\\cache",
+        "PNPM_CONFIG_STATE_DIR": "$persist_dir\\state"
     },
     "bin": [
         "pnpm.exe",
@@ -30,39 +37,13 @@
             "dlx"
         ]
     ],
-    "post_install": [
-        "# Specify the full binary path to avoid binary collision with executables in PATH",
-        "& \"$dir\\pnpm.exe\" config set storeDir \"$dir\\store\"",
-        "& \"$dir\\pnpm.exe\" config set cacheDir \"$dir\\cache\"",
-        "& \"$dir\\pnpm.exe\" config set stateDir \"$dir\\state\""
-    ],
-    "env_add_path": "bin",
-    "env_set": {
-        "PNPM_HOME": "$dir"
-    },
-    "persist": [
-        "bin",
-        "global",
-        "store",
-        "cache",
-        "state"
-    ],
     "checkver": {
-        "github": "https://api.github.com/repos/pnpm/pnpm/releases",
+        "url": "https://registry.npmjs.org/-/package/pnpm/dist-tags",
         "script": [
-            "# Using checkver script to check through all release tags",
-            "$releases = $page | ConvertFrom-Json -ErrorAction Ignore",
-            "$latest_ver = [Version]::new(0,0,0,0) # note: Powershell 5 does not support casting 'int' or 'float' to 'System.Version'",
-            "$releases | ForEach-Object {",
-            "    if (!($_.tag_name -match '([\\d.]+)')) { return }",
-            "    if ($_.prerelease) { return }",
-            "    $ver = [Version]::new($matches[1])",
-            "    if ($ver -gt $latest_ver) { $latest_ver = $ver }",
-            "}",
-            "if ($latest_ver -eq [Version]::new(0,0,0,0)) { error \"Could not match version string in '$url'\"; return }",
-            "Write-Output $latest_ver"
+            "$channels = ($page | ConvertFrom-Json).PSObject.Properties | Where-Object Name -match '^(latest|next-\\d+)$'",
+            "$channels.Value | Sort-Object { [semver]$_ } -Descending -Top 1"
         ],
-        "regex": "([\\d.]+)"
+        "regex": "^([\\w.-]+)$"
     },
     "autoupdate": {
         "architecture": {
