@@ -1,8 +1,18 @@
 {
     "version": "0.14.0",
-    "description": "A file explorer for Windows that never freezes",
+    "description": "A file explorer for Windows that never freezes.",
     "homepage": "https://github.com/Koimsurai/Arke",
-    "license": "AGPL-3.0-only",
+    "license": {
+        "identifier": "AGPL-3.0-only",
+        "url": "https://github.com/Koimsurai/Arke/blob/main/LICENSE"
+    },
+    "notes": [
+        "Settings, workspaces, favorites and trusted SFTP/WebDAV host keys are linked from %APPDATA%\\Arke to '$persist_dir\\AppData\\Roaming\\Arke'; the search index, log, thumbnail cache and downloaded updates are linked from %LOCALAPPDATA%\\Arke to '$persist_dir\\AppData\\Local\\Arke'.",
+        "On first install existing Arke data is migrated into those folders; if both the old and the persisted copy have data, the old folder is kept next to it as 'Arke.original-<timestamp>'.",
+        "Opening folders in Arke, Win+E and the search service are opt-in in Settings; the service needs administrator approval.",
+        "Uninstalling keeps this data and runs Arke's own uninstaller; use 'scoop uninstall -p arke' to remove the data as well.",
+        "Update with 'scoop update arke'; the in-app updater is disabled for Scoop installations."
+    ],
     "architecture": {
         "64bit": {
             "url": "https://github.com/Koimsurai/Arke/releases/download/v0.14.0/arke-0.14.0.exe#/arke.exe",
@@ -20,35 +30,74 @@
             "Arke"
         ]
     ],
-    "notes": "Run `arke --uninstall` before `scoop uninstall arke` to remove its Explorer integration and saved passwords.",
-    "persist_external": "$env:AppData\\Arke",
     "post_install": [
-        "$helper = (Resolve-Path \"$bucketsdir/*/scripts/persist-external.ps1\" -ErrorAction SilentlyContinue | Select-Object -First 1).Path",
-        "if (!$helper) { throw 'persist_external: persist-external.ps1 not found under scripts/ in any bucket' }",
-        ". $helper",
-        "Invoke-PersistExternalInstall"
+        "$dirs = @(",
+        "    @(\"$env:APPDATA\\Arke\", \"$persist_dir\\AppData\\Roaming\\Arke\"),",
+        "    @(\"$env:LOCALAPPDATA\\Arke\", \"$persist_dir\\AppData\\Local\\Arke\")",
+        ")",
+        "foreach ($pair in $dirs) {",
+        "    $source, $target = $pair",
+        "    if (!(Test-Path -LiteralPath $target)) { New-Item -ItemType Directory -Path $target -Force | Out-Null }",
+        "    if (Test-Path -LiteralPath $source) {",
+        "        $item = Get-Item -LiteralPath $source -Force",
+        "        if ($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) { continue }",
+        "        $entries = @(Get-ChildItem -LiteralPath $source -Force)",
+        "        if ($entries.Count -gt 0) {",
+        "            if (@(Get-ChildItem -LiteralPath $target -Force).Count -eq 0) {",
+        "                $entries | Copy-Item -Destination $target -Recurse -Force -ErrorAction Stop",
+        "            } else {",
+        "                $backup = \"$source.original-$(Get-Date -Format 'yyyyMMddHHmmss')\"",
+        "                Move-Item -LiteralPath $source -Destination $backup -ErrorAction Stop",
+        "            }",
+        "        }",
+        "    }",
+        "    if (Test-Path -LiteralPath $source) { Remove-Item -LiteralPath $source -Recurse -Force -ErrorAction Stop }",
+        "    New-DirectoryJunction $source $target | Out-Null",
+        "}"
     ],
     "pre_uninstall": [
-        "$helper = (Resolve-Path \"$bucketsdir/*/scripts/persist-external.ps1\" -ErrorAction SilentlyContinue | Select-Object -First 1).Path",
-        "if (!$helper) { throw 'persist_external: persist-external.ps1 not found under scripts/ in any bucket' }",
-        ". $helper",
-        "Invoke-PersistExternalUninstall"
+        "if ($cmd -ne 'uninstall') { return }",
+        "function Remove-ArkeJunction($source, $target) {",
+        "    $item = Get-Item -LiteralPath $source -Force -ErrorAction SilentlyContinue",
+        "    if (-not $item -or $item.LinkType -ne 'Junction') { return }",
+        "    $current = @($item.Target)[0]",
+        "    $resolved = Get-Item -LiteralPath $current -Force -ErrorAction SilentlyContinue",
+        "    if ($resolved) { $current = $resolved.FullName }",
+        "    $expected = Get-Item -LiteralPath $target -Force -ErrorAction SilentlyContinue",
+        "    if ($expected -and $current -eq $expected.FullName) { $item.Delete() }",
+        "}",
+        "# Unlink the local data first: Arke's uninstaller deletes %LOCALAPPDATA%\\Arke,",
+        "# which would otherwise wipe the persisted cache through the junction.",
+        "Remove-ArkeJunction \"$env:LOCALAPPDATA\\Arke\" \"$persist_dir\\AppData\\Local\\Arke\"",
+        "$exe = \"$dir\\arke.exe\"",
+        "if (Test-Path -LiteralPath $exe) {",
+        "    $p = Start-Process -FilePath $exe -ArgumentList '--uninstall', '--quiet', '--keep-settings' -WorkingDirectory $dir -Wait -PassThru",
+        "    if ($p.ExitCode -ne 0) {",
+        "        warn 'Arke could not undo everything it set up (for example the search service, if its administrator prompt was declined).'",
+        "        $scope = if ($global) { ' -g' } else { '' }",
+        "        warn \"To finish, run 'scoop install$scope $app', then 'scoop uninstall$scope $app' again.\"",
+        "    }",
+        "}",
+        "# Drop the settings link last: the uninstaller reads it to restore the folder handler.",
+        "Remove-ArkeJunction \"$env:APPDATA\\Arke\" \"$persist_dir\\AppData\\Roaming\\Arke\""
     ],
-    "checkver": "github",
+    "checkver": {
+        "github": "https://github.com/Koimsurai/Arke"
+    },
     "autoupdate": {
         "architecture": {
             "64bit": {
                 "url": "https://github.com/Koimsurai/Arke/releases/download/v$version/arke-$version.exe#/arke.exe",
                 "hash": {
-                    "url": "https://api.github.com/repos/Koimsurai/Arke/releases/tags/v$version",
-                    "jsonpath": "$.assets[?(@.name=='arke-$version.exe')].digest"
+                    "url": "https://github.com/Koimsurai/Arke/releases/download/v$version/arke-$version.exe.sha256",
+                    "regex": "(?m)^([a-fA-F0-9]{64})\\s+\\*?arke-$version\\.exe\\s*$"
                 }
             },
             "arm64": {
                 "url": "https://github.com/Koimsurai/Arke/releases/download/v$version/arke-$version-arm64.exe#/arke.exe",
                 "hash": {
-                    "url": "https://api.github.com/repos/Koimsurai/Arke/releases/tags/v$version",
-                    "jsonpath": "$.assets[?(@.name=='arke-$version-arm64.exe')].digest"
+                    "url": "https://github.com/Koimsurai/Arke/releases/download/v$version/arke-$version-arm64.exe.sha256",
+                    "regex": "(?m)^([a-fA-F0-9]{64})\\s+\\*?arke-$version-arm64\\.exe\\s*$"
                 }
             }
         }

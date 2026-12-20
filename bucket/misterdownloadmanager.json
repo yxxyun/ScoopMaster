@@ -1,29 +1,32 @@
 {
-    "version": "0.6.0",
-    "description": "The ultimate open-source download manager",
+    "version": "0.6.1",
+    "description": "用 Rust 从零编写的开源下载管理器，支持多线程分段下载、浏览器扩展与 MCP 接口",
     "homepage": "https://misterdownloadmanager.com/",
-    "license": "GPL-3.0-or-later",
+    "license": "GPL-3.0-only",
+    "notes": [
+        "使用安装版：配置与下载记录位于 %APPDATA%\\misterdownloadmanager\\，本包通过 Junction 持久化到 Scoop persist",
+        "安装时会调用 misterdownloadmanager-nmhost.exe --register，注册 Chromium 与 Firefox 系列浏览器的本机消息宿主",
+        "浏览器扩展在安装目录的 extension\\ 下，需要时在浏览器里加载已解压的扩展即可联动",
+        "卸载时会调用 --unregister 移除该宿主注册",
+        "附带命令行工具 misterdownloadmanager-cli 与 MCP 服务 misterdownloadmanager-mcp",
+        "命令行可输入 misterdownloadmanager 启动"
+    ],
     "architecture": {
         "64bit": {
-            "url": "https://github.com/anefzaoui/misterdownloadmanager/releases/download/v0.6.0/MisterDownloadManager-0.6.0-portable.zip",
-            "hash": "dc854808602f54776d2e479b3093751d79c81e573283c25b8fe61a342fad854c",
-            "extract_dir": "MisterDownloadManager-0.6.0-portable"
-        },
-        "32bit": {
-            "url": "https://github.com/anefzaoui/misterdownloadmanager/releases/download/v0.6.0/MisterDownloadManager-0.6.0-portable-x86.zip",
-            "hash": "62b82323e69efa01750d9dfc42f6fa8cebcfeeff6fd9e8437a27c763cf27dfe3",
-            "extract_dir": "MisterDownloadManager-0.6.0-portable-x86"
-        },
-        "arm64": {
-            "url": "https://github.com/anefzaoui/misterdownloadmanager/releases/download/v0.6.0/MisterDownloadManager-0.6.0-portable-arm64.zip",
-            "hash": "fd727f299ee0d7d197f69cd0c32fce3bbc3c5239e45b863a1a1dbbdbcdb82cc9",
-            "extract_dir": "MisterDownloadManager-0.6.0-portable-arm64"
+            "url": "https://github.com/anefzaoui/misterdownloadmanager/releases/download/v0.6.1/MisterDownloadManager-0.6.1-setup.exe",
+            "hash": "f459d0f181af30eeff4e6d21de6fc1f7a16a0ee0714e7953e48ed53c8a863e37"
         }
     },
+    "innosetup": true,
     "bin": [
-        "misterdownloadmanager.exe",
-        "misterdownloadmanager-cli.exe",
-        "misterdownloadmanager-mcp.exe"
+        [
+            "misterdownloadmanager.exe",
+            "misterdownloadmanager"
+        ],
+        [
+            "misterdownloadmanager-cli.exe",
+            "misterdownloadmanager-cli"
+        ]
     ],
     "shortcuts": [
         [
@@ -31,23 +34,31 @@
             "Mister Download Manager"
         ]
     ],
-    "persist": "data",
+    "installer": {
+        "script": [
+            "Import-Module $(Join-Path $(Find-BucketDirectory -Root -Name mqbucket) scripts/AppsUtils.psm1)",
+            "Mount-ExternalRuntimeData -Source \"$persist_dir\\appdata\" -Target \"$env:APPDATA\\misterdownloadmanager\"",
+            "Remove-Module -Name AppsUtils",
+            "& \"$dir\\misterdownloadmanager-nmhost.exe\" --register | Out-Null"
+        ]
+    },
+    "uninstaller": {
+        "script": [
+            "if (Test-Path \"$dir\\misterdownloadmanager-nmhost.exe\") { & \"$dir\\misterdownloadmanager-nmhost.exe\" --unregister | Out-Null }",
+            "Import-Module $(Join-Path $(Find-BucketDirectory -Root -Name mqbucket) scripts/AppsUtils.psm1)",
+            "Dismount-ExternalRuntimeData -Target \"$env:APPDATA\\misterdownloadmanager\"",
+            "Remove-Module -Name AppsUtils"
+        ]
+    },
     "checkver": {
-        "github": "https://github.com/anefzaoui/misterdownloadmanager"
+        "github": "https://api.github.com/repos/anefzaoui/misterdownloadmanager/releases",
+        "jsonpath": "$[0].tag_name",
+        "regex": "v([\\d.]+)"
     },
     "autoupdate": {
         "architecture": {
             "64bit": {
-                "url": "https://github.com/anefzaoui/misterdownloadmanager/releases/download/v$version/MisterDownloadManager-$version-portable.zip",
-                "extract_dir": "MisterDownloadManager-$version-portable"
-            },
-            "32bit": {
-                "url": "https://github.com/anefzaoui/misterdownloadmanager/releases/download/v$version/MisterDownloadManager-$version-portable-x86.zip",
-                "extract_dir": "MisterDownloadManager-$version-portable-x86"
-            },
-            "arm64": {
-                "url": "https://github.com/anefzaoui/misterdownloadmanager/releases/download/v$version/MisterDownloadManager-$version-portable-arm64.zip",
-                "extract_dir": "MisterDownloadManager-$version-portable-arm64"
+                "url": "https://github.com/anefzaoui/misterdownloadmanager/releases/download/v$version/MisterDownloadManager-$version-setup.exe"
             }
         },
         "hash": {
