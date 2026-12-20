@@ -1,47 +1,33 @@
 {
     "version": "0.1.46",
-    "description": "macOS-inspired dock that replaces the Windows taskbar, with an optional menu bar.",
-    "homepage": "https://github.com/crafter-station/Muelle",
+    "description": "A lightweight, macOS-style dock for Windows 11, with glass visuals, smooth magnification, and Genie effect.",
+    "homepage": "https://muelle.crafter.run",
     "license": "MIT",
+    "notes": [
+        "Settings, pins and preferences live in \"%APPDATA%\\Muelle\"; weather, usage, clips, wallpapers, logs and other caches live in \"%LOCALAPPDATA%\\Muelle\". Both folders are linked into the persist dir, so the data survives \"scoop update\" and stays behind after \"scoop uninstall\".",
+        "Turn off the update check and auto update in the dock's Settings window and let Scoop handle versions: the in-app updater runs the NSIS installer, which puts a second copy into \"%LOCALAPPDATA%\\Programs\\Muelle\" and registers its own uninstall entry.",
+        "The \"Start with Windows\" option registers a logon scheduled task (\"Muelle (<SID>)\") pointing at the running muelle.exe; that is the \"$dir\\muelle.exe\" path, so it keeps working across \"scoop update\".",
+        "Muelle hides the Windows taskbar while it runs: quit it from the dock menu (or run \"muelle.exe --restore\") before uninstalling. It needs Windows 11 and the WebView2 Runtime, which is already there on an up-to-date Windows 11."
+    ],
     "architecture": {
         "64bit": {
-            "url": "https://github.com/crafter-station/Muelle/releases/download/v0.1.46/Muelle-Setup.exe",
+            "url": "https://github.com/crafter-station/Muelle/releases/download/v0.1.46/Muelle_0.1.46_x64-setup.exe#/dl.7z",
             "hash": "27215d65ea9a77934851cbd209dcbd1b5b179b1efa026a558c876119aea23061"
         }
     },
-    "installer": {
-        "args": [
-            "/S",
-            "/NS",
-            "/R",
-            "/ARGS=--quit",
-            "/D=$dir"
-        ]
-    },
-    "uninstaller": {
-        "file": "uninstall.exe",
-        "args": "/S"
-    },
-    "post_install": [
-        "$exe = Join-Path $dir 'muelle.exe'",
-        "if (Test-Path -LiteralPath $exe) {",
-        "    & $exe --autostart off",
-        "    Start-Sleep -Milliseconds 1000",
-        "    for ($attempt = 0; $attempt -lt 20; $attempt++) {",
-        "        if (-not (Get-Process -Name 'muelle' -ErrorAction SilentlyContinue)) { break }",
-        "        & $exe --quit",
-        "        Start-Sleep -Milliseconds 250",
-        "    }",
-        "    if (Get-Process -Name 'muelle' -ErrorAction SilentlyContinue) {",
-        "        Write-Warning 'Muelle is still running. Close it manually; autostart has been disabled.'",
-        "    }",
-        "}"
+    "pre_install": [
+        "Remove-Item \"$dir\\`$*\", \"$dir\\Uninst*\" -Force -Recurse -ErrorAction SilentlyContinue",
+        "& \"$bucketsdir\\$bucket\\lib\\redirect.ps1\" -Setup -Paths \"$env:APPDATA\\Muelle\", \"$env:LOCALAPPDATA\\Muelle\""
     ],
-    "bin": "muelle-settings.exe",
+    "pre_uninstall": [
+        "if (Test-Path \"$dir\\muelle.exe\") { & \"$dir\\muelle.exe\" --quit; & \"$dir\\muelle.exe\" --autostart off; & \"$dir\\muelle.exe\" --remove-claude-hooks }",
+        "Remove-Item 'HKCU:\\Software\\Muelle' -Recurse -Force -ErrorAction SilentlyContinue",
+        "& \"$bucketsdir\\$bucket\\lib\\redirect.ps1\" -Teardown"
+    ],
     "shortcuts": [
         [
-            "muelle-settings.exe",
-            "Muelle Settings"
+            "muelle.exe",
+            "Muelle"
         ]
     ],
     "checkver": {
@@ -50,13 +36,8 @@
     "autoupdate": {
         "architecture": {
             "64bit": {
-                "url": "https://github.com/crafter-station/Muelle/releases/download/v$version/Muelle-Setup.exe",
-                "hash": {
-                    "url": "https://api.github.com/repos/crafter-station/Muelle/releases/tags/v$version",
-                    "jsonpath": "$.assets[?(@.name == 'Muelle-Setup.exe')].digest"
-                }
+                "url": "https://github.com/crafter-station/Muelle/releases/download/v$version/Muelle_$version_x64-setup.exe#/dl.7z"
             }
         }
-    },
-    "notes": "Scoop disables Muelle autostart and closes the dock after installation and updates. Uninstall through Scoop so the NSIS uninstaller can stop the dock and restore the Windows taskbar; removal aborts if restoration cannot be confirmed."
+    }
 }

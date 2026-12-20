@@ -1,71 +1,15 @@
 {
-    "version": "1.143.17232",
-    "description": "A community-driven, freely-licensed binary distribution of Microsoft's editor VS Code.",
-    "homepage": "https://vscodium.com/",
+    "version": "1.151.1",
+    "description": "Independent Windows x64 build of Code - OSS, with telemetry disabled and Open VSX support",
+    "homepage": "https://github.com/CYoJkoY/extras-/releases/tag/VSCodium",
     "license": "MIT",
-    "notes": [
-        "Add VSCodium as a context menu option by running:",
-        "reg import \"$dir\\install-context.reg\"",
-        "For file associations, run:",
-        "reg import \"$dir\\install-associations.reg\""
-    ],
     "architecture": {
         "64bit": {
-            "url": "https://github.com/VSCodium/vscodium/releases/download/1.143.17232/VSCodium-win32-x64-1.143.17232.zip",
-            "hash": "a1090868af8ac0ac04c22d79fdd02246fa115a78daf38a741d8db06df1753c1d"
-        },
-        "arm64": {
-            "url": "https://github.com/VSCodium/vscodium/releases/download/1.143.17232/VSCodium-win32-arm64-1.143.17232.zip",
-            "hash": "fa90eb32767212403885e01aa1b8b872ed786fa000e6ef96570f95ffbc8bb3eb"
+            "url": "https://github.com/CYoJkoY/extras-/releases/download/VSCodium/VSCodium-win32-x64-1.151.1.zip",
+            "hash": "6ede7267fb17c90b4eafc0c4936232553a24365c01b479be8e313f5c9a6b9d13"
         }
     },
-    "pre_install": [
-        "$product_path = \"$dir\\resources\\app\\product.json\"",
-        "if (Test-Path -Path $product_path) {",
-        "    $product = Get-Content -Path $product_path -Raw -Encoding UTF8 | ConvertFrom-Json",
-        "    if (![string]::IsNullOrEmpty($product.updateUrl)) {",
-        "        Get-Content -Path $product_path | Where-Object {$_ -notmatch \"updateurl\"} | Set-Content temp.json",
-        "        Move-Item -Path temp.json -Destination $product_path -Force",
-        "    }",
-        "}"
-    ],
-    "post_install": [
-        "$dirpath = \"$dir\".Replace('\\', '\\\\')",
-        "$exepath = \"$dir\\VSCodium.exe\".Replace('\\', '\\\\')",
-        "'install-associations', 'uninstall-associations', 'install-context', 'uninstall-context' | ForEach-Object {",
-        "  if (Test-Path \"$bucketsdir\\extras\\scripts\\vscode\\$_.reg\") {",
-        "    $content = Get-Content \"$bucketsdir\\extras\\scripts\\vscode\\$_.reg\"",
-        "    $content = $content.Replace('$codedir', $dirpath)",
-        "    $content = $content.Replace('$code', $exepath)",
-        "    $content = $content.Replace('\\\\$versionfolder', '')",
-        "    $content = $content.Replace('&Code', '&VSCodium')",
-        "    if ($global) {",
-        "      $content = $content.Replace('HKEY_CURRENT_USER', 'HKEY_LOCAL_MACHINE')",
-        "    }",
-        "    $content | Set-Content -Path \"$dir\\$_.reg\"",
-        "  }",
-        "}",
-        "if (!(Test-Path \"$dir\\data\\extensions\") -and (Test-Path \"$env:USERPROFILE\\.vscode-oss\\extensions\")) {",
-        "    info '[Portable Mode] Copying extensions...'",
-        "    Copy-Item \"$env:USERPROFILE\\.vscode-oss\\extensions\" \"$dir\\data\" -Recurse",
-        "}",
-        "if (!(Test-Path \"$dir\\data\\user-data\") -and (Test-Path \"$env:AppData\\VSCodium\")) {",
-        "    info '[Portable Mode] Copying user data...'",
-        "    Copy-Item \"$env:AppData\\VSCodium\" \"$dir\\data\\user-data\" -Recurse",
-        "}",
-        "$extensions_file = \"$dir\\data\\extensions\\extensions.json\"",
-        "if ((Test-Path \"$extensions_file\")) {",
-        "    info 'Adjusting path in extensions file...'",
-        "    (Get-Content \"$extensions_file\") -replace '(?<=vscodium(/|\\\\\\\\)).*?(?=(/|\\\\\\\\)data(/|\\\\\\\\)extensions)', $version | Set-Content \"$extensions_file\"",
-        "}"
-    ],
-    "env_add_path": "bin",
-    "bin": [
-        [
-            "bin/codium.cmd",
-            "vscodium"
-        ]
-    ],
+    "bin": "bin\\vscodium.cmd",
     "shortcuts": [
         [
             "VSCodium.exe",
@@ -73,28 +17,31 @@
         ]
     ],
     "persist": "data",
-    "uninstaller": {
-        "script": [
-            "if ($cmd -eq 'uninstall') {",
-            "    reg import \"$dir\\uninstall-associations.reg\" *> $null",
-            "    reg import \"$dir\\uninstall-context.reg\" *> $null",
-            "}"
-        ]
-    },
     "checkver": {
-        "github": "https://github.com/VSCodium/vscodium"
+        "url": "https://api.github.com/repos/CYoJkoY/extras-/releases/tags/VSCodium",
+        "script": [
+            "if (!$page) { return }",
+            "$uploaded = ($page | ConvertFrom-Json).assets | Where-Object state -CEQ 'uploaded' | Select-Object -ExpandProperty name",
+            "$versions = foreach ($name in $uploaded) {",
+            "    if ($name -cmatch '^vscodium-(\\d+\\.\\d+\\.\\d+)\\.json$') {",
+            "        $version = $Matches[1]",
+            "        $archive = \"VSCodium-win32-x64-$version.zip\"",
+            "        if ($archive -cin $uploaded -and \"$archive.sha256\" -cin $uploaded) { [version]$version }",
+            "    }",
+            "}",
+            "$versions | Sort-Object -Descending | Select-Object -First 1 | ForEach-Object { $_.ToString() }"
+        ],
+        "regex": "^(\\d+\\.\\d+\\.\\d+)$"
     },
     "autoupdate": {
         "architecture": {
             "64bit": {
-                "url": "https://github.com/VSCodium/vscodium/releases/download/$version/VSCodium-win32-x64-$version.zip"
-            },
-            "arm64": {
-                "url": "https://github.com/VSCodium/vscodium/releases/download/$version/VSCodium-win32-arm64-$version.zip"
+                "url": "https://github.com/CYoJkoY/extras-/releases/download/VSCodium/VSCodium-win32-x64-$version.zip",
+                "hash": {
+                    "url": "$url.sha256",
+                    "regex": "^([a-fA-F0-9]{64})\\b"
+                }
             }
-        },
-        "hash": {
-            "url": "$url.sha256"
         }
     }
 }

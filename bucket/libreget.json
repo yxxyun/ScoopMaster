@@ -1,47 +1,52 @@
 {
     "version": "1.0.1",
-    "description": "Portable Windows download manager and media toolbox for videos, courses, music, and files.",
+    "description": "Open-source download manager for courses (Udemy/Hotmart), YouTube, music & 1,800+ sites. Built with Tauri 2.0, Rust & Svelte.",
     "homepage": "https://github.com/OpenSelena/libreget",
-    "license": "GPL-3.0-only",
+    "license": {
+        "identifier": "GPL-3.0 license",
+        "url": "https://github.com/OpenSelena/libreget#GPL-3.0-1-ov-file"
+    },
     "architecture": {
         "64bit": {
-            "url": "https://github.com/OpenSelena/libreget/releases/download/v1.0.1/libreget_1.0.1_x64-portable.exe",
-            "hash": "24afa6b231d296d251e44ba620bbe28a4bb68cb0449c2b75d131748d237c2777"
+            "url": "https://github.com/OpenSelena/libreget/releases/download/v1.0.1/LibreGet_1.0.1_x64-setup.exe",
+            "hash": "31063095a2192515a8c7f3682893fd1c38dc9bbc4dedbf71efac29289338a6f3",
+            "pre_install": "Remove-Item \"$dir\\`$*\", \"$dir\\uninst*\" -Force -Recurse"
         }
     },
-    "pre_install": [
-        "$portableExe = Get-ChildItem -LiteralPath $dir -File | Where-Object { $_.Name -match '^libreget_[\\d.]+_x64-portable\\.exe$' } | Select-Object -First 1",
-        "if ($null -eq $portableExe) { throw 'The LibreGet Windows x64 portable executable was not found.' }",
-        "Rename-Item -LiteralPath $portableExe.FullName -NewName 'LibreGet.exe'",
-        "New-Item -ItemType File -Path (Join-Path $dir 'portable.txt') -Force | Out-Null"
-    ],
-    "post_install": "if (!(Test-Path -LiteralPath (Join-Path $dir 'LibreGet.exe') -PathType Leaf)) { throw 'LibreGet.exe was not installed in the Scoop version directory.' }",
-    "persist": "data",
+    "installer": {
+        "script": [
+            "# handle runtime cache",
+            "Import-Module $(Join-Path $(Find-BucketDirectory -Root -Name apps) scripts/AppsUtils.psm1)",
+            "Mount-ExternalRuntimeData -Source \"$persist_dir\\appdata\" -Target \"$env:LOCALAPPDATA\\com.openselena.libreget\"",
+            "Mount-ExternalRuntimeData -Source \"$persist_dir\\userdata\" -Target \"$env:APPDATA\\com.openselena.libreget\"",
+            "Remove-Module -Name AppsUtils"
+        ]
+    },
+    "uninstaller": {
+        "script": [
+            "Import-Module $(Join-Path $(Find-BucketDirectory -Root -Name apps) scripts/AppsUtils.psm1)",
+            "Dismount-ExternalRuntimeData -Target \"$env:LOCALAPPDATA\\com.openselena.libreget\"",
+            "Dismount-ExternalRuntimeData -Target \"$env:APPDATA\\com.openselena.libreget\"",
+            "Remove-Module -Name AppsUtils"
+        ]
+    },
+    "bin": "libreget.exe",
     "shortcuts": [
         [
-            "LibreGet.exe",
+            "libreget.exe",
             "LibreGet"
         ]
     ],
     "checkver": {
-        "url": "https://api.github.com/repos/OpenSelena/libreget/releases/latest",
-        "jsonpath": "$.tag_name",
-        "regex": "^v(?<version>[\\d.]+)$"
+        "github": "https://api.github.com/repos/OpenSelena/libreget/releases",
+        "jp": "$[0].tag_name",
+        "regex": "v([\\d.]+)"
     },
     "autoupdate": {
         "architecture": {
             "64bit": {
-                "url": "https://github.com/OpenSelena/libreget/releases/download/v$version/libreget_$version_x64-portable.exe",
-                "hash": {
-                    "mode": "json",
-                    "url": "https://api.github.com/repos/OpenSelena/libreget/releases/tags/v$version",
-                    "jsonpath": "$.assets[?(@.name == 'libreget_$version_x64-portable.exe')].digest"
-                }
+                "url": "https://github.com/OpenSelena/libreget/releases/download/v$version/LibreGet_$version_x64-setup.exe"
             }
         }
-    },
-    "notes": [
-        "Creates portable.txt beside LibreGet.exe so application data and WebView2 data stay inside Scoop's persisted data directory.",
-        "Use 'scoop update libreget' for updates; the in-app updater is not managed by Scoop."
-    ]
+    }
 }
