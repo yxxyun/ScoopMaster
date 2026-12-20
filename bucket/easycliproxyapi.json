@@ -1,20 +1,70 @@
 {
     "version": "0.3.157",
-    "description": "Portable desktop console for CLIProxyAPI.",
+    "description": "Cross-platform GUI desktop management client for CLIProxyAPI",
     "homepage": "https://github.com/router-for-me/EasyCLIProxyAPI",
     "license": "MIT",
+    "suggest": {
+        "Microsoft Edge WebView2": "extras/webview2"
+    },
     "architecture": {
         "64bit": {
             "url": "https://github.com/router-for-me/EasyCLIProxyAPI/releases/download/v0.3.157/EasyCLIProxyAPI-v0.3.157-Windows-amd64.zip",
-            "extract_dir": "EasyCLIProxyAPI-v0.3.157-Windows-amd64",
-            "hash": "be58b6ba12139886de4ec659b26ed9021c70f9b63c8dfdd3f1d7a33b8e0c12db"
+            "hash": "be58b6ba12139886de4ec659b26ed9021c70f9b63c8dfdd3f1d7a33b8e0c12db",
+            "extract_dir": "EasyCLIProxyAPI-v0.3.157-Windows-amd64"
         },
         "arm64": {
             "url": "https://github.com/router-for-me/EasyCLIProxyAPI/releases/download/v0.3.157/EasyCLIProxyAPI-v0.3.157-Windows-aarch64.zip",
-            "extract_dir": "EasyCLIProxyAPI-v0.3.157-Windows-aarch64",
-            "hash": "32890bf0edf3a9a4fdb581379030343585ad7f3a6fd59ec1c7554bdf03f0f98f"
+            "hash": "32890bf0edf3a9a4fdb581379030343585ad7f3a6fd59ec1c7554bdf03f0f98f",
+            "extract_dir": "EasyCLIProxyAPI-v0.3.157-Windows-aarch64"
         }
     },
+    "pre_install": [
+        "$portableManifest = Get-Content -LiteralPath \"$dir\\portable-app.json\" -Raw | ConvertFrom-Json",
+        "$portableManifest.autoUpdate = $false",
+        "",
+        "[System.IO.File]::WriteAllText(\"$dir\\portable-app.json\", ($portableManifest | ConvertTo-Json -Depth 10))",
+        "$defaults = @{",
+        "    'config.toml' = ''",
+        "    'theme-selection.json' = '{\"version\":1,\"selectedId\":\"light\"}'",
+        "    'privacy-mode.json' = 'false'",
+        "    'usage-view-preferences.json' = '{}'",
+        "    'skill-states.json' = '{}'",
+        "    'mcp-servers.json' = '[]'",
+        "}",
+        "foreach ($file in $defaults.Keys) {",
+        "    if (!(Test-Path -LiteralPath \"$persist_dir\\$file\") -and !(Test-Path -LiteralPath \"$dir\\$file\")) {",
+        "        $defaults[$file] | Set-Content -LiteralPath \"$dir\\$file\" -Encoding Ascii -ErrorAction Stop",
+        "    }",
+        "}",
+        "if (!(Test-Path \"$persist_dir\\cpa-core\\config.yaml\")) {",
+        "    Get-Item \"$dir\\cpa-core\\CLIProxyAPI_*.zip\" | Expand-7zipArchive -DestinationPath \"$dir\\cpa-core\" -Switches 'config.example.yaml'",
+        "    $config = Get-Content \"$dir\\cpa-core\\config.example.yaml\" -Raw -Encoding UTF8",
+        "    # Add EasyCLIProxyAPI defaults",
+        "    $config = $config -replace '(?m)^  host:[^\\r\\n]*', '  host: 127.0.0.1'",
+        "    $config = $config -replace '(?m)^  api-keys:\\r?\\n(?:    - [^\\r\\n]*\\r?\\n)+', \"  api-keys:`n    - '123456'`n\"",
+        "    $config = $config -replace '(?m)^  auth-dir:[^\\r\\n]*', '  auth-dir: ../oauth'",
+        "    $config = $config -replace '(?m)^    usage-statistics-enabled:[^\\r\\n]*', '    usage-statistics-enabled: true'",
+        "    $config = $config -replace '(?m)^  session-affinity-ttl:[^\\r\\n]*', '  session-affinity-ttl: \"\"'",
+        "    $config = $config -replace '(?m)^requests:\\r?$', \"requests:`n  streaming: {bootstrap-retries: 0}\"",
+        "    [System.IO.File]::WriteAllText(\"$dir\\cpa-core\\config.yaml\", $config, (New-Object System.Text.UTF8Encoding $false))",
+        "}"
+    ],
+    "pre_uninstall": [
+        "# File saves can replace the file, which can break Scoop's hardlink.",
+        "foreach ($file in $manifest.persist) {",
+        "    $source = Get-Item -LiteralPath \"$dir\\$file\" -ErrorAction SilentlyContinue",
+        "    $target = Join-Path $persist_dir $file",
+        "    if (!$source) { continue }",
+        "    if (!$source.PSIsContainer) {",
+        "        New-Item -ItemType Directory -Path (Split-Path -Parent $target) -Force -ErrorAction Stop | Out-Null",
+        "        $content = [System.IO.File]::ReadAllBytes($source.FullName)",
+        "        [System.IO.File]::WriteAllBytes($target, $content)",
+        "    } elseif (!$source.LinkType) {",
+        "        New-Item -ItemType Directory -Path $target -Force -ErrorAction Stop | Out-Null",
+        "        Get-ChildItem -LiteralPath $source.FullName -Force | Copy-Item -Destination $target -Recurse -Force -ErrorAction Stop",
+        "    }",
+        "}"
+    ],
     "shortcuts": [
         [
             "EasyCLIProxyAPI.exe",
@@ -22,55 +72,22 @@
         ]
     ],
     "persist": [
-        "oauth",
-        "account-switch",
+        "agents",
+        "config.toml",
+        "theme-selection.json",
         "themes",
-        "usage-records"
+        "oauth",
+        "usage-records",
+        "cpa-core\\config.yaml",
+        "privacy-mode.json",
+        "usage-view-preferences.json",
+        "skill-states.json",
+        "mcp-servers.json",
+        "agent-usage"
     ],
-    "post_install": [
-        "$settings = @('config.toml', 'cpa-core\\config.yaml', 'theme-selection.json', 'privacy-mode.json', 'skill-states.json', 'usage-view-preferences.json', 'remote-cpa.json')",
-        "foreach ($relative in $settings) {",
-        "    $live = Join-Path $dir $relative",
-        "    $saved = Join-Path $persist_dir \"settings\\$relative\" ",
-        "    if (Test-Path -LiteralPath $saved -PathType Leaf) { Copy-Item -LiteralPath $saved -Destination $live -Force -ErrorAction Stop }",
-        "}",
-        "$profiles = @{ Roaming = [Environment]::GetFolderPath('ApplicationData'); Local = [Environment]::GetFolderPath('LocalApplicationData') }",
-        "foreach ($name in $profiles.Keys) {",
-        "    $link = Join-Path $profiles[$name] 'com.cpa.gui'",
-        "    $target = Join-Path $persist_dir \"profile\\$name\"",
-        "    $entry = Get-Item -LiteralPath $link -Force -ErrorAction SilentlyContinue",
-        "    if ($entry -and $entry.LinkType -eq 'Junction' -and $entry.Target -eq $target) { continue }",
-        "    if ($entry -and (!$entry.PSIsContainer -or ($entry.Attributes -band [IO.FileAttributes]::ReparsePoint) -or (Test-Path -LiteralPath $target))) { throw \"Existing paths require manual reconciliation: $link and $target\" }",
-        "    [IO.Directory]::CreateDirectory((Split-Path $target)) | Out-Null",
-        "    if ($entry) { [IO.Directory]::Move($link, $target) }",
-        "    else { [IO.Directory]::CreateDirectory($target) | Out-Null }",
-        "    try { New-Item -ItemType Junction -Path $link -Target $target -ErrorAction Stop | Out-Null }",
-        "    catch { if ($entry -and !(Test-Path -LiteralPath $link)) { [IO.Directory]::Move($target, $link) }; throw }",
-        "}",
-        "$metadata = Join-Path $dir 'portable-app.json'",
-        "$portable = Get-Content -Raw -LiteralPath $metadata | ConvertFrom-Json",
-        "$portable.autoUpdate = $false",
-        "[IO.File]::WriteAllText($metadata, ($portable | ConvertTo-Json))"
-    ],
-    "pre_uninstall": [
-        "$settings = @('config.toml', 'cpa-core\\config.yaml', 'theme-selection.json', 'privacy-mode.json', 'skill-states.json', 'usage-view-preferences.json', 'remote-cpa.json')",
-        "foreach ($relative in $settings) {",
-        "    $live = Join-Path $dir $relative",
-        "    $saved = Join-Path $persist_dir \"settings\\$relative\" ",
-        "    if (Test-Path -LiteralPath $live -PathType Leaf) {",
-        "        [IO.Directory]::CreateDirectory((Split-Path $saved)) | Out-Null",
-        "        Copy-Item -LiteralPath $live -Destination $saved -Force -ErrorAction Stop",
-        "    } elseif (Test-Path -LiteralPath $saved) { Remove-Item -LiteralPath $saved -ErrorAction Stop }",
-        "}",
-        "$profiles = @{ Roaming = [Environment]::GetFolderPath('ApplicationData'); Local = [Environment]::GetFolderPath('LocalApplicationData') }",
-        "foreach ($name in $profiles.Keys) {",
-        "    $link = Join-Path $profiles[$name] 'com.cpa.gui'",
-        "    $target = Join-Path $persist_dir \"profile\\$name\"",
-        "    $entry = Get-Item -LiteralPath $link -Force -ErrorAction SilentlyContinue",
-        "    if ($entry -and $entry.LinkType -eq 'Junction' -and $entry.Target -eq $target) { [IO.Directory]::Delete($link) }",
-        "}"
-    ],
-    "checkver": "github",
+    "checkver": {
+        "github": "https://github.com/router-for-me/EasyCLIProxyAPI"
+    },
     "autoupdate": {
         "architecture": {
             "64bit": {

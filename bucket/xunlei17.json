@@ -19,11 +19,18 @@
     "$appdir = Split-Path $dir",
     "$live = Join-Path $appdir 'profiles'",
     "$store = Join-Path $persist_dir 'profiles'",
-    "$item = Get-Item $live -Force -ErrorAction SilentlyContinue",
-    "if ($item -and $item.LinkType) { [System.IO.Directory]::Delete($live); $item = $null }",
-    "if ($item) { New-Item -ItemType Directory -Path $persist_dir -Force | Out-Null; if (!(Test-Path $store)) { Move-Item $live $store; Write-Host \"Migrated Thunder profiles to $store\" } }",
-    "if (!(Test-Path $store)) { New-Item -ItemType Directory -Path $store -Force | Out-Null }",
-    "if (!(Test-Path $live)) { New-Item -ItemType Junction -Path $live -Target $store | Out-Null; Write-Host \"Linked $live => $store\" }"
+    "$item = Get-Item -LiteralPath $live -Force -ErrorAction SilentlyContinue",
+    "if ($item -and $item.LinkType -and (@($item.Target) -contains $store)) {",
+    "    Write-Host \"profiles 链接已正确指向 $store，跳过\"",
+    "} else {",
+    "    if ($item -and $item.LinkType) { cmd /c rmdir \"$live\" }",
+    "    elseif ($item -and !(Test-Path $store)) { New-Item -ItemType Directory -Path $persist_dir -Force | Out-Null; Move-Item -LiteralPath $live -Destination $store; Write-Host \"Migrated Thunder profiles to $store\" }",
+    "    elseif ($item) { $bak = \"$live.bak-$(Get-Date -Format 'yyyyMMdd-HHmmss')\"; Move-Item -LiteralPath $live -Destination $bak; Write-Host \"本地 profiles 已另存为 $bak（persist 里的数据原样保留）\" }",
+    "    if (!(Test-Path $store)) { New-Item -ItemType Directory -Path $store -Force | Out-Null }",
+    "    New-Item -ItemType Junction -Path $live -Target $store -ErrorAction Stop | Out-Null",
+    "    if (@((Get-Item -LiteralPath $live -Force).Target) -notcontains $store) { throw \"profiles 链接创建失败：$live\" }",
+    "    Write-Host \"Linked $live => $store\"",
+    "}"
   ],
   "bin": ["thunder.exe"],
   "shortcuts": [
@@ -31,6 +38,7 @@
   ],
   "notes": [
     "任务库与设置在 apps\\xunlei17\\profiles（迅雷固定写在 exe 上一级的 profiles），post_install 已 junction 到 persist\\xunlei17\\profiles；scoop update / uninstall 不丢，只有 uninstall -p 会连数据一起删。",
+    "post_install 只做校验：链接已正确指向 persist 时不动，缺失或指错才重建，更新不再重置登录态。若链接此前已丢失、迅雷已在 apps 下自建过 profiles，更新时会把该目录另存为 profiles.bak-<时间> 再重建链接（persist 里旧数据原样保留）。",
     "管理员身份启动会静默退出；纯解压不注册文件关联与浏览器接管，需要时在客户端设置里手动开。"
   ],
   "checkver": {
