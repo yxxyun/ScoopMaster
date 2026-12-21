@@ -1,8 +1,16 @@
 {
     "version": "0.9.6",
-    "description": "本地优先的 AI 原生邮件客户端",
-    "homepage": "https://mailxapp.com",
+    "description": "Local-first, AI-native email client that unites every inbox, with local search, translation, a built-in assistant and an MCP server.",
+    "homepage": "https://github.com/GuqierMcl/MailX",
     "license": "Apache-2.0",
+    "notes": [
+        "Mail, drafts, attachments and the search index are kept in %APPDATA%\\MailX, linked to '$persist_dir\\AppData\\Roaming\\MailX'. Window state and the WebView2 profile with its caches are linked from %APPDATA%\\com.mailxapp.desktop and %LOCALAPPDATA%\\com.mailxapp.desktop.",
+        "Passwords are stored in Windows Credential Manager under the 'MailX' service, outside the persisted folders; remove them there after uninstalling if you do not plan to reinstall.",
+        "The built-in updater downloads and runs the vendor setup, which would install a second per-user copy outside Scoop. Update with 'scoop update mailx' instead of the in-app update button.",
+        "Scoop does not register MailX as the default mailto: handler; set it in the app's settings if you want it, and reset the Windows default app after uninstalling.",
+        "The vendor binaries are not Authenticode-signed; SmartScreen may warn on first run.",
+        "Requires the Microsoft Edge WebView2 Runtime, which is preinstalled on Windows 10 and 11."
+    ],
     "architecture": {
         "64bit": {
             "url": "https://github.com/GuqierMcl/MailX/releases/download/v0.9.6/MailX_0.9.6_windows-x64-setup.exe#/dl.7z",
@@ -13,20 +21,83 @@
             "hash": "4a29f5b13d347b5c647fa8ea9e0729ebaf8cda11ea5d02dfe4427ee4143a069b"
         }
     },
-    "post_install": "Remove-Item \"$dir\\`$PLUGINSDIR\", \"$dir\\uninstall.exe\" -Force -Recurse -ErrorAction SilentlyContinue",
+    "pre_install": [
+        "Remove-Item \"$dir\\`$PLUGINSDIR\" -Recurse -Force -ErrorAction SilentlyContinue",
+        "Remove-Item \"$dir\\uninstall.exe\" -Force -ErrorAction SilentlyContinue"
+    ],
     "shortcuts": [
         [
             "mailx-desktop.exe",
             "MailX"
         ]
     ],
-    "persist": "data",
-    "env_set": {
-        "MAILX_DATA_DIR": "$persist_dir\\data"
-    },
-    "checkver": {
-        "github": "https://github.com/GuqierMcl/MailX"
-    },
+    "post_install": [
+        "$dirs = @(",
+        "    @(\"$env:APPDATA\\MailX\", \"$persist_dir\\AppData\\Roaming\\MailX\"),",
+        "    @(\"$env:APPDATA\\com.mailxapp.desktop\", \"$persist_dir\\AppData\\Roaming\\com.mailxapp.desktop\"),",
+        "    @(\"$env:LOCALAPPDATA\\com.mailxapp.desktop\", \"$persist_dir\\AppData\\Local\\com.mailxapp.desktop\")",
+        ")",
+        "foreach ($pair in $dirs) {",
+        "    $source, $target = $pair",
+        "    if (!(Test-Path -LiteralPath $target)) { New-Item -ItemType Directory -Path $target -Force | Out-Null }",
+        "    if (Test-Path -LiteralPath $source) {",
+        "        $item = Get-Item -LiteralPath $source -Force",
+        "        if ($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) { continue }",
+        "        $entries = @(Get-ChildItem -LiteralPath $source -Force)",
+        "        if ($entries.Count -gt 0) {",
+        "            if (@(Get-ChildItem -LiteralPath $target -Force).Count -eq 0) {",
+        "                $entries | Copy-Item -Destination $target -Recurse -Force -ErrorAction Stop",
+        "            } else {",
+        "                $backup = \"$source.original-$(Get-Date -Format 'yyyyMMddHHmmss')\"",
+        "                Move-Item -LiteralPath $source -Destination $backup -ErrorAction Stop",
+        "            }",
+        "        }",
+        "    }",
+        "    if (Test-Path -LiteralPath $source) { Remove-Item -LiteralPath $source -Recurse -Force -ErrorAction Stop }",
+        "    New-DirectoryJunction $source $target | Out-Null",
+        "}"
+    ],
+    "pre_uninstall": [
+        "if ($cmd -ne 'uninstall') { return }",
+        "Get-Process -Name 'mailx-desktop' -ErrorAction SilentlyContinue | ForEach-Object { $_.CloseMainWindow() | Out-Null }",
+        "Start-Sleep -Milliseconds 2000",
+        "Get-Process -Name 'mailx-desktop' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue",
+        "Start-Sleep -Milliseconds 500",
+        "$appDir = Split-Path $dir -Parent",
+        "Get-CimInstance Win32_Process -Filter \"Name='mailx-mcp.exe'\" -ErrorAction SilentlyContinue | Where-Object { $_.ExecutablePath -and $_.ExecutablePath.StartsWith($appDir, [System.StringComparison]::OrdinalIgnoreCase) } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }",
+        "$root = 'HKCU:\\Software'",
+        "$apps = '\\\\apps\\\\mailx\\\\'",
+        "$runKey = \"$root\\Microsoft\\Windows\\CurrentVersion\\Run\"",
+        "$run = (Get-ItemProperty -Path $runKey -Name 'com.mailxapp.desktop.autostart' -ErrorAction SilentlyContinue).'com.mailxapp.desktop.autostart'",
+        "if ($run -and $run -match $apps) {",
+        "    Remove-ItemProperty -Path $runKey -Name 'com.mailxapp.desktop.autostart' -ErrorAction SilentlyContinue",
+        "    Remove-ItemProperty -Path \"$root\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\Run\" -Name 'com.mailxapp.desktop.autostart' -ErrorAction SilentlyContinue",
+        "}",
+        "$notify = \"$root\\Classes\\com.mailxapp.desktop.notification\"",
+        "$notifyCommand = (Get-ItemProperty -Path \"$notify\\shell\\open\\command\" -ErrorAction SilentlyContinue).'(default)'",
+        "if ($notifyCommand -and $notifyCommand -match $apps) { Remove-Item -Path $notify -Recurse -Force -ErrorAction SilentlyContinue }",
+        "Remove-Item -Path \"$root\\Classes\\AppUserModelId\\com.mailxapp.desktop\" -Recurse -Force -ErrorAction SilentlyContinue",
+        "$mailto = \"$root\\Classes\\MailX.mailto\"",
+        "$mailtoCommand = (Get-ItemProperty -Path \"$mailto\\shell\\open\\command\" -ErrorAction SilentlyContinue).'(default)'",
+        "if ($mailtoCommand -and $mailtoCommand -match $apps) {",
+        "    Remove-Item -Path $mailto -Recurse -Force -ErrorAction SilentlyContinue",
+        "    Remove-Item -Path \"$root\\Clients\\Mail\\MailX\" -Recurse -Force -ErrorAction SilentlyContinue",
+        "    Remove-ItemProperty -Path \"$root\\RegisteredApplications\" -Name 'MailX' -ErrorAction SilentlyContinue",
+        "}",
+        "function Remove-AppJunction($source, $target) {",
+        "    $item = Get-Item -LiteralPath $source -Force -ErrorAction SilentlyContinue",
+        "    if (-not $item -or $item.LinkType -ne 'Junction') { return }",
+        "    $current = @($item.Target)[0]",
+        "    $resolved = Get-Item -LiteralPath $current -Force -ErrorAction SilentlyContinue",
+        "    if ($resolved) { $current = $resolved.FullName }",
+        "    $expected = Get-Item -LiteralPath $target -Force -ErrorAction SilentlyContinue",
+        "    if ($expected -and $current -eq $expected.FullName) { $item.Delete() }",
+        "}",
+        "Remove-AppJunction \"$env:APPDATA\\MailX\" \"$persist_dir\\AppData\\Roaming\\MailX\"",
+        "Remove-AppJunction \"$env:APPDATA\\com.mailxapp.desktop\" \"$persist_dir\\AppData\\Roaming\\com.mailxapp.desktop\"",
+        "Remove-AppJunction \"$env:LOCALAPPDATA\\com.mailxapp.desktop\" \"$persist_dir\\AppData\\Local\\com.mailxapp.desktop\""
+    ],
+    "checkver": "github",
     "autoupdate": {
         "architecture": {
             "64bit": {
@@ -35,9 +106,6 @@
             "arm64": {
                 "url": "https://github.com/GuqierMcl/MailX/releases/download/v$version/MailX_$version_windows-arm64-setup.exe#/dl.7z"
             }
-        },
-        "hash": {
-            "url": "$baseurl/SHA256SUMS.txt"
         }
     }
 }

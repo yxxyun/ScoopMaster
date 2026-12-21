@@ -1,28 +1,72 @@
 {
     "version": "0.30.9",
-    "description": "An open-source AI coding agent that lives in your terminal.",
-    "homepage": "https://qwen.ai/qwencode",
-    "license": "Apache-2.0",
+    "description": "Qwen Code: open-source AI coding agent for the terminal, with Qwen and third-party or local model providers. Official standalone x64 build.",
+    "homepage": "https://github.com/QwenLM/qwen-code",
+    "license": {
+        "identifier": "Apache-2.0",
+        "url": "https://github.com/QwenLM/qwen-code/blob/HEAD/LICENSE"
+    },
+    "notes": [
+        "Command: qwen. The 'Qwen Code' shortcut in Scoop Apps opens it in your profile folder.",
+        "Run /auth inside Qwen Code to choose Qwen, Alibaba ModelStudio, a third-party provider or a local server.",
+        "Config, sessions and credentials live in %USERPROFILE%\\.qwen, outside Scoop: they survive updates and uninstall.",
+        "Use 'scoop update Qwen-Code' to update it; do not use Qwen Code's standalone self-updater.",
+        "Upstream currently publishes a standalone Windows build for x64 only."
+    ],
     "architecture": {
         "64bit": {
-            "url": "https://github.com/QwenLM/qwen-code/releases/download/v0.30.9/qwen-code-win-x64.zip",
+            "url": "https://qwen-code-assets.oss-cn-hangzhou.aliyuncs.com/releases/qwen-code/v0.30.9/qwen-code-win-x64.zip",
             "hash": "a8c0995b745777559e93bd9c41b38bd94f3ca16ca8c149855ed0669607857988"
         }
     },
     "extract_dir": "qwen-code",
-    "bin": "bin\\qwen.cmd",
+    "pre_install": [
+        "# Another Scoop package owning qwen would lose its shim on update or uninstall; a copy outside Scoop only gets a warning.",
+        "if ($cmd -eq 'install') {",
+        "  $bucketDir = if ($bucket) { Find-BucketDirectory -Name $bucket -Root } else { $null }",
+        "  $finder = if ($bucketDir) { Join-Path $bucketDir 'scripts\\common\\Find-CommandConflict.ps1' } else { $null }",
+        "  if ($finder -and (Test-Path -LiteralPath $finder)) {",
+        "    $found = @(& $finder -App $app -Command 'qwen' -ShimDir \"$scoopdir\\shims\", \"$globaldir\\shims\")",
+        "    $owners = @($found | Where-Object Kind -eq 'Scoop' | ForEach-Object Owner | Select-Object -Unique)",
+        "    if ($owners) {",
+        "      $list = $owners -join ', '",
+        "      error \"$app conflicts with $list, which is installed and owns the same command (qwen). Run 'scoop uninstall $list' first. Scoop has already downloaded and unpacked ${app}: run 'scoop uninstall $app' or simply install again, which cleans that up.\"",
+        "      break",
+        "    }",
+        "    foreach ($copy in @($found | Where-Object Kind -eq 'Outside')) {",
+        "      $where = $copy.Path -replace [regex]::Escape($env:USERPROFILE), '%USERPROFILE%'",
+        "      warn \"Another qwen is on the PATH, installed without Scoop: $where. Both work; whichever comes first on the PATH answers 'qwen'. Remove that copy if you want this one to answer.\"",
+        "    }",
+        "  }",
+        "}",
+        "$lines = @('@ECHO OFF', ':: Qwen Code: starts the coding agent in your profile folder.', ':: Written by the gesu Scoop bucket at install time.', 'CD /D \"%USERPROFILE%\"', 'CALL \"%~dp0bin\\qwen.cmd\" %*', 'IF ERRORLEVEL 1 PAUSE', '')",
+        "[IO.File]::WriteAllText(\"$dir\\qwen-start.cmd\", ($lines -join \"`r`n\"))"
+    ],
+    "bin": [
+        [
+            "bin\\qwen.cmd",
+            "qwen"
+        ]
+    ],
+    "shortcuts": [
+        [
+            "qwen-start.cmd",
+            "Qwen Code"
+        ]
+    ],
     "checkver": {
-        "url": "https://api.github.com/repos/QwenLM/qwen-code/releases",
-        "regex": "\"tag_name\":\\s*\"v([\\d.]+)\""
+        "url": "https://qwen-code-assets.oss-cn-hangzhou.aliyuncs.com/releases/qwen-code/latest/VERSION",
+        "regex": "v?(?<version>[\\d.]+)"
     },
     "autoupdate": {
         "architecture": {
             "64bit": {
-                "url": "https://github.com/QwenLM/qwen-code/releases/download/v$version/qwen-code-win-x64.zip"
+                "url": "https://qwen-code-assets.oss-cn-hangzhou.aliyuncs.com/releases/qwen-code/v$version/qwen-code-win-x64.zip"
             }
         },
         "hash": {
-            "url": "https://github.com/QwenLM/qwen-code/releases/download/v$version/SHA256SUMS"
+            "url": "https://qwen-code-assets.oss-cn-hangzhou.aliyuncs.com/releases/qwen-code/v$version/SHA256SUMS",
+            "regex": "$sha256\\s+qwen-code-win-x64\\.zip"
         }
     }
 }
