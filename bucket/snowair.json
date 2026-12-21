@@ -1,6 +1,6 @@
 {
     "version": "0.1.34",
-    "description": "A lightweight Windows screenshot and annotation tool with long screenshots, screen recording, OCR, and pinning. | 轻量化的 Windows 截图与标注工具，支持长截图、录屏、OCR、贴图等功能",
+    "description": "Lightweight screenshot, annotation, recording and OCR tool.",
     "homepage": "https://github.com/CM-idea/SnowAir",
     "license": "Apache-2.0",
     "architecture": {
@@ -9,6 +9,7 @@
             "hash": "028566f669e128a3edc2654892177cd997030255149f973b18cbc84bb988c98e"
         }
     },
+    "persist": "scoop-data",
     "bin": "SnowAir.exe",
     "shortcuts": [
         [
@@ -16,19 +17,44 @@
             "SnowAir"
         ]
     ],
-    "post_uninstall": [
-        "if ($cmd -eq 'uninstall') { Remove-ItemProperty -Path 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run' -Name 'SnowAir' -ErrorAction SilentlyContinue }",
-        "if ($cmd -eq 'uninstall') { Remove-ItemProperty -Path 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\Run' -Name 'SnowAir' -ErrorAction SilentlyContinue }",
-        "if ($cmd -eq 'uninstall') { Get-ScheduledTask 'SnowAir' -ErrorAction SilentlyContinue | Unregister-ScheduledTask -Confirm:$false }"
+    "post_install": [
+        "$dataPath = Join-Path $env:APPDATA 'SnowAir'",
+        "$persistPath = Join-Path $persist_dir 'scoop-data'",
+        "New-Item -ItemType Directory -Path $persistPath -Force | Out-Null",
+        "if (Test-Path -LiteralPath $dataPath) {",
+        "    $item = Get-Item -LiteralPath $dataPath -Force",
+        "    if ($item.LinkType -ne 'Junction') {",
+        "        $existing = @(Get-ChildItem -LiteralPath $dataPath -Force)",
+        "        if ($existing.Count -gt 0) {",
+        "            $saved = @(Get-ChildItem -LiteralPath $persistPath -Force)",
+        "            if ($saved.Count -eq 0) { $existing | Move-Item -Destination $persistPath -Force }",
+        "            else { $existing | Copy-Item -Destination $persistPath -Recurse -Force }",
+        "        }",
+        "        [System.IO.Directory]::Delete($dataPath, $true)",
+        "    }",
+        "}",
+        "if (-not (Test-Path -LiteralPath $dataPath)) { New-Item -ItemType Junction -Path $dataPath -Target $persistPath | Out-Null }"
+    ],
+    "pre_uninstall": [
+        "$dataPath = Join-Path $env:APPDATA 'SnowAir'",
+        "if (Test-Path -LiteralPath $dataPath) {",
+        "    $item = Get-Item -LiteralPath $dataPath -Force",
+        "    if ($item.LinkType -eq 'Junction') { [System.IO.Directory]::Delete($dataPath) }",
+        "}"
     ],
     "checkver": {
-        "url": "https://github.com/CM-idea/SnowAir/releases.atom",
-        "regex": "Repository/\\d+/v([\\d.]+)-lite<"
+        "github": "https://github.com/CM-idea/SnowAir",
+        "regex": "v(?<version>[\\d.]+)-lite"
     },
     "autoupdate": {
         "architecture": {
             "64bit": {
-                "url": "https://github.com/CM-idea/SnowAir/releases/download/v$version-lite/SnowAir-Lite.exe#/SnowAir.exe"
+                "url": "https://github.com/CM-idea/SnowAir/releases/download/v$version-lite/SnowAir-Lite.exe#/SnowAir.exe",
+                "hash": {
+                    "url": "https://api.github.com/repos/CM-idea/SnowAir/releases/tags/v$version-lite",
+                    "jsonpath": "$.assets[?(@.name == 'SnowAir-Lite.exe')].digest",
+                    "regex": "^sha256:([a-fA-F0-9]{64})$"
+                }
             }
         }
     }

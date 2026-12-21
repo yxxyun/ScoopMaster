@@ -1,0 +1,79 @@
+{
+    "version": "0.30.0",
+    "description": "A bi-timbral, multi-engine synthesizer: virtual analog, FM, wavetable, granular, physical modelling, samples and sound chips. VST3 and CLAP plugin and standalone app.",
+    "homepage": "https://github.com/tomcoolpxl/CoolSynth",
+    "license": {
+        "identifier": "MIT",
+        "url": "https://github.com/tomcoolpxl/CoolSynth/blob/main/LICENSE"
+    },
+    "notes": [
+        "The VST3 is linked into %LOCALAPPDATA%\\Programs\\Common\\VST3 and the CLAP into %LOCALAPPDATA%\\Programs\\Common\\CLAP\\CoolSynth, the per-user plugin folders. Rescan plugins in your DAW; if CoolSynth does not show up, add those folders to the DAW's plugin folders.",
+        "The sampled instruments are not included: get them from https://huggingface.co/datasets/tomccargo/coolsynth-instruments and unpack the zips into C:\\ProgramData\\CoolSynth.",
+        "If the CoolSynth setup is installed too, your DAW finds two copies (the setup's in Program Files): uninstall one of them.",
+        "Your sounds (Documents\\CoolSynth) and settings (%APPDATA%\\CoolSynth) are outside Scoop's folder and stay when you uninstall."
+    ],
+    "architecture": {
+        "64bit": {
+            "url": [
+                "https://github.com/tomcoolpxl/CoolSynth/releases/download/v0.30.0/CoolSynth-windows-x64-standalone-v0.30.0.zip",
+                "https://github.com/tomcoolpxl/CoolSynth/releases/download/v0.30.0/CoolSynth-windows-x64-vst3-v0.30.0.zip",
+                "https://github.com/tomcoolpxl/CoolSynth/releases/download/v0.30.0/CoolSynth-windows-x64-clap-v0.30.0.zip"
+            ],
+            "hash": [
+                "56404a83e3af4602c21112885c250953837e7e328e3612e71c5132bd86df2aca",
+                "dae555e1e4511d8eb14ef48e72dd5f0e7d725f9847943e9ae57637e9a7920cf8",
+                "890f4b45530d9a11552ee2bb8a84a1900980a930449feb2329eb753c2ec69baa"
+            ]
+        }
+    },
+    "extract_to": [
+        "",
+        "",
+        "CLAP"
+    ],
+    "shortcuts": [
+        [
+            "CoolSynth.exe",
+            "CoolSynth"
+        ]
+    ],
+    "post_install": [
+        "# Link the plugins into the per-user folders hosts scan: Steinberg's VST3 locations and the CLAP spec (entry.h).",
+        "# The links point at Scoop's 'current' folder, so an update needs no new copy and works while a DAW holds the old one.",
+        "$apps = Split-Path $dir",
+        "$common = \"$env:LOCALAPPDATA\\Programs\\Common\"",
+        "foreach ($plugin in @(@(\"$common\\VST3\\CoolSynth.vst3\", \"$dir\\CoolSynth.vst3\"), @(\"$common\\CLAP\\CoolSynth\", \"$dir\\CLAP\"))) {",
+        "    $link, $target = $plugin",
+        "    $item = Get-Item -LiteralPath $link -Force -ErrorAction SilentlyContinue",
+        "    if ($item -and $item.LinkType -eq 'Junction' -and \"$($item.Target)\" -like \"*$apps\\*\") { [IO.Directory]::Delete($link); $item = $null }",
+        "    if ($item) { Write-Host \"Left $link alone: it is not this install's. CoolSynth's plugin is in $target.\" -ForegroundColor Yellow; continue }",
+        "    New-Item -ItemType Directory -Force (Split-Path $link) | Out-Null",
+        "    New-Item -ItemType Junction -Path $link -Target $target | Out-Null",
+        "}"
+    ],
+    "pre_uninstall": [
+        "if ($cmd -eq 'uninstall') {",
+        "    # Remove only the links this manifest made, never a folder of the same name from the setup or the user.",
+        "    $apps = Split-Path $dir",
+        "    foreach ($link in @(\"$env:LOCALAPPDATA\\Programs\\Common\\VST3\\CoolSynth.vst3\", \"$env:LOCALAPPDATA\\Programs\\Common\\CLAP\\CoolSynth\")) {",
+        "        $item = Get-Item -LiteralPath $link -Force -ErrorAction SilentlyContinue",
+        "        if ($item -and $item.LinkType -eq 'Junction' -and \"$($item.Target)\" -like \"*$apps\\*\") { [IO.Directory]::Delete($link) }",
+        "    }",
+        "}"
+    ],
+    "checkver": "github",
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": [
+                    "https://github.com/tomcoolpxl/CoolSynth/releases/download/v$version/CoolSynth-windows-x64-standalone-v$version.zip",
+                    "https://github.com/tomcoolpxl/CoolSynth/releases/download/v$version/CoolSynth-windows-x64-vst3-v$version.zip",
+                    "https://github.com/tomcoolpxl/CoolSynth/releases/download/v$version/CoolSynth-windows-x64-clap-v$version.zip"
+                ],
+                "hash": {
+                    "url": "https://github.com/tomcoolpxl/CoolSynth/releases/download/v$version/CoolSynth-windows-x64-sha256-v$version.txt"
+                }
+            }
+        }
+    }
+}
