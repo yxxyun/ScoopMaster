@@ -1,0 +1,66 @@
+{
+    "$schema": "https://raw.githubusercontent.com/ScoopInstaller/Scoop/master/schema.json",
+    "version": "0.1.1",
+    "description": "Windows forensic artifact explorer for NTFS MFT, USN Journal, and Prefetch artifacts",
+    "homepage": "https://nyanites.github.io/sediment/",
+    "license": {
+        "identifier": "PolyForm-Small-Business-1.0.0",
+        "url": "https://polyformproject.org/licenses/small-business/1.0.0"
+    },
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/Nyanites/sediment/releases/download/v0.1.1/sediment-windows-x86_64.exe",
+            "hash": "7ad98087c9f6f0f044488e553fac3add692008805a33d2ea955af2d74e7434e8",
+            "bin": [
+                [
+                    "sediment-windows-x86_64.exe",
+                    "sediment"
+                ]
+            ],
+            "shortcuts": [
+                [
+                    "sediment-windows-x86_64.exe",
+                    "Sediment"
+                ]
+            ]
+        },
+        "arm64": {
+            "url": "https://github.com/Nyanites/sediment/releases/download/v0.1.1/sediment-windows-arm64.exe",
+            "hash": "00a2efc3715227302c6f63adc57708937a5c9f98b585782b3230170a5b02d6ff",
+            "bin": [
+                [
+                    "sediment-windows-arm64.exe",
+                    "sediment"
+                ]
+            ],
+            "shortcuts": [
+                [
+                    "sediment-windows-arm64.exe",
+                    "Sediment"
+                ]
+            ]
+        }
+    },
+    "checkver": {
+        "github": "https://api.github.com/repos/Nyanites/sediment/releases/latest",
+        "jsonpath": "$.tag_name",
+        "regex": "v([\\d.]+)"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/Nyanites/sediment/releases/download/v$version/sediment-windows-x86_64.exe"
+            },
+            "arm64": {
+                "url": "https://github.com/Nyanites/sediment/releases/download/v$version/sediment-windows-arm64.exe"
+            }
+        }
+    },
+    "post_install": "$ErrorActionPreference = 'Stop'\n$dataPath = Join-Path $env:APPDATA 'Sediment'\n$persistedPath = Join-Path $persist_dir 'config'\nNew-Item -ItemType Directory -Path $persist_dir -Force | Out-Null\n\n$dataItem = Get-Item -LiteralPath $dataPath -Force -ErrorAction SilentlyContinue\nif ($dataItem) {\n    if (-not $dataItem.PSIsContainer) { throw \"Sediment settings path is not a directory: $dataPath\" }\n    if (($dataItem.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) {\n        $actualTarget = [string](@($dataItem.Target)[0])\n        if ([string]::IsNullOrWhiteSpace($actualTarget) -or -not [string]::Equals([IO.Path]::GetFullPath($actualTarget).TrimEnd('\\'), [IO.Path]::GetFullPath($persistedPath).TrimEnd('\\'), [StringComparison]::OrdinalIgnoreCase)) {\n            throw \"Refusing to replace an unexpected Sediment settings link: $dataPath -> $actualTarget\"\n        }\n        return\n    }\n}\n\nif (-not (Test-Path -LiteralPath $persistedPath -PathType Container)) {\n    if ($dataItem) {\n        Move-Item -LiteralPath $dataPath -Destination $persistedPath\n    } else {\n        New-Item -ItemType Directory -Path $persistedPath -Force | Out-Null\n    }\n} elseif ($dataItem) {\n    $dataItems = @(Get-ChildItem -LiteralPath $dataPath -Force)\n    $persistItems = @(Get-ChildItem -LiteralPath $persistedPath -Force)\n    if ($dataItems.Count -gt 0 -and $persistItems.Count -gt 0) {\n        throw \"Both Sediment settings locations contain data. Resolve the conflict before installing: $dataPath and $persistedPath\"\n    }\n    if ($dataItems.Count -gt 0) {\n        Remove-Item -LiteralPath $persistedPath -Recurse -Force\n        Move-Item -LiteralPath $dataPath -Destination $persistedPath\n    } else {\n        Remove-Item -LiteralPath $dataPath -Recurse -Force\n    }\n}\n\nNew-Item -ItemType Directory -Path (Split-Path -Parent $dataPath) -Force | Out-Null\nNew-Item -ItemType Junction -Path $dataPath -Target $persistedPath | Out-Null",
+    "pre_uninstall": "$ErrorActionPreference = 'Stop'\n$dataPath = Join-Path $env:APPDATA 'Sediment'\n$persistedPath = Join-Path $persist_dir 'config'\n$dataItem = Get-Item -LiteralPath $dataPath -Force -ErrorAction SilentlyContinue\nif ($dataItem -and (($dataItem.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0)) {\n    $actualTarget = [string](@($dataItem.Target)[0])\n    if ([string]::IsNullOrWhiteSpace($actualTarget) -or -not [string]::Equals([IO.Path]::GetFullPath($actualTarget).TrimEnd('\\'), [IO.Path]::GetFullPath($persistedPath).TrimEnd('\\'), [StringComparison]::OrdinalIgnoreCase)) {\n        throw \"Refusing to remove an unexpected Sediment settings link: $dataPath -> $actualTarget\"\n    }\n    [IO.Directory]::Delete($dataPath, $false)\n}",
+    "notes": [
+        "Settings and saved API keys are stored in %APPDATA%\\Sediment; this manifest moves that directory to Scoop persist and creates a junction.",
+        "Sediment's built-in updater replaces its executable in place. It remains enabled, but using the in-app updater can bypass Scoop's version tracking; use Scoop to apply version updates to this installation.",
+        "The PolyForm Small Business License is source-available, not OSI-approved; review its eligibility and commercial-use terms before use."
+    ]
+}

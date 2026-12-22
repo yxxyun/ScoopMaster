@@ -1,90 +1,43 @@
 {
     "version": "0.3.0",
-    "description": "2D vector animation studio.",
-    "homepage": "https://github.com/storytold/anicraft",
-    "license": {
-        "identifier": "MIT OR Apache-2.0",
-        "url": "https://github.com/storytold/anicraft/blob/v0.3.0/LICENSE-MIT"
-    },
-    "notes": [
-        "Use Scoop to update this package instead of the application's own updater.",
-        "Pre-release builds are not tracked. A numbered release does not imply production readiness.",
-        "Portable data is documented in %USERPROFILE%\\scoop\\persist\\AniCraft\\data. Install without -g.",
-        "Optional Open with registration (does not change defaults):",
-        "  cmd: reg import \"%USERPROFILE%\\scoop\\apps\\AniCraft\\current\\install-associations.reg\"",
-        "  PowerShell: reg import \"$env:USERPROFILE\\scoop\\apps\\AniCraft\\current\\install-associations.reg\""
-    ],
+    "description": "Open-source 2D vector animation, built in pure Rust.",
+    "homepage": "https://getartcraft.com/apps/anicraft",
+    "license": "MIT OR Apache-2.0",
     "architecture": {
         "64bit": {
             "url": "https://github.com/storytold/anicraft/releases/download/v0.3.0/anicraft-0.3.0-windows-x64-portable.zip",
-            "hash": "0517bb09cd3ba8a053b7f8d44d3c34b5cda834f27501fcb8279b1ae2b6828514"
+            "hash": "0517bb09cd3ba8a053b7f8d44d3c34b5cda834f27501fcb8279b1ae2b6828514",
+            "extract_dir": "anicraft-0.3.0-windows-x64-portable"
         },
         "arm64": {
             "url": "https://github.com/storytold/anicraft/releases/download/v0.3.0/anicraft-0.3.0-windows-arm64-portable.zip",
-            "hash": "f9c511eea4843f8cf02f4d65b59181d5bb4df925477d75f94fb4b6409550ae1e"
+            "hash": "f9c511eea4843f8cf02f4d65b59181d5bb4df925477d75f94fb4b6409550ae1e",
+            "extract_dir": "anicraft-0.3.0-windows-arm64-portable"
         }
     },
-    "pre_install": [
-        "if ($global) { error 'This portable profile writes beside the executable. Install without -g. Use scoop uninstall -g AniCraft to remove leftovers from a failed global install.'; break }",
-        "if ($cmd -eq 'install') {",
-        "    $roots = 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall', 'HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall', 'HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall'",
-        "    $other = Get-ChildItem $roots -ErrorAction SilentlyContinue | Get-ItemProperty -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -match '^AniCraft(?:\\s+v?[\\d.]+)?$' } | Select-Object -First 1",
-        "    if ($other) { error 'An existing AniCraft installation was found. Back up your data and uninstall the standalone copy before installing. The next scoop install or scoop uninstall removes leftovers from a failed install.'; break }",
-        "    $parents = @($env:LOCALAPPDATA, $env:ProgramFiles, ${env:ProgramFiles(x86)}) | Where-Object { $_ }",
-        "    $locations = foreach ($parent in $parents) {",
-        "        foreach ($base in @($parent, (Join-Path $parent 'Programs'), (Join-Path $parent 'ArtCraft'), (Join-Path $parent 'Programs\\ArtCraft'))) {",
-        "            Join-Path (Join-Path $base 'AniCraft') 'anicraft.exe'",
-        "        }",
-        "    }",
-        "    $found = $locations | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1",
-        "    if ($found) { error \"A standalone or launcher-managed copy was found at '$($found -replace [regex]::Escape($env:USERPROFILE), '%USERPROFILE%')'. Back up your data and remove that copy first. A new scoop install or scoop uninstall removes leftovers.\"; break }",
-        "}",
-        "if (!(Test-Path -LiteralPath \"$dir\\anicraft.exe\" -PathType Leaf)) { error 'The expected GUI executable is missing; check the upstream archive layout.'; break }",
-        "if (!(Test-Path -LiteralPath \"$dir\\anicraft-portable\" -PathType Leaf)) { Set-Content -LiteralPath \"$dir\\anicraft-portable\" -Value '' -Encoding ascii }",
-        "$conflictHelper = Join-Path (Find-BucketDirectory -Name $bucket -Root) 'scripts\\common\\Find-CommandConflict.ps1'",
-        "if (!(Test-Path -LiteralPath $conflictHelper)) { error 'The bucket command-conflict helper is missing. Update the bucket and retry.'; break }",
-        "$conflicts = @(& $conflictHelper -App $app -Command 'anicraft-cli' -ShimDir \"$scoopdir\\shims\", \"$globaldir\\shims\")",
-        "if ($conflicts | Where-Object Kind -eq 'Scoop') { error 'Another Scoop package owns the CLI shim. Remove that package before retrying. The next scoop install or scoop uninstall cleans up this failed install.'; break }",
-        "foreach ($conflict in ($conflicts | Where-Object Kind -eq 'Outside')) { warn \"An external CLI is on PATH at '$($conflict.Path -replace [regex]::Escape($env:USERPROFILE), '%USERPROFILE%')'; the first copy on PATH wins.\" }"
+    "bin": [
+        "anicraft.exe",
+        "anicraft-cli.exe"
     ],
-    "post_install": [
-        "$templates = Join-Path (Find-BucketDirectory -Name $bucket -Root) 'scripts\\anicraft'",
-        "if (!(Test-Path -LiteralPath $templates -PathType Container)) { warn 'Registry templates not found; optional file associations are unavailable.'; return }",
-        "$appDir = (Join-Path (Split-Path $dir) 'current').Replace('\\', '\\\\')",
-        "foreach ($file in 'install-associations.reg', 'uninstall-associations.reg') {",
-        "    $content = Get-Content -LiteralPath (Join-Path $templates $file) -Raw -Encoding utf8",
-        "    $content.Replace('{{app_dir}}', $appDir) | Set-Content -LiteralPath (Join-Path $dir $file) -Encoding unicode",
-        "}"
-    ],
-    "pre_uninstall": "if (Get-Process -Name @('anicraft', 'anicraft-cli') -ErrorAction SilentlyContinue) { error 'Close the running application and CLI before updating or uninstalling.'; break }",
-    "uninstaller": {
-        "script": [
-            "if ($cmd -ne 'uninstall') { return }",
-            "if (Test-Path -LiteralPath \"$dir\\uninstall-associations.reg\") { reg import \"$dir\\uninstall-associations.reg\" *> $null }"
-        ]
-    },
-    "bin": "anicraft-cli.exe",
     "shortcuts": [
         [
             "anicraft.exe",
             "AniCraft"
         ]
     ],
-    "persist": "data",
     "checkver": {
         "github": "https://github.com/storytold/anicraft"
     },
     "autoupdate": {
         "architecture": {
             "64bit": {
-                "url": "https://github.com/storytold/anicraft/releases/download/v$version/anicraft-$version-windows-x64-portable.zip"
+                "url": "https://github.com/storytold/anicraft/releases/download/v$version/anicraft-$version-windows-x64-portable.zip",
+                "extract_dir": "anicraft-$version-windows-x64-portable"
             },
             "arm64": {
-                "url": "https://github.com/storytold/anicraft/releases/download/v$version/anicraft-$version-windows-arm64-portable.zip"
+                "url": "https://github.com/storytold/anicraft/releases/download/v$version/anicraft-$version-windows-arm64-portable.zip",
+                "extract_dir": "anicraft-$version-windows-arm64-portable"
             }
-        },
-        "hash": {
-            "url": "$baseurl/SHA256SUMS.txt"
         }
     }
 }

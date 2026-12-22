@@ -1,43 +1,80 @@
 {
-    "homepage": "https://im.qq.com/pcqq/index.shtml",
-    "description": "An instant messaging software service developed by Tencent",
-    "license": "Freeware",
-    "version": "9.9.37.261103",
+    "version": "9.9.38.55173",
+    "description": "An instant messaging tool that gives you the best way to keep in touch with your friends and family, Build with Electron",
+    "homepage": "https://im.qq.com",
+    "license": {
+        "identifier": "Proprietary",
+        "url": "https://ti.qq.com/agreement/index.html"
+    },
     "architecture": {
         "64bit": {
-            "url": "https://dorado-api.chawyehsu.deno.net/qqnt?version=9.9.37.261103&arch=x64&dl#/qqnt_x64.7z",
-            "hash": "5cd7c13e36b391f88b2ad272fa870d74f476135b64244844ec0ad7ac7b411b48"
+            "url": "https://qqdl.gtimg.cn/qqfile/QQNT/9.9.38/beta/8742bdc3/QQ9.9.38.55173_x64.exe#/dl.7z",
+            "hash": "210da461038eed54d757084d74cc9bee4a2f04ca4fbecab91d332b0b3b627e45"
         },
         "32bit": {
-            "url": "https://dorado-api.chawyehsu.deno.net/qqnt?version=9.9.37.261103&arch=x86&dl#/qqnt_x86.7z",
-            "hash": "7313318a45602e21bd293ee49d4780af55f400ad31c7b76a7f8a6d4b0eb37a4f"
+            "url": "https://qqdl.gtimg.cn/qqfile/QQNT/9.9.38/beta/8742bdc3/QQ9.9.38.55173_x86.exe#/dl.7z",
+            "hash": "72d7aaac87bf143e57df40dd050353c6d94cba06172e789e88ce3938c63b1e60"
         },
         "arm64": {
-            "url": "https://dorado-api.chawyehsu.deno.net/qqnt?version=9.9.37.261103&arch=arm64&dl#/qqnt_arm64.7z",
-            "hash": "7c9c5864e85b49c1626635529d2094048a130fe3e6973365fcbe6ccfc28d47c1"
+            "url": "https://qqdl.gtimg.cn/qqfile/QQNT/9.9.38/beta/93682e04/QQ9.9.38.55173_arm64.exe#/dl.7z",
+            "hash": "4b51df0f3dc76a243e41eda3d333fb29aa26c8ac105eaaa86d7f357290c60ce9"
         }
     },
-    "extract_dir": "Files",
+    "installer": {
+        "script": [
+            "$configpath = \"$([Environment]::GetFolderPath('CommonDocuments'))\\Tencent\\QQ\"",
+            "if (!(Test-Path -Path \"$configpath\")) {",
+            "    New-Item -Path \"$configpath\" -Type Directory -Force -ErrorAction SilentlyContinue | Out-Null",
+            "}",
+            "if (!(Test-Path -Path \"$configpath\\UserDataInfo.ini\" -PathType leaf)) {",
+            "    Set-Content -NoNewline -Path \"$configpath\\UserDataInfo.ini\" -Value \"[UserDataSet]`nUserDataSavePathType=2`nUserDataSavePath=`\"$persist_dir\\Tencent Files`\"\"",
+            "}"
+        ]
+    },
     "shortcuts": [
         [
-            "QQ.exe",
+            "Files\\QQ.exe",
             "QQ"
         ]
     ],
+    "persist": "Tencent Files",
+    "pre_uninstall": [
+        "$bucket = $install.bucket",
+        ". \"$bucketsdir\\$bucket\\bin\\utils.ps1\"",
+        "Stop-App"
+    ],
+    "uninstaller": {
+        "script": [
+            "if ($cmd -eq 'uninstall') {",
+            "    Remove-Item -Path \"$([Environment]::GetFolderPath('CommonDocuments'))\\Tencent\" -Recurse -Force -ErrorAction SilentlyContinue | Out-Null",
+            "    Remove-Item -Path \"$env:AppData\\QQ\" -Recurse -Force -ErrorAction SilentlyContinue | Out-Null",
+            "}"
+        ]
+    },
     "checkver": {
-        "url": "https://dorado-api.chawyehsu.deno.net/qqnt",
-        "jsonpath": "$.version"
+        "script": [
+            "# Tencent moved the official installers to qqfile/QQNTV2 and now signs those URLs, so plain GET requests to the",
+            "# release channel get 403. The public qqfile/QQNT/<version>/beta/<path>/QQ<version>_<arch>.exe files are still",
+            "# served without a signature, so track those through the WinGet manifest of Tencent.QQ.NT.",
+            "Import-Module \"$pwd\\bin\\WinGet.psm1\"",
+            "$Manifest = Get-WinGetManifest -Id 'Tencent.QQ.NT'",
+            "$x64 = ($Manifest.Installers | Where-Object { $_.Architecture -eq 'x64' }).InstallerUrl",
+            "$x86 = ($Manifest.Installers | Where-Object { $_.Architecture -eq 'x86' }).InstallerUrl",
+            "$arm64 = ($Manifest.Installers | Where-Object { $_.Architecture -eq 'arm64' }).InstallerUrl",
+            "return \"$($Manifest.PackageVersion)=====$x64=====$x86=====$arm64\""
+        ],
+        "regex": "(?<version>.*)=====(?<url64>[^=]+)=====(?<url86>[^=]+)=====(?<urlarm>[^=]+)"
     },
     "autoupdate": {
         "architecture": {
             "64bit": {
-                "url": "https://dorado-api.chawyehsu.deno.net/qqnt?version=$version&arch=x64&dl#/qqnt_x64.7z"
+                "url": "$matchUrl64#/dl.7z"
             },
             "32bit": {
-                "url": "https://dorado-api.chawyehsu.deno.net/qqnt?version=$version&arch=x86&dl#/qqnt_x86.7z"
+                "url": "$matchUrl86#/dl.7z"
             },
             "arm64": {
-                "url": "https://dorado-api.chawyehsu.deno.net/qqnt?version=$version&arch=arm64&dl#/qqnt_arm64.7z"
+                "url": "$matchUrlarm#/dl.7z"
             }
         }
     }

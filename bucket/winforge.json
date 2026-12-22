@@ -1,0 +1,81 @@
+{
+    "version": "3.1.0",
+    "description": "轻量级 Windows 10/11 装机优化与维护工具箱：可逆系统调校、应用安装、精简、更新、DNS、修复与 MicroWin ISO 构建",
+    "homepage": "https://github.com/rodvay/WinForge",
+    "license": "MIT",
+    "notes": [
+        "用户数据目录：%APPDATA%\\WinForge\\（日志、备份等）",
+        "本包会将该目录持久化到 Scoop persist，并在原路径创建 Junction 指向 persist",
+        "部分功能需要管理员权限；MicroWin 需要 Windows 11 ISO 与管理员权限"
+    ],
+    "url": "https://github.com/rodvay/WinForge/releases/download/v3.1.0/WinForge.exe",
+    "hash": "d8a4efa7075f22cc0a5385bf11b14e65d7e5cfd172c826ef2791b346f2bf045f",
+    "bin": "WinForge.exe",
+    "shortcuts": [
+        [
+            "WinForge.exe",
+            "WinForge"
+        ]
+    ],
+    "post_install": [
+        "$source = Join-Path $env:APPDATA 'WinForge'",
+        "$target = Join-Path $persist_dir 'data'",
+        "ensure $target",
+        "",
+        "if (Test-Path $source) {",
+        "    $item = Get-Item -LiteralPath $source -Force",
+        "    if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) {",
+        "        $expected = [IO.Path]::GetFullPath($target).TrimEnd('\\')",
+        "        $actual = @($item.Target) | Select-Object -First 1",
+        "        if ($actual -and [IO.Path]::GetFullPath($actual).TrimEnd('\\') -ieq $expected) {",
+        "            Write-Host \"Junction already managed by Scoop: $source\"",
+        "            return",
+        "        }",
+        "        throw \"Path is an existing reparse point not managed by this package: $source\"",
+        "    }",
+        "    if (-not $item.PSIsContainer) {",
+        "        throw \"Path exists and is not a directory: $source\"",
+        "    }",
+        "",
+        "    & robocopy $source $target /E /R:1 /W:1 /NFL /NDL /NJH /NJS /NP | Out-Null",
+        "    $copyExitCode = $LASTEXITCODE",
+        "    if ($copyExitCode -gt 7) {",
+        "        throw \"Migration failed with robocopy exit code ${copyExitCode}: $source\"",
+        "    }",
+        "",
+        "    $backup = \"$source.backup-$(Get-Date -Format 'yyyyMMdd-HHmmss')\"",
+        "    Move-Item -LiteralPath $source -Destination $backup -Force",
+        "    Write-Host \"Backed up original directory: $backup\"",
+        "}",
+        "",
+        "try {",
+        "    New-Item -Path $source -ItemType Junction -Value $target -Force | Out-Null",
+        "} catch {",
+        "    if ($backup -and (Test-Path $backup) -and -not (Test-Path $source)) {",
+        "        Move-Item -LiteralPath $backup -Destination $source -Force",
+        "    }",
+        "    throw",
+        "}"
+    ],
+    "post_uninstall": [
+        "$source = Join-Path $env:APPDATA 'WinForge'",
+        "if (Test-Path $source) {",
+        "    $item = Get-Item -LiteralPath $source -Force",
+        "    if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) {",
+        "        $target = Join-Path $persist_dir 'data'",
+        "        $expected = [IO.Path]::GetFullPath($target).TrimEnd('\\')",
+        "        $actual = @($item.Target) | Select-Object -First 1",
+        "        if ($actual -and [IO.Path]::GetFullPath($actual).TrimEnd('\\') -ieq $expected) {",
+        "            Remove-Item -LiteralPath $source -Force",
+        "        }",
+        "    }",
+        "}"
+    ],
+    "persist": "data",
+    "checkver": {
+        "github": "https://github.com/rodvay/WinForge"
+    },
+    "autoupdate": {
+        "url": "https://github.com/rodvay/WinForge/releases/download/v$version/WinForge.exe"
+    }
+}

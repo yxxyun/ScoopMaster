@@ -30,14 +30,18 @@
     "    New-Item -ItemType Junction -Path $live -Target $store -ErrorAction Stop | Out-Null",
     "    if (@((Get-Item -LiteralPath $live -Force).Target) -notcontains $store) { throw \"profiles 链接创建失败：$live\" }",
     "    Write-Host \"Linked $live => $store\"",
-    "}"
+    "}",
+    "# 关键：加隐藏属性，让 scoop cleanup 的 Get-ChildItem -Name（无 -Force）不再把它当成旧版本目录删掉",
+    "attrib +H /L \"$live\"",
+    "if (!((Get-Item -LiteralPath $live -Force).Attributes -band [System.IO.FileAttributes]::Hidden)) { throw \"profiles 链接未加上隐藏属性，scoop cleanup 仍会删除它：$live\" }"
   ],
   "bin": ["thunder.exe"],
   "shortcuts": [
     ["thunder.exe", "迅雷"]
   ],
   "notes": [
-    "任务库与设置在 apps\\xunlei17\\profiles（迅雷固定写在 exe 上一级的 profiles），post_install 已 junction 到 persist\\xunlei17\\profiles；scoop update / uninstall 不丢，只有 uninstall -p 会连数据一起删。",
+    "任务库与设置：迅雷固定写到 exe 所在目录的上一级，即 apps\\xunlei17\\profiles；post_install 已 junction 到 persist\\xunlei17\\profiles，scoop update / uninstall 不丢，只有 uninstall -p 会连数据一起删。",
+    "坑：scoop cleanup 用 Get-ChildItem $appDir -Name 枚举，把 apps\\xunlei17 下除当前版本和 current 之外的一切（含 profiles 这个 junction）都当旧版本 Remove-Item -Recurse 掉。所以 post_install 会给该链接加隐藏属性（attrib +H /L，只作用于链接本身，不影响 persist），隐藏项默认不被枚举，cleanup 就跳过它了。若哪天链接又被删掉，重跑一次 post_install 逻辑或 scoop update 即可恢复。",
     "post_install 只做校验：链接已正确指向 persist 时不动，缺失或指错才重建，更新不再重置登录态。若链接此前已丢失、迅雷已在 apps 下自建过 profiles，更新时会把该目录另存为 profiles.bak-<时间> 再重建链接（persist 里旧数据原样保留）。",
     "管理员身份启动会静默退出；纯解压不注册文件关联与浏览器接管，需要时在客户端设置里手动开。"
   ],
