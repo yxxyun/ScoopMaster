@@ -1,6 +1,6 @@
 {
-    "##": "Strata Terminal + HIP engine (Windows x64). One release tag (Version, e.g. 0.2.18) carries three lockstep version numbers: the Strata app/release version, the Control runtime version (asset strata-control-<ctrl>) and the inference engine version (asset strata-engine-<eng>-windows-x86_64-hip-rdna3). This package installs the Control runtime (flat) and the engine tarball so they always update together. The engine has no top-level folder, so extract_to points at the constant components\\engine\\_incoming; pre_install then renames it to <version>-<platform>-<backend>[-<variant>] read from engine-component.json, and writes bin\\strata-<backend>.cmd exporting STRATA_COMPONENTS_DIR / STRATA_ENGINE_BACKEND. Keeping the release-versioned directory name lets Strata's own saved-config repair (cfg_paths._newest) find it. checkver reads the signed strata-feed.json and returns the app version plus the two asset basenames; autoupdate rebuilds both release URLs and lets Scoop take each sha256 from the GitHub API digest, so nothing in autoupdate depends on extract_to.",
-    "version": "0.2.34",
+    "##": "Strata Terminal + HIP engine (Windows x64). One release tag (Version, e.g. 0.2.18) carries three lockstep version numbers: the Strata app/release version, the Control runtime version (asset strata-control-<ctrl>) and the inference engine version (asset strata-q4-lite-<eng>-windows-x86_64-hip). This package installs the Control runtime (flat) and the engine tarball so they always update together. The engine has no top-level folder, so extract_to points at the constant components\\engine\\_incoming; pre_install then renames it to <version>-<platform>-<backend>[-<variant>] read from engine-component.json, and writes bin\\strata-<backend>.cmd exporting STRATA_COMPONENTS_DIR / STRATA_ENGINE_BACKEND. Keeping the release-versioned directory name lets Strata's own saved-config repair (cfg_paths._newest) find it. checkver reads the signed strata-feed.json and returns the app version plus the two asset basenames; autoupdate rebuilds both release URLs and takes each sha256 from the release SHA256SUMS.txt by basename, so nothing in autoupdate depends on extract_to.",
+    "version": "0.2.37",
     "description": "Strata 终端版 + HIP 推理引擎（AMD Radeon RX 7000 / 9000 与 Strix Halo，ROCm 打包在包内）：一条命令装好控制端与引擎，模型文件另存",
     "homepage": "https://github.com/Niko1221/Strata",
     "license": {
@@ -9,9 +9,9 @@
     },
     "notes": [
         "引擎与控制端都装在本包目录内（apps\\strata-hip\\<version>），shim 名称为 strata-hip；不写系统环境变量，也不碰 %LOCALAPPDATA%\\Strata 下的其它引擎",
-        "版本对应：manifest 的 Version（如 0.2.18）是 Strata 的发布/应用版本；同包内的控制端(control)与推理引擎(engine)各自带内部版本（如 0.2.18 = control 0.1.64 + engine 0.1.64）。三者随同一发布锁步更新，本清单同时下载控制端与引擎，scoop 升级时二者一起换",
-        "引擎解到 components\\engine\\<engine 版本>-windows-x86_64-hip-rdna3，目录名由安装时读取 engine-component.json 生成，升级后自动换新目录",
-        "HIP 变体默认按 RDNA3 打包（gfx1100/1101/1102/1151）：RX 7900 XT/XTX/GRE、RX 7800/7700、RX 9070 之前的 7000 系列与 Strix Halo。RX 6000（gfx1030/1031）或 RX 9070/9070 XT（gfx1200/1201）需要换引擎包，见 README",
+        "版本对应：manifest 的 Version（如 0.2.18）是 Strata 的发布/应用版本；同包内的控制端(control)与推理引擎(engine)各自带内部版本（如 0.2.37 = control 0.1.89 + engine 0.1.89）。三者随同一发布锁步更新，本清单同时下载控制端与引擎，scoop 升级时二者一起换",
+        "引擎解到 components\\engine\\<engine 版本>-windows-x86_64-hip，目录名由安装时读取 engine-component.json 生成，升级后自动换新目录",
+        "q4-lite 引擎（0.1.89 起）统一打包 gfx1030..gfx1201，覆盖 RX 6000/7000/9000 与 Strix Halo，不再区分 rdna3 变体；旧的 strata-engine-* 资产已由上游停止发布",
         "模型（GGUF）不随包分发：先自行准备模型，再用 start-model-visible.ps1 启动",
         "启动：start-model-visible.ps1 -Backend hip（或直接运行 strata-hip）",
         "卸载：scoop uninstall strata-hip"
@@ -19,12 +19,12 @@
     "architecture": {
         "64bit": {
             "url": [
-                "https://github.com/Niko1221/Strata/releases/download/v0.2.34/strata-control-0.1.84-windows-x86_64.zip",
-                "https://github.com/Niko1221/Strata/releases/download/v0.2.34/strata-engine-0.1.84-windows-x86_64-hip-rdna3.tar.gz"
+                "https://github.com/Niko1221/Strata/releases/download/v0.2.37/strata-control-0.1.89-windows-x86_64.zip",
+                "https://github.com/Niko1221/Strata/releases/download/v0.2.37/strata-q4-lite-0.1.89-windows-x86_64-hip.tar.gz"
             ],
             "hash": [
-                "f3e80c9286b5d9af1a75a136d7ce0e29d2d913447e06875acd6c6c782b18e826",
-                "8128c078222ed310fa7b1154fdc34c2b360a4e92c16131bb834404cc6038747e"
+                "602ee382f29b16cde739b5c5712222337a727c2994481b2fdb2a993a894f128a",
+                "ed787a50c714c7f2b7a191548d62dcd8ad63e4f8665c5a7df0aaeed24374efde"
             ]
         }
     },
@@ -65,8 +65,8 @@
             "$f = Invoke-RestMethod -Uri $u -UseBasicParsing",
             "$v = $f.app.version",
             "$c = @($f.control.packages | Where-Object { $_.platform -eq 'windows-x86_64' })[0]",
-            "$e = @($f.engine.packages | Where-Object { $_.platform -eq 'windows-x86_64' -and $_.variant -eq 'rdna3' })[0]",
             "$cb = @($c.url -split '/')[-1]",
+            "$e = @($f.shape_engines.packages | Where-Object { $_.platform -eq 'windows-x86_64' -and $_.shape -eq 'q4_lite' -and $_.backend -eq 'hip' -and $_.variant -eq '' } | Sort-Object { [version]$_.version } -Descending)[0]",
             "$eb = @($e.url -split '/')[-1]",
             "'version=' + $v + ';ctrlfile=' + $cb + ';engfile=' + $eb"
         ],
@@ -80,6 +80,9 @@
                     "https://github.com/Niko1221/Strata/releases/download/v$version/$matchEngfile"
                 ]
             }
+        },
+        "hash": {
+            "url": "https://github.com/Niko1221/Strata/releases/download/v$version/SHA256SUMS.txt"
         }
     }
 }
