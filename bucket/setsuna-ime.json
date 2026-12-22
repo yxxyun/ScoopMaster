@@ -1,0 +1,59 @@
+{
+    "version": "0.3.2",
+    "description": "Japanese IME with local neural kana-kanji conversion for Windows (TSF).",
+    "homepage": "https://github.com/esehehelp/setsuna-ime",
+    "license": "MIT",
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/esehehelp/setsuna-ime/releases/download/v0.3.2/setsuna-ime-0.3.2-windows-x64.zip",
+            "hash": "65df6bd2c4e59e10d33a58abc94e506d97517966773d3bcc191a31cfabe62c16",
+            "extract_dir": "setsuna-ime-0.3.2-windows-x64"
+        }
+    },
+    "installer": {
+        "script": [
+            "if ([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture -ne 'X64') { throw 'Setsuna IME requires native x64 Windows.' }",
+            "$winPs = Join-Path $env:SystemRoot 'System32\\WindowsPowerShell\\v1.0\\powershell.exe'",
+            "& $winPs -NoProfile -ExecutionPolicy Bypass -File (Join-Path $dir 'install.ps1')",
+            "if ($LASTEXITCODE -ne 0) { throw \"Setsuna IME installer failed ($LASTEXITCODE). See $env:LOCALAPPDATA\\setsuna-ime\\install.log.\" }",
+            "$installed = Get-ItemProperty -LiteralPath 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\setsuna-ime' -ErrorAction Stop",
+            "if ($installed.DisplayVersion -ne $version) { throw \"Expected Setsuna IME $version in Windows Installed apps.\" }"
+        ]
+    },
+    "uninstaller": {
+        "script": [
+            "if ($cmd -ne 'uninstall') { return }",
+            "$registration = 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\setsuna-ime'",
+            "if (Test-Path -LiteralPath $registration) {",
+            "    $systemDir = Join-Path $env:ProgramFiles 'setsuna-ime'",
+            "    $registeredDir = (Get-ItemProperty -LiteralPath $registration -Name InstallLocation -ErrorAction Stop).InstallLocation",
+            "    if ($registeredDir -ne $systemDir) { throw 'Remove Setsuna Japanese IME through Windows Installed apps; its installation is in a custom location.' }",
+            "    $winPs = Join-Path $env:SystemRoot 'System32\\WindowsPowerShell\\v1.0\\powershell.exe'",
+            "    $uninstallScript = Join-Path $systemDir 'uninstall.ps1'",
+            "    if (-not (Test-Path -LiteralPath $uninstallScript -PathType Leaf)) { throw 'Setsuna uninstaller missing. Repair it or remove Setsuna Japanese IME through Windows Installed apps.' }",
+            "    & $winPs -NoProfile -ExecutionPolicy Bypass -File $uninstallScript -KeepConfig",
+            "    if ($LASTEXITCODE -ne 0 -or (Test-Path -LiteralPath $registration)) { throw 'Setsuna IME uninstall did not complete. See Windows Installed apps and the upstream uninstall log.' }",
+            "}"
+        ]
+    },
+    "notes": [
+        "Windows 10/11 x64 only. The upstream installer registers the IME in Program Files and may prompt for administrator approval and download the pinned model and dictionaries.",
+        "Use Win+Space to switch to Setsuna Japanese IME. Scoop uninstall keeps the upstream user configuration.",
+        "Updates use the upstream in-place installer without unregistering the existing input method first."
+    ],
+    "checkver": {
+        "github": "https://github.com/esehehelp/setsuna-ime"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/esehehelp/setsuna-ime/releases/download/v$version/setsuna-ime-$version-windows-x64.zip",
+                "extract_dir": "setsuna-ime-$version-windows-x64"
+            }
+        },
+        "hash": {
+            "url": "$baseurl/SHA256SUMS",
+            "regex": "(?m)^$sha256[\\x20\\t]+\\*?$basename\\r?$"
+        }
+    }
+}
