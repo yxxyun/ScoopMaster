@@ -1,19 +1,61 @@
 {
+    "##": "checkver.script filters stable v* desktop releases containing Antigravity.Tools_*_x64-setup.exe because frequent v*-beta.* and non-prerelease am-v* releases share the same repository (so 'checkver: github' can pick am-v* whenever am-v* is marked Latest), and autoupdate.hash queries releases/tags/v$version directly because upstream publishes no checksum file for the desktop installer.",
     "version": "5.0.8",
-    "description": "Antigravity account manager.",
+    "description": "Antigravity account manager and switching tool.",
     "homepage": "https://github.com/lbjlaq/Antigravity-Manager",
     "license": "CC-BY-NC-SA-4.0",
-    "url": "https://github.com/lbjlaq/Antigravity-Manager/releases/download/v5.0.8/Antigravity.Tools_5.0.8_x64-setup.exe#/dl.zip",
-    "hash": "e797399c92b09a6d7feb834979b0f910bec67a56e9e8541b7d4382336f283d85",
+    "notes": [
+        "运行需要 Microsoft Edge WebView2 Runtime，可通过 'scoop install extras/webview2' 安装。",
+        "Antigravity Manager 采用严格的进程隔离机制，为防止切换账号时经典版与 IDE 版进程意外冲突，建议在“设置 -> 高级”中分别为经典版和 IDE 版指定自定义路径。",
+        "本应用非便携模式：账号与核心配置默认保存在 '%USERPROFILE%\\.antigravity_tools'，WebView2 与应用状态保存在 '%APPDATA%\\com.lbjlaq.antigravity-tools' 和 '%LOCALAPPDATA%\\com.lbjlaq.antigravity-tools'；使用 'scoop uninstall --purge antigravity-manager' 可一并清除上述默认目录（若迁移了自定义数据目录，仅清理位置指针文件，不会误删自定义目录）。",
+        "建议关闭应用内置自动更新，并在执行 'scoop update antigravity-manager' 或 'scoop uninstall antigravity-manager' 前完全退出软件。"
+    ],
+    "suggest": {
+        "Microsoft Edge WebView2": "extras/webview2"
+    },
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/lbjlaq/Antigravity-Manager/releases/download/v5.0.8/Antigravity.Tools_5.0.8_x64-setup.exe#/dl.7z",
+            "hash": "e797399c92b09a6d7feb834979b0f910bec67a56e9e8541b7d4382336f283d85"
+        }
+    },
+    "post_install": "Remove-Item -LiteralPath \"$dir\\`$PLUGINSDIR\" -Force -Recurse -ErrorAction SilentlyContinue",
     "shortcuts": [
         [
-            "antigravity_tools.exe",
+            "antigravity-tools.exe",
             "Antigravity Manager"
         ]
     ],
-    "post_install": "rm -r $dir\\`$PLUGINSDIR",
-    "checkver": "github",
+    "post_uninstall": [
+        "if ($cmd -eq 'uninstall' -and $purge) {",
+        "    foreach ($target in \"$env:USERPROFILE\\.antigravity_tools\", \"$env:USERPROFILE\\.antigravity_tools_location\", \"$env:APPDATA\\antigravity-tools\", \"$env:APPDATA\\com.lbjlaq.antigravity-tools\", \"$env:LOCALAPPDATA\\com.lbjlaq.antigravity-tools\") {",
+        "        if (Test-Path -LiteralPath $target) {",
+        "            Remove-Item -LiteralPath $target -Force -Recurse -ErrorAction SilentlyContinue",
+        "        }",
+        "    }",
+        "}"
+    ],
+    "checkver": {
+        "script": [
+            "$headers = @{ 'User-Agent' = 'Scoop' }",
+            "$token = if (Get-Command Get-GitHubToken -ErrorAction SilentlyContinue) { Get-GitHubToken }",
+            "if ($token) { $headers['Authorization'] = \"Bearer $token\" }",
+            "$releases = try { Invoke-RestMethod -Headers $headers -Uri 'https://api.github.com/repos/lbjlaq/Antigravity-Manager/releases?per_page=100' } catch { return }",
+            "$release = $releases | Where-Object { -not $_.draft -and -not $_.prerelease -and $_.tag_name -match '^v(\\d+\\.\\d+\\.\\d+)$' -and $_.assets.name -contains \"Antigravity.Tools_$($_.tag_name.Substring(1))_x64-setup.exe\" } | Select-Object -First 1",
+            "if (-not $release) { return }",
+            "Write-Output $release.tag_name.Substring(1)"
+        ],
+        "regex": "^([\\d.]+)$"
+    },
     "autoupdate": {
-        "url": "https://github.com/lbjlaq/Antigravity-Manager/releases/download/v$version/Antigravity.Tools_$version_x64-setup.exe#/dl.zip"
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/lbjlaq/Antigravity-Manager/releases/download/v$version/Antigravity.Tools_$version_x64-setup.exe#/dl.7z"
+            }
+        },
+        "hash": {
+            "url": "https://api.github.com/repos/lbjlaq/Antigravity-Manager/releases/tags/v$version",
+            "jsonpath": "$.assets[?(@.name=='Antigravity.Tools_$version_x64-setup.exe')].digest"
+        }
     }
 }

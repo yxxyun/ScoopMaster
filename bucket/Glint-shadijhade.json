@@ -1,0 +1,119 @@
+{
+    "version": "0.27.0",
+    "description": "A fast file explorer for Windows: every folder's size, instant search across NTFS drives, and ripgrep search inside files.",
+    "homepage": "https://github.com/shadijhade/glint",
+    "license": "MIT",
+    "notes": [
+        "Glint updates itself through Scoop when you quit it (Settings > About), or run 'scoop update glint'.",
+        "Instant search, opening folders from File Explorer and starting with Windows, once turned on in Settings, are taken out by 'scoop uninstall' too."
+    ],
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/shadijhade/glint/releases/download/v0.27.0/Glint_0.27.0_x64-setup.exe#/dl.7z",
+            "hash": "23eaac3f2349cdadc3bb477b55762c65018e86cb2ea8f6b31bab31788c952139"
+        }
+    },
+    "pre_install": "Remove-Item \"$dir\\`$PLUGINSDIR\", \"$dir\\`$TEMP\", \"$dir\\uninstall.exe\" -Recurse -Force -ErrorAction SilentlyContinue",
+    "uninstaller": {
+        "script": [
+            "# Instant search's service runs from Program Files; uninstalling (not updating) removes it, as the setup's uninstaller does,",
+            "# under its current names or the former ones.",
+            "if ($cmd -eq 'uninstall' -and (Get-Service GlintIndex, ShadUIRipgrepIndex -ErrorAction SilentlyContinue)) {",
+            "    Start-Process \"$dir\\glint-index.exe\" -ArgumentList uninstall -Verb RunAs -Wait",
+            "}",
+            "# The live portals of 0.15 to 0.18 and the remotes shown in File Explorer: no program would be left to fill their placeholders in.",
+            "if ($cmd -eq 'uninstall') { Start-Process \"$dir\\Glint.exe\" -ArgumentList 'portals', 'remove' -Wait }",
+            "# File Explorer's 'Open in Glint', opening folders in Glint by default and Win+E (Settings > Files) run Glint through 'current'.",
+            "# Uninstalling (not updating) removes them where they run this copy, puts back what folders opened with before, and",
+            "# removes the keys above them if that leaves them empty, as the setup's uninstaller does. If that fails, the uninstall",
+            "# stops there, leaving Glint where they can still run it.",
+            "if ($cmd -eq 'uninstall') {",
+            "    $ErrorActionPreference = 'Stop'",
+            "    $verb = 'Glint'",
+            "    $exe = '\"' + (Split-Path $dir) + '\\current\\Glint.exe\"'",
+            "    $classes = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Software\\Classes', $true)",
+            "    $runs = {",
+            "        param($place)",
+            "        $command = $classes.OpenSubKey(\"$place\\$verb\\command\")",
+            "        if ($command) { \"$($command.GetValue(''))\".StartsWith($exe, 'OrdinalIgnoreCase'); $command.Close() }",
+            "    }",
+            "    $changed = $false",
+            "    if (& $runs 'Directory\\shell') {",
+            "        $folders = $classes.OpenSubKey('Directory\\shell', $true)",
+            "        if ($folders.GetValue('') -eq $verb) {",
+            "            $kept = $folders.OpenSubKey($verb)",
+            "            if ($kept.GetValueNames() -contains 'PreviousDefault') {",
+            "                $folders.SetValue('', $kept.GetValue('PreviousDefault', $null, 'DoNotExpandEnvironmentNames'), $kept.GetValueKind('PreviousDefault'))",
+            "            } else {",
+            "                $folders.DeleteValue('')",
+            "            }",
+            "            $kept.Close()",
+            "        }",
+            "        $folders.Close()",
+            "    }",
+            "    foreach ($place in 'Directory\\shell', 'Directory\\Background\\shell', 'Drive\\shell') {",
+            "        if (& $runs $place) {",
+            "            $classes.DeleteSubKeyTree(\"$place\\$verb\")",
+            "            $changed = $true",
+            "        }",
+            "    }",
+            "    # Win+E opening Glint: Windows' own key for it goes, so Win+E opens File Explorer again.",
+            "    $winE = 'CLSID\\{52205fd8-5dfb-447d-801a-d0b52f2e83e1}'",
+            "    $command = $classes.OpenSubKey(\"$winE\\shell\\opennewwindow\\command\")",
+            "    if ($command) {",
+            "        $ours = \"$($command.GetValue(''))\".StartsWith($exe, 'OrdinalIgnoreCase')",
+            "        $command.Close()",
+            "        if ($ours) { $classes.DeleteSubKeyTree($winE); $changed = $true }",
+            "    }",
+            "    # 'explore', which apps name to have a folder shown, taken while folders open in Glint by default.",
+            "    $command = $classes.OpenSubKey('Directory\\shell\\explore\\command')",
+            "    if ($command) {",
+            "        $ours = \"$($command.GetValue(''))\".StartsWith($exe, 'OrdinalIgnoreCase')",
+            "        $command.Close()",
+            "        if ($ours) { $classes.DeleteSubKeyTree('Directory\\shell\\explore'); $changed = $true }",
+            "    }",
+            "    if ($changed) {",
+            "        foreach ($parent in 'Directory\\Background\\shell', 'Directory\\Background', 'Directory\\shell', 'Directory', 'Drive\\shell', 'Drive') {",
+            "            $key = $classes.OpenSubKey($parent)",
+            "            if ($key) {",
+            "                $empty = $key.SubKeyCount -eq 0 -and $key.ValueCount -eq 0",
+            "                $key.Close()",
+            "                if ($empty) { $classes.DeleteSubKey($parent) }",
+            "            }",
+            "        }",
+            "        # SHCNE_ASSOCCHANGED: File Explorer reads them again.",
+            "        Add-Type -Namespace GlintScoop -Name Shell -MemberDefinition '[DllImport(\"shell32.dll\")] public static extern void SHChangeNotify(int eventId, uint flags, IntPtr item1, IntPtr item2);'",
+            "        [GlintScoop.Shell]::SHChangeNotify(0x08000000, 0, [IntPtr]::Zero, [IntPtr]::Zero)",
+            "    }",
+            "    # The handler of the glint:// links of 0.15 to 0.18 (retired.rs), where it opens this copy.",
+            "    $command = $classes.OpenSubKey('glint\\shell\\open\\command')",
+            "    if ($command) {",
+            "        $ours = \"$($command.GetValue(''))\".StartsWith($exe, 'OrdinalIgnoreCase')",
+            "        $command.Close()",
+            "        if ($ours) { $classes.DeleteSubKeyTree('glint') }",
+            "    }",
+            "    $classes.Close()",
+            "    # Starting with Windows (Settings > Quick search), where it starts this copy.",
+            "    $run = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Software\\Microsoft\\Windows\\CurrentVersion\\Run', $true)",
+            "    if ($run) {",
+            "        if (\"$($run.GetValue($verb))\".StartsWith($exe, 'OrdinalIgnoreCase')) { $run.DeleteValue($verb) }",
+            "        $run.Close()",
+            "    }",
+            "}"
+        ]
+    },
+    "shortcuts": [
+        [
+            "Glint.exe",
+            "Glint"
+        ]
+    ],
+    "checkver": "github",
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/shadijhade/glint/releases/download/v$version/Glint_$version_x64-setup.exe#/dl.7z"
+            }
+        }
+    }
+}
