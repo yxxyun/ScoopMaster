@@ -4,14 +4,14 @@
     "homepage": "https://github.com/scillidan/share_skell",
     "license": "MIT",
     "url": "https://github.com/scillidan/share_skell/releases/download/w20665/skell-w20665.txt",
-    "hash": "sha256:c8d4c5cf1ddd6c7e2d3bea36b90b348e84a7d90deedc913cceca33cb4abf05b1",
+    "hash": "c8d4c5cf1ddd6c7e2d3bea36b90b348e84a7d90deedc913cceca33cb4abf05b1",
     "suggest": {
         "python": "versions/python312",
         "goldendict": "extras/goldendict"
     },
     "notes": [
-        "StarDict files are generated locally from the Tabfile via pyglossary.",
-        "Dictionaries are linked into %STARDICT_DATA_DIR%\\dic, or %USERPROFILE%\\.stardict\\dic when unset."
+        "StarDict files are generated locally from the HTML Tabfile via pyglossary.",
+        "If GOLDENDICT_CONTENT_DIR is set (User/Machine recommended), dictionaries are linked into GOLDENDICT_CONTENT_DIR\\<app>; otherwise no link is created."
     ],
     "post_install": [
         "$tab = Get-ChildItem -LiteralPath $dir -Filter 'skell-*.txt' | Select-Object -First 1",
@@ -21,28 +21,16 @@
         "cmd /c \"pyglossary -u cmd --no-progress-bar `\"$tabPath`\" `\"$dir\\skell-$ver-stardict`\" --read-format=Tabfile --write-format=Stardict --name=SkELL > NUL 2>&1\"",
         "if ($LASTEXITCODE) { throw 'pyglossary failed' }",
         "Remove-Item -LiteralPath $tabPath -Force",
-        "$dataDir = $env:STARDICT_DATA_DIR",
-        "if (-not $dataDir) { $dataDir = [Environment]::GetEnvironmentVariable('STARDICT_DATA_DIR', 'User') }",
-        "if (-not $dataDir) { $dataDir = [Environment]::GetEnvironmentVariable('STARDICT_DATA_DIR', 'Machine') }",
-        "if (-not $dataDir) { $dataDir = Join-Path $env:USERPROFILE '.stardict' }",
-        "$dataDir = [IO.Path]::GetFullPath($dataDir.Trim())",
-        "$dicDir = Join-Path $dir 'dic'",
-        "$null = New-Item -ItemType Directory -Force -Path $dicDir",
-        "Get-ChildItem -Path $dir -File -Recurse | Where-Object { $_.Extension -in '.ifo','.idx','.dict','.dz','.syn' } | Move-Item -Destination $dicDir -Force",
-        "$target = Join-Path (Join-Path $dataDir 'dic') $app",
-        "$null = New-Item -ItemType Directory -Force -Path (Split-Path $target)",
-        "$link = Get-Item -LiteralPath $target -Force -ErrorAction SilentlyContinue",
-        "if ($link) { if ($link.LinkType -ne 'Junction') { throw 'Not a junction, refusing to replace: ' + $target }; $link.Delete() }",
-        "$null = New-Item -ItemType Junction -Path $target -Target $dicDir"
+        "$dataDir = $env:GOLDENDICT_CONTENT_DIR",
+        "if (-not $dataDir) { $dataDir = [Environment]::GetEnvironmentVariable('GOLDENDICT_CONTENT_DIR', 'User') }",
+        "if (-not $dataDir) { $dataDir = [Environment]::GetEnvironmentVariable('GOLDENDICT_CONTENT_DIR', 'Machine') }",
+        "if ($dataDir) { $dataDir = [IO.Path]::GetFullPath($dataDir.Trim()); $dicDir = Join-Path $dir 'dic'; $null = New-Item -ItemType Directory -Force -Path $dicDir; $meta = @('scoop-install.json','scoop-manifest.json'); Get-ChildItem -Path $dir -File -Recurse | Where-Object { $_.Name -notin $meta } | Move-Item -Destination $dicDir -Force; $target = Join-Path $dataDir $app; $null = New-Item -ItemType Directory -Force -Path (Split-Path $target); $link = Get-Item -LiteralPath $target -Force -ErrorAction SilentlyContinue; if ($link) { if ($link.LinkType -ne 'Junction') { throw 'Not a junction, refusing to replace: ' + $target }; $link.Delete() }; $null = New-Item -ItemType Junction -Path $target -Target $dicDir }"
     ],
     "post_uninstall": [
-        "$dataDir = $env:STARDICT_DATA_DIR",
-        "if (-not $dataDir) { $dataDir = [Environment]::GetEnvironmentVariable('STARDICT_DATA_DIR', 'User') }",
-        "if (-not $dataDir) { $dataDir = [Environment]::GetEnvironmentVariable('STARDICT_DATA_DIR', 'Machine') }",
-        "if (-not $dataDir) { $dataDir = Join-Path $env:USERPROFILE '.stardict' }",
-        "$dataDir = [IO.Path]::GetFullPath($dataDir.Trim())",
-        "$link = Get-Item -LiteralPath (Join-Path (Join-Path $dataDir 'dic') $app) -Force -ErrorAction SilentlyContinue",
-        "if ($link -and $link.LinkType -eq 'Junction') { $link.Delete() }"
+        "$dataDir = $env:GOLDENDICT_CONTENT_DIR",
+        "if (-not $dataDir) { $dataDir = [Environment]::GetEnvironmentVariable('GOLDENDICT_CONTENT_DIR', 'User') }",
+        "if (-not $dataDir) { $dataDir = [Environment]::GetEnvironmentVariable('GOLDENDICT_CONTENT_DIR', 'Machine') }",
+        "if ($dataDir) { $dataDir = [IO.Path]::GetFullPath($dataDir.Trim()); $target = Join-Path $dataDir $app; $link = Get-Item -LiteralPath $target -Force -ErrorAction SilentlyContinue; if ($link -and $link.LinkType -eq 'Junction') { $link.Delete() } }"
     ],
     "checkver": {
         "url": "https://api.github.com/repos/scillidan/share_skell/releases",
