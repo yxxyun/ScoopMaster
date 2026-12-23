@@ -1,67 +1,48 @@
 {
-    "version": "1.1.25",
-    "description": "An open-source remake of the short-lived JetBrains git client.",
+    "version": "1.1.26",
+    "description": "A git client based on the IntelliJ platform.",
     "homepage": "https://github.com/DetachHead/rebased",
-    "license": {
-        "identifier": "Apache-2.0",
-        "url": "https://github.com/DetachHead/rebased/blob/master/LICENSE.txt"
-    },
-    "notes": [
-        "To add Rebased to right-click context menu, run:",
-        "reg import \"$dir\\install-context.reg\""
-    ],
+    "license": "Apache-2.0",
     "architecture": {
         "64bit": {
-            "url": "https://github.com/DetachHead/rebased/releases/download/1.1.25/rebased.win.zip",
-            "hash": "da3001b104e28c3a6282763a015ee1a0e6ffecfa02ea3606b59e22c2a6622a82"
-        },
-        "arm64": {
-            "url": "https://github.com/DetachHead/rebased/releases/download/1.1.25/rebased-aarch64.win.zip",
-            "hash": "e12874c8059d655e9c2f4c7c9057fcd74ac4f5617d5581fca90c35c4d256f6b9"
+            "url": "https://github.com/DetachHead/rebased/releases/download/1.1.26/rebased.exe",
+            "hash": "8bb86353bc92d6d0ad1431b29a31ebff5ff7532c7b6abead9b1e251738d3f118"
         }
     },
-    "extract_to": "IDE",
     "installer": {
-        "script": "& \"$bucketsdir\\extras\\scripts\\jetbrains\\portable.ps1\" \"$dir\" \"$persist_dir\""
-    },
-    "post_install": [
-        "$app_path = \"$dir\\IDE\\bin\\rebased64.exe\".Replace('\\', '\\\\')",
-        "'install-context', 'uninstall-context' | ForEach-Object {",
-        "    if (Test-Path \"$bucketsdir\\extras\\scripts\\$app\\$_.reg\") {",
-        "        $content = (Get-Content \"$bucketsdir\\extras\\scripts\\$app\\$_.reg\" -Encoding UTF8).Replace('$app_path', $app_path)",
-        "        if ($global) { $content = $content.Replace('HKEY_CURRENT_USER', 'HKEY_LOCAL_MACHINE') }",
-        "        Set-Content \"$dir\\$_.reg\" $content -Encoding Unicode -Force",
-        "    }",
-        "}"
-    ],
-    "bin": [
-        [
-            "IDE\\bin\\rebased64.exe",
-            "rebased"
+        "script": [
+            "$installer = Get-ChildItem \"$dir\\rebased.exe\" -ErrorAction SilentlyContinue | Select-Object -First 1",
+            "if ($installer) {",
+            "    $extract = Join-Path $dir '_extract'",
+            "    if (Test-Path $extract) { Remove-Item $extract -Recurse -Force -ErrorAction SilentlyContinue }",
+            "    New-Item -ItemType Directory -Path $extract | Out-Null",
+            "    Start-Process -FilePath $installer.FullName -ArgumentList '/S', \"/D=$extract\" -Wait -NoNewWindow",
+            "    if (Test-Path $extract) {",
+            "        if (Get-Command robocopy -ErrorAction SilentlyContinue) {",
+            "            robocopy $extract $dir /E /MOVE /NFL /NDL /NJH /NJS /NC /NS /NP | Out-Null",
+            "        } else {",
+            "            Get-ChildItem $extract | ForEach-Object { Move-Item $_.FullName (Join-Path $dir $_.Name) -Force -ErrorAction SilentlyContinue }",
+            "        }",
+            "        Remove-Item $extract -Recurse -Force -ErrorAction SilentlyContinue",
+            "    }",
+            "}"
         ]
-    ],
+    },
+    "post_install": "if (Test-Path \"$dir\\rebased.exe\") { Remove-Item \"$dir\\rebased.exe\" -Force -ErrorAction SilentlyContinue }",
+    "bin": "bin\\rebased64.exe",
     "shortcuts": [
         [
-            "IDE\\bin\\rebased64.exe",
+            "bin\\rebased64.exe",
             "Rebased"
         ]
     ],
-    "persist": [
-        "IDE\\bin\\idea.properties",
-        "IDE\\bin\\rebased64.exe.vmoptions",
-        "profile"
-    ],
-    "uninstaller": {
-        "script": "if ($cmd -eq 'uninstall') { reg import \"$dir\\uninstall-context.reg\" }"
+    "checkver": {
+        "github": "https://github.com/DetachHead/rebased"
     },
-    "checkver": "github",
     "autoupdate": {
         "architecture": {
             "64bit": {
-                "url": "https://github.com/DetachHead/rebased/releases/download/$version/rebased.win.zip"
-            },
-            "arm64": {
-                "url": "https://github.com/DetachHead/rebased/releases/download/$version/rebased-aarch64.win.zip"
+                "url": "https://github.com/DetachHead/rebased/releases/download/$version/rebased.exe"
             }
         }
     }

@@ -1,0 +1,100 @@
+{
+    "version": "0.18.0",
+    "description": "Rime input method for Windows",
+    "homepage": "https://rime.im/",
+    "license": "GPL-3.0-or-later",
+    "url": "https://github.com/rime/weasel/releases/download/0.18.0/weasel-0.18.0.0-installer.exe#/dl.7z",
+    "hash": "f2eebdc008df4516a3392fb581885974a1af4a66aef8609bbdc9f7910b9943a8",
+    "pre_install": [
+        "$userDir = Join-Path $persist_dir 'Rime'",
+        "if (-not (Test-Path -LiteralPath $userDir)) { New-Item -Path $userDir -ItemType Directory | Out-Null }",
+        "$server = Join-Path $dir 'WeaselServer.exe'",
+        "& $server '/q'",
+        "if ($LASTEXITCODE -ne 0) { error \"Unable to stop the existing Weasel server (exit code $LASTEXITCODE).\"; break }",
+        "$runningServers = @(Get-Process -Name 'WeaselServer' -ErrorAction SilentlyContinue)",
+        "if ($runningServers.Count -gt 0) { $runningServers | Wait-Process -Timeout 10 -ErrorAction SilentlyContinue }",
+        "if (Get-Process -Name 'WeaselServer' -ErrorAction SilentlyContinue) { error 'WeaselServer.exe did not stop; refusing to continue installation.'; break }"
+    ],
+    "installer": {
+        "script": [
+            "$setup = Join-Path $dir 'WeaselSetup.exe'",
+            "$userDir = Join-Path $persist_dir 'Rime'",
+            "& $setup \"/userdir:$($userDir)\"",
+            "if ($LASTEXITCODE -ne 0) { error \"Unable to set the Rime user directory (exit code $LASTEXITCODE).\"; break }",
+            "& $setup '/s'",
+            "if ($LASTEXITCODE -ne 0) { error \"Weasel input method registration failed (exit code $LASTEXITCODE).\"; break }"
+        ]
+    },
+    "post_install": [
+        "$pluginsDir = Join-Path $dir '$PLUGINSDIR'",
+        "Remove-Item -LiteralPath $pluginsDir -Force -ErrorAction SilentlyContinue -Recurse",
+        "$installerUninstaller = Join-Path $dir 'uninstall.exe'",
+        "Remove-Item -LiteralPath $installerUninstaller -Force -ErrorAction SilentlyContinue -Recurse",
+        "# ---",
+        "$deployer = Join-Path $dir 'WeaselDeployer.exe'",
+        "& $deployer '/deploy'",
+        "if ($LASTEXITCODE -ne 0) { break \"Rime deployment failed (exit code $LASTEXITCODE).\"; break }",
+        "# ---",
+        "$weasel_dir = $dir.Replace('\\', '\\\\')",
+        "'install-autostart.reg' | ForEach-Object {",
+        "    $content = Get-Content -LiteralPath \"$bucketsdir\\$bucket\\scripts\\weasel\\$_\" -Raw",
+        "    $content = $content.Replace('$dir', $weasel_dir)",
+        "    $content | Out-File -FilePath \"$dir\\$_\" -Encoding ascii -NoNewline",
+        "}",
+        "Copy-Item -LiteralPath \"$bucketsdir\\$bucket\\scripts\\weasel\\uninstall-autostart.reg\" -Destination \"$dir\\uninstall-autostart.reg\" -Force",
+        "reg import \"$dir\\install-autostart.reg\" | Out-Null",
+        "if ($LASTEXITCODE -ne 0) { error \"Failed to import install-autostart.reg (exit code $LASTEXITCODE).\"; break }",
+        "$startupServer = Join-Path $dir 'WeaselServer.exe'",
+        "Start-Process -FilePath $startupServer -WorkingDirectory $dir"
+    ],
+    "pre_uninstall": [
+        "$weaselKeys = @('HKLM:\\SOFTWARE\\Rime\\Weasel', 'HKLM:\\SOFTWARE\\WOW6432Node\\Rime\\Weasel')",
+        "$registeredRoots = @($weaselKeys | Where-Object { Test-Path -LiteralPath $_ } | ForEach-Object { (Get-ItemProperty -LiteralPath $_ -Name 'WeaselRoot' -ErrorAction SilentlyContinue).WeaselRoot })",
+        "$installedRoot = [IO.Path]::GetFullPath($dir).TrimEnd('\\')",
+        "$ownsRegistration = @($registeredRoots | Where-Object { $_ -and [IO.Path]::GetFullPath($_).TrimEnd('\\') -ieq $installedRoot }).Count -gt 0",
+        "if ($ownsRegistration) {",
+        "    $server = Join-Path $dir 'WeaselServer.exe'",
+        "    if (Test-Path -LiteralPath $server) {",
+        "        & $server '/q'",
+        "        if ($LASTEXITCODE -ne 0) { error \"Unable to stop WeaselServer.exe (exit code $LASTEXITCODE).\"; break }",
+        "        $runningServers = @(Get-Process -Name 'WeaselServer' -ErrorAction SilentlyContinue)",
+        "        if ($runningServers.Count -gt 0) { $runningServers | Wait-Process -Timeout 10 -ErrorAction SilentlyContinue }",
+        "        if (Get-Process -Name 'WeaselServer' -ErrorAction SilentlyContinue) { error 'WeaselServer.exe did not stop; refusing to continue uninstallation.'; break }",
+        "    }",
+        "    $unreg = Join-Path $dir 'uninstall-autostart.reg'",
+        "    if (Test-Path -LiteralPath $unreg) {",
+        "        reg import \"$unreg\" | Out-Null",
+        "    }",
+        "}"
+    ],
+    "uninstaller": {
+        "script": [
+            "$weaselKeys = @('HKLM:\\SOFTWARE\\Rime\\Weasel', 'HKLM:\\SOFTWARE\\WOW6432Node\\Rime\\Weasel')",
+            "$registeredRoots = @($weaselKeys | Where-Object { Test-Path -LiteralPath $_ } | ForEach-Object { (Get-ItemProperty -LiteralPath $_ -Name 'WeaselRoot' -ErrorAction SilentlyContinue).WeaselRoot })",
+            "$installedRoot = [IO.Path]::GetFullPath($dir).TrimEnd('\\')",
+            "$ownsRegistration = @($registeredRoots | Where-Object { $_ -and [IO.Path]::GetFullPath($_).TrimEnd('\\') -ieq $installedRoot }).Count -gt 0",
+            "if ($ownsRegistration) {",
+            "    $setup = Join-Path $dir 'WeaselSetup.exe'",
+            "    & $setup '/u'",
+            "    if ($LASTEXITCODE -ne 0) { error \"Weasel input method removal failed (exit code $LASTEXITCODE).\"; break }",
+            "}"
+        ]
+    },
+    "persist": "Rime",
+    "bin": [
+        ["WeaselSetup.exe", "weasel-setup"],
+        ["WeaselDeployer.exe", "weasel-deployer"],
+        ["WeaselServer.exe", "weasel-server"]
+    ],
+    "notes": [
+        "如需手动管理开机自启，可运行以下命令导入：",
+        "  reg import \"$dir\\install-autostart.reg\"",
+        "  reg import \"$dir\\uninstall-autostart.reg\""
+    ],
+    "checkver": {
+        "github": "https://github.com/rime/weasel"
+    },
+    "autoupdate": {
+        "url": "https://github.com/rime/weasel/releases/download/$version/weasel-$version.0-installer.exe#/dl.7z"
+    }
+}
