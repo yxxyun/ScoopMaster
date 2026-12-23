@@ -1,54 +1,21 @@
 {
-    "version": "2.2",
+    "version": "2.2.26323",
     "description": "Set of software components that allows the creation of user mode file systems.",
-    "homepage": "https://winfsp.dev/",
+    "homepage": "http://www.secfs.net/winfsp/",
     "license": "GPL-3.0-only",
-    "url": "https://github.com/winfsp/winfsp/releases/download/v2.2/winfsp-2.2.26323.msi#/setup.msi_",
+    "url": "https://github.com/billziss-gh/winfsp/releases/download/v2.2/winfsp-2.2.26323.msi#/setup.msi_",
     "hash": "36ce01f9eedbbe6842b7fb4bedc79d7d4f71983e8aceb6877b46a07b331c7e19",
     "installer": {
-        "script": [
-            "if (!(is_admin)) { throw \"$app requires admin rights to $cmd\" }",
-            "$msi = \"$dir\\setup.msi_\"",
-            "$mst = \"$dir\\single-version.mst\"",
-            "$copy = [IO.Path]::GetTempFileName()",
-            "try {",
-            "    Copy-Item -LiteralPath $msi -Destination $copy -Force -ErrorAction Stop",
-            "    $wi = New-Object -ComObject WindowsInstaller.Installer",
-            "    $original = $wi.OpenDatabase($msi, 0)",
-            "    $modified = $wi.OpenDatabase($copy, 1)",
-            "    foreach ($action in 'Deferred.InstallSymlinks', 'Rollback.InstallSymlinks', 'Deferred.RemoveSymlinks', 'Rollback.RemoveSymlinks') {",
-            "        $sql = 'DELETE FROM `InstallExecuteSequence` WHERE `Action` = ''{0}''' -f $action",
-            "        $view = $modified.OpenView($sql)",
-            "        $view.Execute()",
-            "        $view.Close()",
-            "    }",
-            "    $modified.Commit()",
-            "    if (!$modified.GenerateTransform($original, $mst)) { throw 'No junction actions found in the MSI' }",
-            "    $modified.CreateTransformSummaryInfo($original, $mst, 0, 0)",
-            "} finally {",
-            "    foreach ($object in $view, $modified, $original) {",
-            "        if ($object) { [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($object) }",
-            "    }",
-            "    Remove-Item -LiteralPath $copy",
-            "}",
-            "$argsList = @('/i', $msi, \"TRANSFORMS=$mst\", \"INSTALLDIR=$dir\", \"SXSDIR=$dir\", '/qn', '/norestart')",
-            "if (!(Invoke-ExternalCommand msiexec -ArgumentList $argsList -ContinueExitCodes @{3010 = 'Restart required'})) { throw \"WinFsp installation failed.\" }"
-        ]
+        "script": "Invoke-ExternalCommand msiexec -ArgumentList @('/i', \"$dir\\setup.msi_\", '/qn') -RunAs | Out-Null"
     },
-    "pre_uninstall": "Stop-Service WinFsp.Launcher -ErrorAction SilentlyContinue",
     "uninstaller": {
-        "script": [
-            "if (!(is_admin)) { throw \"$app requires admin rights to $cmd\" }",
-            "$argsList = @('/x', \"$dir\\setup.msi_\", '/qn', '/norestart')",
-            "if (!(Invoke-ExternalCommand msiexec -ArgumentList $argsList)) { throw \"WinFsp removal did not finish cleanly.\" }"
-        ]
+        "script": "Invoke-ExternalCommand msiexec -ArgumentList @('/x', \"$dir\\setup.msi_\", '/qn') -RunAs | Out-Null"
     },
     "checkver": {
-        "github": "https://api.github.com/repos/winfsp/winfsp/releases",
-        "jsonpath": "$[*].assets[*].browser_download_url",
-        "regex": "download/v(?<version>[\\w.]+)/winfsp-(?<build>[\\d.]+)\\.msi"
+        "url": "https://github.com/billziss-gh/winfsp/releases/latest",
+        "regex": "v(?<short>[\\d.]+)/winfsp-(?<version>[\\d.]+).*\\.msi"
     },
     "autoupdate": {
-        "url": "https://github.com/winfsp/winfsp/releases/download/v$version/winfsp-$matchBuild.msi#/setup.msi_"
+        "url": "https://github.com/billziss-gh/winfsp/releases/download/v$matchShort/winfsp-$matchVersion.msi#/setup.msi_"
     }
 }

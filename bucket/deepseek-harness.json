@@ -1,22 +1,30 @@
 {
-    "version": "0.4.0-alpha.1.20261223.51294296173001",
-    "description": "Unofficial portable Windows build of DeepSeek Harness, an Electron AI coding workspace.",
-    "homepage": "https://github.com/LeeXieXie/deepseek-harness",
+    "version": "0.4.0-alpha.1",
+    "description": "Official DeepSeek Harness desktop application for AI agents, coding, research and task automation.",
+    "homepage": "https://www.deepseek.com/en/harness/",
     "license": "MIT",
-    "notes": [
-        "Unofficial, unsigned community build, not an official DeepSeek distribution. May include upstream prerelease code. Exact upstream version and commit are recorded in the release build-source.json.",
-        "Uses a bundled Node/Python runtime. No separate dsh CLI installation is required or registered by this manifest.",
-        "The reviewed community patch omits mandatory update-policy metadata for unsigned builds. No official updater feed is configured. Use Scoop for updates.",
-        "User data stays in upstream default locations. No existing configuration is migrated or removed. Do not run concurrently with an official installation sharing that data.",
-        "Build-time runtime/ASAR/ConPTY/Host checks and isolated Windows process startup passed. Account sign-in, model sessions and full GUI interaction were not tested.",
-        "Unsigned binaries may trigger SmartScreen. Review the release notes, build-source.json and retained licenses before installation."
-    ],
     "architecture": {
         "64bit": {
-            "url": "https://github.com/LeeXieXie/deepseek-harness/releases/download/v0.4.0-alpha.1.20261223.51294296173001/dshdesktop-0.4.0-alpha.1.20261223.51294296173001-windows-x64.zip",
-            "hash": "bee9d54f80eb6a53b4a0bbd83763789b3d51002aac7209d717551b3828b2e2bc"
+            "url": "https://download.deepseek.com/desktop/dsh-latest-windows-x64.exe#/dl.7z",
+            "hash": "1120cc9f3b0f3e115605cce5405c8786edacf31c406aa578e9baac1e51c0b83e"
         }
     },
+    "depends": "7zip",
+    "post_install": [
+        "$payloads = @(Get-ChildItem -LiteralPath $dir -Filter 'app-64.7z' -File -Recurse)",
+        "if ($payloads.Count -ne 1) { throw ('Expected one app-64.7z payload; found {0}.' -f $payloads.Count) }",
+        "$archive = $payloads[0].FullName",
+        "$sevenZip = (Get-Command '7z.exe' -ErrorAction Stop).Source",
+        "& $sevenZip x $archive \"-o$dir\" -y -bd",
+        "if ($LASTEXITCODE -ne 0) { throw ('7-Zip failed to extract app-64.7z (exit code {0}).' -f $LASTEXITCODE) }",
+        "$mainExe = Join-Path $dir 'DeepSeek Harness.exe'",
+        "if (-not (Test-Path -LiteralPath $mainExe -PathType Leaf)) { throw 'DeepSeek Harness.exe was not found after extracting the application payload.' }",
+        "Remove-Item -LiteralPath $archive -Force",
+        "$pluginDir = Join-Path $dir '$PLUGINSDIR'",
+        "if (Test-Path -LiteralPath $pluginDir -PathType Container) { Remove-Item -LiteralPath $pluginDir -Recurse -Force }",
+        "$uninstaller = Join-Path $dir 'Uninstall DeepSeek Harness.exe'",
+        "if (Test-Path -LiteralPath $uninstaller -PathType Leaf) { Remove-Item -LiteralPath $uninstaller -Force }"
+    ],
     "shortcuts": [
         [
             "DeepSeek Harness.exe",
@@ -24,17 +32,19 @@
         ]
     ],
     "checkver": {
-        "url": "https://github.com/LeeXieXie/deepseek-harness/releases/latest",
-        "regex": "/releases/tag/v(\\d+(?:\\.\\d+)+(?:-[0-9A-Za-z.-]+)?)[\"/<>]"
+        "url": "https://api.github.com/repos/deepseek-ai/deepseek-harness/releases?per_page=1",
+        "jsonpath": "$[0].tag_name",
+        "regex": "dsh-v([0-9][0-9A-Za-z.+-]*)"
     },
     "autoupdate": {
         "architecture": {
             "64bit": {
-                "url": "https://github.com/LeeXieXie/deepseek-harness/releases/download/v$version/dshdesktop-$version-windows-x64.zip"
+                "url": "https://download.deepseek.com/desktop/dsh-latest-windows-x64.exe#/dl.7z",
+                "hash": {
+                    "mode": "download"
+                }
             }
-        },
-        "hash": {
-            "url": "$baseurl/SHA256SUMS"
         }
-    }
+    },
+    "notes": "The official NSIS setup contains a nested app-64.7z archive. Scoop extracts both layers into the version directory without running the installer. The 7zip dependency is used for the second extraction. The desktop package includes its own Node.js and Python runtimes."
 }

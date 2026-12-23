@@ -1,0 +1,43 @@
+{
+    "version": "2.2",
+    "description": "Set of software components that allows the creation of user mode file systems.",
+    "homepage": "https://winfsp.dev/",
+    "license": "GPL-3.0-only",
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/winfsp/winfsp/releases/download/v2.2/winfsp-2.2.26323.msi",
+            "hash": "36ce01f9eedbbe6842b7fb4bedc79d7d4f71983e8aceb6877b46a07b331c7e19"
+        }
+    },
+    "extract_dir": "DYNAMIC\\SxS\\DYNAMIC\\bin",
+    "extract_to": "bin",
+    "installer": {
+        "script": [
+            "if (!(is_admin)) { throw \"$app requires admin rights to $cmd\" }",
+            "if (!(Invoke-ExternalCommand regsvr32.exe -ArgumentList @('/s', \"$dir\\bin\\winfsp-x64.dll\"))) { throw 'WinFsp registration failed.' }",
+            "$hklm32 = [Microsoft.Win32.RegistryKey]::OpenBaseKey('LocalMachine', 'Registry32')",
+            "$hklm32.CreateSubKey('SOFTWARE\\WinFsp').SetValue('InstallDir', $dir)"
+        ]
+    },
+    "uninstaller": {
+        "script": [
+            "if (!(is_admin)) { throw \"$app requires admin rights to $cmd\" }",
+            "$proc = Start-Process regsvr32.exe -ArgumentList \"/s /u `\"$dir\\bin\\winfsp-x64.dll`\"\" -Wait -PassThru",
+            "if ($proc.ExitCode -ne 0) { warn \"WinFsp unregistration failed (exit code $($proc.ExitCode)).\" }",
+            "$hklm32 = [Microsoft.Win32.RegistryKey]::OpenBaseKey('LocalMachine', 'Registry32')",
+            "$hklm32.OpenSubKey('SOFTWARE\\WinFsp', $true).DeleteValue('InstallDir')"
+        ]
+    },
+    "checkver": {
+        "github": "https://api.github.com/repos/winfsp/winfsp/releases",
+        "jsonpath": "$[*].assets[*].browser_download_url",
+        "regex": "download/v(?<version>[\\w.]+)/winfsp-(?<build>[\\d.]+)\\.msi"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/winfsp/winfsp/releases/download/v$version/winfsp-$matchBuild.msi"
+            }
+        }
+    }
+}
