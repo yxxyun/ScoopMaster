@@ -1,0 +1,85 @@
+{
+    "version": "7.2.5.81788",
+    "description": "Firestorm Viewer for Second Life, stable Windows x64 AVX2 build.",
+    "homepage": "https://www.firestormviewer.org/",
+    "license": {
+        "identifier": "LGPL-2.1-only",
+        "url": "https://github.com/FirestormViewer/phoenix-firestorm/blob/HEAD/LICENSE"
+    },
+    "notes": [
+        "Requires an AVX2-capable x64 CPU and a supported Windows version.",
+        "This is the Second Life build, not the OpenSim edition.",
+        "Settings and chat logs remain in %APPDATA%\\Firestorm_x64, and the cache remains in %LOCALAPPDATA%\\Firestorm_x64. Scoop does not move or remove them.",
+        "Update using Scoop. URL associations are optional and replace any previous handler.",
+        "In cmd:",
+        "  reg import \"%USERPROFILE%\\scoop\\apps\\Firestorm-Viewer\\current\\install-associations.reg\"",
+        "In PowerShell:",
+        "  reg import \"$env:USERPROFILE\\scoop\\apps\\Firestorm-Viewer\\current\\install-associations.reg\"",
+        "For global installs, use the corresponding global Scoop Apps path and an elevated shell. Uninstall removes only registrations still pointing to this package."
+    ],
+    "architecture": {
+        "64bit": {
+            "url": "https://downloads.firestormviewer.org/release/windows/Phoenix-Firestorm-Releasex64_AVX2-7-2-5-81788_Setup.exe#/dl.7z",
+            "hash": "faac17c3507e14f9a26f6cec2568df00b7e93a8af792522f72b4a4421236b0f0"
+        }
+    },
+    "pre_install": [
+        "if (!(('FirestormCpu' -as [type]))) { Add-Type -TypeDefinition 'using System.Runtime.InteropServices; public class FirestormCpu { [DllImport(\"kernel32.dll\")] public static extern bool IsProcessorFeaturePresent(uint feature); }' }",
+        "if (![FirestormCpu]::IsProcessorFeaturePresent(40)) { error 'This Firestorm build requires AVX2. Use a compatible CPU; remove failed files with scoop uninstall Firestorm-Viewer.'; break }",
+        "if (Get-Process -Name 'Firestorm-*', 'FirestormOS-*' -ErrorAction SilentlyContinue) { error 'Close Firestorm viewers before installing or updating. Retry or remove failed files with scoop uninstall Firestorm-Viewer.'; break }",
+        "if ((installed 'Firestorm-Viewer-OpenSim') -or (installed 'firestorm') -or (installed 'firestorm-beta')) { error 'Another Firestorm package is installed. Back up the shared profile, uninstall that package and retry; or remove the failed install with scoop uninstall Firestorm-Viewer.'; break }",
+        "if ($cmd -eq 'install') {",
+        "  $roots = 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall', 'HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall', 'HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall'",
+        "  $standalone = Get-ChildItem $roots -ErrorAction SilentlyContinue | Get-ItemProperty -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -match '(?i)firestorm' -and ($_.Publisher -match 'Firestorm' -or $_.DisplayName -match 'Firestorm[- ](?:Viewer|Release|Beta|OS)') } | Select-Object -First 1",
+        "  if ($standalone) { error 'A standalone Firestorm viewer is installed. Back up the shared profile and uninstall the standalone copy before retrying, or remove failed files with scoop uninstall Firestorm-Viewer.'; break }",
+        "}",
+        "if (!(Test-Path -LiteralPath \"$dir\\Firestorm-Releasex64.exe\" -PathType Leaf)) { error 'Unexpected upstream installer layout.'; break }",
+        "Remove-Item -LiteralPath \"$dir\\`$PLUGINSDIR\", \"$dir\\[0]\", \"$dir\\uninst.exe.nsis\" -Recurse -Force -ErrorAction SilentlyContinue"
+    ],
+    "pre_uninstall": "if (Get-Process -Name 'Firestorm-*', 'FirestormOS-*' -ErrorAction SilentlyContinue) { error 'Close Firestorm viewers before updating or uninstalling.'; break }",
+    "shortcuts": [
+        [
+            "Firestorm-Releasex64.exe",
+            "Firestorm Viewer"
+        ]
+    ],
+    "checkver": {
+        "url": "https://api.github.com/repos/FirestormViewer/phoenix-firestorm/git/matching-refs/tags/Firestorm_Release_",
+        "script": [
+            "$versions = @($page | ConvertFrom-Json | ForEach-Object { if ($_.ref -match '^refs/tags/Firestorm_Release_(\\d+\\.\\d+\\.\\d+\\.\\d+)$') { [version]$Matches[1] } } | Sort-Object -Descending -Unique)",
+            "foreach ($candidate in $versions) {",
+            "  $asset = 'https://downloads.firestormviewer.org/release/windows/Phoenix-Firestorm-Releasex64_AVX2-' + ($candidate.ToString() -replace '\\.', '-') + '_Setup.exe'",
+            "  try { $response = Invoke-WebRequest -Uri $asset -Method Head -UseBasicParsing -TimeoutSec 20 -ErrorAction Stop; if ($response.StatusCode -eq 200) { $candidate.ToString(); break } } catch { if ($_.Exception.Response -and [int]$_.Exception.Response.StatusCode -eq 404) { continue }; throw }",
+            "}"
+        ],
+        "regex": "^([\\d.]+)$"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://downloads.firestormviewer.org/release/windows/Phoenix-Firestorm-Releasex64_AVX2-$dashVersion_Setup.exe#/dl.7z"
+            }
+        }
+    },
+    "post_install": [
+        "$template = Join-Path (Find-BucketDirectory -Name $bucket -Root) 'scripts\\firestorm-viewer\\install-associations.reg'",
+        "if (!(Test-Path -LiteralPath $template)) { warn 'Registry template is missing; refresh the bucket and reinstall to get the optional URL handlers.'; return }",
+        "$app_dir = ((Join-Path (Split-Path $dir) 'current') -replace '\\\\', '\\\\')",
+        "$content = (Get-Content -LiteralPath $template -Raw -Encoding utf8).Replace('{{app_dir}}', $app_dir)",
+        "if ($global) { $content = $content.Replace('HKEY_CURRENT_USER', 'HKEY_LOCAL_MACHINE') }",
+        "$content | Set-Content -LiteralPath \"$dir\\install-associations.reg\" -Encoding Unicode"
+    ],
+    "uninstaller": {
+        "script": [
+            "if ($cmd -ne 'uninstall') { return }",
+            "$exe = Join-Path (Split-Path $dir) 'current\\Firestorm-Releasex64.exe'",
+            "$expected = '\"' + $exe + '\" -url \"%1\"'",
+            "$root = if ($global) { 'HKLM:\\Software\\Classes' } else { 'HKCU:\\Software\\Classes' }",
+            "foreach ($scheme in 'secondlife', 'x-grid-location-info', 'x-grid-info') {",
+            "  $key = Join-Path $root $scheme",
+            "  $command = (Get-ItemProperty \"$key\\shell\\open\\command\" -ErrorAction SilentlyContinue).'(default)'",
+            "  if ($command -eq $expected) { Remove-Item -LiteralPath $key -Recurse -Force }",
+            "}"
+        ]
+    }
+}

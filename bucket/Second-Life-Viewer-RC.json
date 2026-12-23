@@ -1,0 +1,102 @@
+{
+    "version": "26.5.2.48603193851",
+    "description": "Official Second Life Viewer from Linden Lab, portable Windows x64 build (release-line prerelease).",
+    "homepage": "https://secondlife.com/support/downloads/",
+    "license": {
+        "identifier": "LGPL-2.1-only",
+        "url": "https://github.com/secondlife/viewer/blob/HEAD/LICENSE"
+    },
+    "notes": [
+        "Only one of Second-Life-Viewer and Second-Life-Viewer-RC can be installed at a time; they share the default cache and URL protocols.",
+        "Launch from Scoop Apps and update with Scoop, not Update.exe.",
+        "The upstream portable UserData folder is kept in persist; existing standalone profiles are not imported.",
+        "The default cache is outside Scoop at %LOCALAPPDATA%\\SecondLife.",
+        "Optional URL handlers (secondlife:// and x-grid-location-info://):",
+        "In cmd:",
+        "  reg import \"%USERPROFILE%\\scoop\\apps\\Second-Life-Viewer-RC\\current\\install-associations.reg\"",
+        "In PowerShell:",
+        "  reg import \"$env:USERPROFILE\\scoop\\apps\\Second-Life-Viewer-RC\\current\\install-associations.reg\"",
+        "Importing these handlers replaces any existing handler for these protocols. Uninstall removes only handlers still pointing to this package.",
+        "This is a prerelease; it can contain bugs and may not be accepted by the service."
+    ],
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/secondlife/viewer/releases/download/Second_Life_Release%2322c7d038-26.5.2/Second_Life_26_5_2_48603193851_x86_64_Portable.zip",
+            "hash": "2764a3625c59d940af2f4b27e2248b1b66ac8636ee45e7340c9eeb9233e6f1e4"
+        }
+    },
+    "pre_install": [
+        "if ($global) { error 'This portable build stores account data in its app root. Install without -g for per-user data isolation.'; break }",
+        "if (installed 'Second-Life-Viewer') { error \"Second-Life-Viewer is installed. Uninstall it first; its persisted profile stays. Retry the install or run 'scoop uninstall $app' to clean up the extracted files.\"; break }",
+        "if (Get-Process -Name 'SecondLifeViewer' -ErrorAction SilentlyContinue) { error 'Close all Second Life Viewer processes first. Retry installation or run scoop uninstall to clean up extracted files.'; break }",
+        "if ($cmd -eq 'install') {",
+        "  $roots = 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall', 'HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall', 'HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall'",
+        "  $standalone = Get-ChildItem $roots -ErrorAction SilentlyContinue | Get-ItemProperty -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -match '^Second\\s*Life(?:\\s*Viewer)?(?:\\s+\\d[\\d.]*)?$' } | Select-Object -First 1",
+        "  if ($standalone -or (Test-Path -LiteralPath \"$env:LOCALAPPDATA\\SecondLifeViewer\\SecondLifeViewer.exe\")) { error 'A standalone Second Life Viewer is installed. Back up its profile and uninstall it before installing this portable copy. Retry installation or run scoop uninstall to clean up extracted files.'; break }",
+        "}",
+        "if (!(Test-Path -LiteralPath \"$dir\\.portable\" -PathType Leaf) -or !(Test-Path -LiteralPath \"$dir\\current\\SecondLifeViewer.exe\" -PathType Leaf)) { error 'Unexpected upstream portable layout.'; break }"
+    ],
+    "post_install": [
+        "$template = Join-Path (Find-BucketDirectory -Name $bucket -Root) 'scripts\\second-life-viewer\\install-associations.reg'",
+        "if (!(Test-Path -LiteralPath $template)) { warn 'Registry template is missing; refresh the bucket and reinstall to get the optional URL handlers.'; return }",
+        "$app_dir = ((Join-Path (Split-Path $dir) 'current') -replace '\\\\', '\\\\')",
+        "(Get-Content -LiteralPath $template -Raw -Encoding utf8).Replace('{{app_dir}}', $app_dir) | Set-Content -LiteralPath \"$dir\\install-associations.reg\" -Encoding Unicode"
+    ],
+    "pre_uninstall": "if (Get-Process -Name 'SecondLifeViewer' -ErrorAction SilentlyContinue) { error 'Close all Second Life Viewer processes before updating or uninstalling.'; break }",
+    "uninstaller": {
+        "script": [
+            "if ($cmd -ne 'uninstall') { return }",
+            "$exe = Join-Path (Split-Path $dir) 'current\\current\\SecondLifeViewer.exe'",
+            "$expected = '\"' + $exe + '\" --skipupdatecheck -url \"%1\"'",
+            "foreach ($scheme in 'secondlife', 'x-grid-location-info') {",
+            "  $key = \"HKCU:\\Software\\Classes\\$scheme\"",
+            "  $command = (Get-ItemProperty \"$key\\shell\\open\\command\" -ErrorAction SilentlyContinue).'(default)'",
+            "  if ($command -eq $expected) { Remove-Item -LiteralPath $key -Recurse -Force }",
+            "}"
+        ]
+    },
+    "shortcuts": [
+        [
+            "current\\SecondLifeViewer.exe",
+            "Second Life Viewer (RC)",
+            "--skipupdatecheck"
+        ]
+    ],
+    "persist": "UserData",
+    "checkver": {
+        "url": "https://releasenotes.secondlife.com/categories/viewer.html",
+        "script": [
+            "$default = [regex]::Match($page, '>(?<version>\\d+\\.\\d+\\.\\d+\\.\\d+)</a>\\s*-\\s*Default\\s*</li>')",
+            "if (!$default.Success) { throw 'Official Default viewer version not found.' }",
+            "$version = $default.Groups['version'].Value",
+            "$releases = Invoke-RestMethod -Uri 'https://api.github.com/repos/secondlife/viewer/releases?per_page=100'",
+            "$candidates = foreach ($release in $releases) {",
+            "  if ($release.draft -or !$release.prerelease -or $release.tag_name -notmatch '^Second_Life_Release#[A-Za-z0-9._-]+$') { continue }",
+            "  foreach ($asset in $release.assets) {",
+            "    if ($asset.name -cmatch '^Second_Life_(\\d+_\\d+_\\d+_\\d+)_x86_64_Portable\\.zip$') {",
+            "      $candidateVersion = $Matches[1].Replace('_', '.')",
+            "      if ($asset.digest -notmatch '^sha256:[a-f0-9]{64}$') { continue }",
+            "      if (($candidateVersion.Split('.') | ForEach-Object { '{0:D20}' -f [uint64]$_ }) -join '.' -gt (($version.Split('.') | ForEach-Object { '{0:D20}' -f [uint64]$_ }) -join '.')) {",
+            "        [pscustomobject]@{ Version = $candidateVersion; SortKey = (($candidateVersion.Split('.') | ForEach-Object { '{0:D20}' -f [uint64]$_ }) -join '.'); Tag = [uri]::EscapeDataString($release.tag_name); File = $asset.name }",
+            "      }",
+            "    }",
+            "  }",
+            "}",
+            "$candidate = $candidates | Sort-Object SortKey -Descending | Select-Object -First 1",
+            "if (!$candidate) { throw 'No release-line prerelease newer than the official Default viewer was found.' }",
+            "Write-Output \"$($candidate.Version) $($candidate.Tag) $($candidate.File)\""
+        ],
+        "regex": "(?<version>\\d+(?:\\.\\d+){3})\\s+(?<tag>Second_Life_Release%23[A-Za-z0-9._-]+)\\s+(?<file>Second_Life_\\d+_\\d+_\\d+_\\d+_x86_64_Portable\\.zip)"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/secondlife/viewer/releases/download/$matchTag/$matchFile",
+                "hash": {
+                    "url": "https://api.github.com/repos/secondlife/viewer/releases/tags/$matchTag",
+                    "jsonpath": "$.assets[?(@.name == '$basename')].digest"
+                }
+            }
+        }
+    }
+}
