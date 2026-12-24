@@ -1,8 +1,16 @@
 {
     "version": "4.7.0",
-    "description": "Cross-platform download manager for HTTP, BitTorrent and streaming media.",
+    "description": "Multi-protocol downloader for HTTP, BitTorrent/magnet, FTP, M3U8, MPEG-DASH, eD2k and video sites, with a browser extension, aria2-compatible RPC and CLI.",
     "homepage": "https://github.com/XiaoYouChR/Ghost-Downloader-3",
     "license": "GPL-3.0-only",
+    "notes": [
+        "Settings, tasks, logs, feature packs, browser extension files and caches are kept in %LOCALAPPDATA%\\GhostDownloader, linked to '$persist_dir\\AppData\\Local\\GhostDownloader'.",
+        "Do not enable the app's Portable data mode: it stores data inside the Scoop app directory, which updates replace and uninstalling removes.",
+        "The in-app updater replaces the app directory in place, moving the old files to '<app dir>_backup', so Scoop can no longer track the installed version. Update with 'scoop update ghost-downloader-3' instead of using the in-app update button.",
+        "Scoop provides the 'ghd' CLI shim from the app's bin folder. Do not use the app's Command Line Tool installer, which adds the versioned bin folder to your user PATH and leaves a stale entry after updates.",
+        "The app can register itself at login (HKCU Run value 'GhostDownloader'), as the handler for ghostdownloader:// links (on by default), for magnet, eD2k, FTP, FTPS, thunder, flashget and qqdl links, and for .torrent, .m3u8, .m3u, .mpd and .ismc files when those options are enabled in the setup wizard or settings. Scoop does not configure them; uninstalling removes entries that point into the Scoop app directory, but reset the Windows defaults if you selected Ghost Downloader.",
+        "Unfinished downloads keep .ghd temporary files next to their target; delete leftovers after uninstalling if you do not plan to resume them."
+    ],
     "architecture": {
         "64bit": {
             "url": "https://github.com/XiaoYouChR/Ghost-Downloader-3/releases/download/v4.7.0/Ghost-Downloader-v4.7.0-Windows-x86_64.zip",
@@ -13,36 +21,119 @@
             "hash": "768d880eca17092bb2f2cb41e510aa226d18d768aca079248dbab0a3b0a3bc74"
         }
     },
+    "bin": "bin\\ghd.exe",
     "shortcuts": [
         [
             "Ghost-Downloader-3.exe",
-            "Ghost Downloader 3"
+            "Ghost Downloader"
         ]
     ],
-    "checkver": {
-        "github": "https://github.com/XiaoYouChR/Ghost-Downloader-3"
-    },
+    "post_install": [
+        "$source = \"$env:LOCALAPPDATA\\GhostDownloader\"",
+        "$target = \"$persist_dir\\AppData\\Local\\GhostDownloader\"",
+        "if (!(Test-Path -LiteralPath $target)) { New-Item -ItemType Directory -Path $target -Force | Out-Null }",
+        "$item = Get-Item -LiteralPath $source -Force -ErrorAction SilentlyContinue",
+        "if (-not ($item -and ($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint))) {",
+        "    if ($item) {",
+        "        $entries = @(Get-ChildItem -LiteralPath $source -Force)",
+        "        if ($entries.Count -gt 0) {",
+        "            if (@(Get-ChildItem -LiteralPath $target -Force).Count -eq 0) {",
+        "                $entries | Copy-Item -Destination $target -Recurse -Force -ErrorAction Stop",
+        "            } else {",
+        "                $backup = \"$source.original-$(Get-Date -Format 'yyyyMMddHHmmss')\"",
+        "                Move-Item -LiteralPath $source -Destination $backup -ErrorAction Stop",
+        "            }",
+        "        }",
+        "        if (Test-Path -LiteralPath $source) { Remove-Item -LiteralPath $source -Recurse -Force -ErrorAction Stop }",
+        "    }",
+        "    New-DirectoryJunction $source $target | Out-Null",
+        "}"
+    ],
+    "pre_uninstall": [
+        "if ($cmd -ne 'uninstall') { return }",
+        "$appDir = Split-Path $dir -Parent",
+        "$prefix = $appDir + '\\'",
+        "$quotedPrefix = '\"' + $prefix",
+        "Get-Process -Name 'Ghost-Downloader-3' -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($prefix, [System.StringComparison]::OrdinalIgnoreCase) } | ForEach-Object { $_.CloseMainWindow() | Out-Null }",
+        "Start-Sleep -Milliseconds 2000",
+        "Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object { $_.ExecutablePath -and $_.ExecutablePath.StartsWith($prefix, [System.StringComparison]::OrdinalIgnoreCase) } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }",
+        "$root = 'HKCU:\\Software'",
+        "$runKey = \"$root\\Microsoft\\Windows\\CurrentVersion\\Run\"",
+        "$run = (Get-ItemProperty -Path $runKey -Name 'GhostDownloader' -ErrorAction SilentlyContinue).GhostDownloader",
+        "if ($run -and $run.StartsWith($quotedPrefix, [System.StringComparison]::OrdinalIgnoreCase)) {",
+        "    Remove-ItemProperty -Path $runKey -Name 'GhostDownloader' -ErrorAction SilentlyContinue",
+        "    Remove-ItemProperty -Path \"$root\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\Run\" -Name 'GhostDownloader' -ErrorAction SilentlyContinue",
+        "}",
+        "$schemes = @('ghostdownloader', 'magnet', 'ed2k', 'ftp', 'ftps', 'thunder', 'flashget', 'qqdl')",
+        "foreach ($scheme in $schemes) {",
+        "    $schemeKey = \"$root\\Classes\\$scheme\"",
+        "    $command = (Get-ItemProperty -Path \"$schemeKey\\shell\\open\\command\" -ErrorAction SilentlyContinue).'(default)'",
+        "    if ($command -and $command.StartsWith($quotedPrefix, [System.StringComparison]::OrdinalIgnoreCase)) { Remove-Item -Path $schemeKey -Recurse -Force -ErrorAction SilentlyContinue }",
+        "}",
+        "$reg = [Microsoft.Win32.Registry]::CurrentUser",
+        "Get-ChildItem -Path \"$root\\Classes\" -ErrorAction SilentlyContinue | Where-Object { $_.PSChildName -like 'GhostDownloader.*' } | ForEach-Object {",
+        "    $progId = $_.PSChildName",
+        "    $progKey = \"$root\\Classes\\$progId\"",
+        "    $command = (Get-ItemProperty -Path \"$progKey\\shell\\open\\command\" -ErrorAction SilentlyContinue).'(default)'",
+        "    if (-not ($command -and $command.StartsWith($quotedPrefix, [System.StringComparison]::OrdinalIgnoreCase))) { return }",
+        "    Remove-Item -Path $progKey -Recurse -Force -ErrorAction SilentlyContinue",
+        "    $ext = $progId.Substring(('GhostDownloader').Length)",
+        "    if (-not $ext.StartsWith('.')) { return }",
+        "    $openWith = $reg.OpenSubKey(\"Software\\Classes\\$ext\\OpenWithProgids\", $true)",
+        "    if ($openWith) {",
+        "        $emptyOpenWith = $false",
+        "        try {",
+        "            if ($openWith.GetValueNames() -contains $progId) { $openWith.DeleteValue($progId, $false) }",
+        "            $emptyOpenWith = ($openWith.ValueCount -eq 0 -and $openWith.SubKeyCount -eq 0)",
+        "        } finally { $openWith.Close() }",
+        "        if ($emptyOpenWith) { Remove-Item -Path \"$root\\Classes\\$ext\\OpenWithProgids\" -Force -ErrorAction SilentlyContinue }",
+        "    }",
+        "    $extKey = $reg.OpenSubKey(\"Software\\Classes\\$ext\", $true)",
+        "    if ($extKey) {",
+        "        $emptyExt = $false",
+        "        try {",
+        "            if ($extKey.GetValue('') -eq $progId) { $extKey.DeleteValue('', $false) }",
+        "            $emptyExt = ($extKey.ValueCount -eq 0 -and $extKey.SubKeyCount -eq 0)",
+        "        } finally { $extKey.Close() }",
+        "        if ($emptyExt) { Remove-Item -Path \"$root\\Classes\\$ext\" -Force -ErrorAction SilentlyContinue }",
+        "    }",
+        "}",
+        "$envKey = $reg.OpenSubKey('Environment', $true)",
+        "if ($envKey) {",
+        "    try {",
+        "        if ($envKey.GetValueNames() -contains 'Path') {",
+        "            $userPath = $envKey.GetValue('Path', '', [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)",
+        "            $kind = $envKey.GetValueKind('Path')",
+        "            $entries = @($userPath -split ';')",
+        "            $kept = @()",
+        "            foreach ($entry in $entries) {",
+        "                $trimmed = \"$entry\".Trim().Trim('\"')",
+        "                if (-not ($trimmed -and $trimmed.StartsWith($prefix, [System.StringComparison]::OrdinalIgnoreCase))) { $kept += $entry }",
+        "            }",
+        "            if ($kept.Count -ne $entries.Count) { $envKey.SetValue('Path', ($kept -join ';'), $kind) }",
+        "        }",
+        "    } finally { $envKey.Close() }",
+        "}",
+        "function Remove-AppJunction($source, $target) {",
+        "    $item = Get-Item -LiteralPath $source -Force -ErrorAction SilentlyContinue",
+        "    if (-not $item -or $item.LinkType -ne 'Junction') { return }",
+        "    $current = @($item.Target)[0]",
+        "    $resolved = Get-Item -LiteralPath $current -Force -ErrorAction SilentlyContinue",
+        "    if ($resolved) { $current = $resolved.FullName }",
+        "    $expected = Get-Item -LiteralPath $target -Force -ErrorAction SilentlyContinue",
+        "    if ($expected -and $current -eq $expected.FullName) { $item.Delete() }",
+        "}",
+        "Remove-AppJunction \"$env:LOCALAPPDATA\\GhostDownloader\" \"$persist_dir\\AppData\\Local\\GhostDownloader\""
+    ],
+    "checkver": "github",
     "autoupdate": {
         "architecture": {
             "64bit": {
-                "url": "https://github.com/XiaoYouChR/Ghost-Downloader-3/releases/download/v$version/Ghost-Downloader-v$version-Windows-x86_64.zip",
-                "hash": {
-                    "mode": "json",
-                    "url": "https://api.github.com/repos/XiaoYouChR/Ghost-Downloader-3/releases/tags/v$version",
-                    "jsonpath": "$.assets[?(@.name == 'Ghost-Downloader-v$version-Windows-x86_64.zip')].digest",
-                    "regex": "^sha256:([a-fA-F0-9]{64})$"
-                }
+                "url": "https://github.com/XiaoYouChR/Ghost-Downloader-3/releases/download/v$version/Ghost-Downloader-v$version-Windows-x86_64.zip"
             },
             "arm64": {
-                "url": "https://github.com/XiaoYouChR/Ghost-Downloader-3/releases/download/v$version/Ghost-Downloader-v$version-Windows-arm64.zip",
-                "hash": {
-                    "mode": "json",
-                    "url": "https://api.github.com/repos/XiaoYouChR/Ghost-Downloader-3/releases/tags/v$version",
-                    "jsonpath": "$.assets[?(@.name == 'Ghost-Downloader-v$version-Windows-arm64.zip')].digest",
-                    "regex": "^sha256:([a-fA-F0-9]{64})$"
-                }
+                "url": "https://github.com/XiaoYouChR/Ghost-Downloader-3/releases/download/v$version/Ghost-Downloader-v$version-Windows-arm64.zip"
             }
         }
-    },
-    "notes": "The optional ghd command-line tool is enabled from Settings -> Command Line Tool inside Ghost Downloader; it is not bundled in the published portable ZIP."
+    }
 }

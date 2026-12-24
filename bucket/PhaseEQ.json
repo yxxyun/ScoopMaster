@@ -1,0 +1,76 @@
+{
+    "version": "0.7.4",
+    "description": "Native Windows equalizer for shaping audio output by device.",
+    "homepage": "https://github.com/zero-entropy-dev/phase-eq",
+    "license": "GPL-3.0",
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/zero-entropy-dev/phase-eq/releases/download/0.7.4/PhaseEQ-0.7.4-x64.msi#/setup.bin",
+            "hash": "05dfe89ba00007139fff4daec32f1fcf92f36ca724f14dcc4e006a198c7bb459"
+        },
+        "arm64": {
+            "url": "https://github.com/zero-entropy-dev/phase-eq/releases/download/0.7.4/PhaseEQ-0.7.4-arm64.msi#/setup.bin",
+            "hash": "860860e718bc5a62af9d738414ae5493546f68404a671fabd2d757867d14f0a7"
+        }
+    },
+    "installer": {
+        "script": [
+            "$ErrorActionPreference = 'Stop'",
+            "$msi = Join-Path $dir 'PhaseEQ.msi'",
+            "$download = Join-Path $dir 'setup.bin'",
+            "if (-not (Test-Path -LiteralPath $download -PathType Leaf)) { throw 'The downloaded Phase EQ MSI payload is missing.' }",
+            "Move-Item -LiteralPath $download -Destination $msi -Force",
+            "$log = Join-Path $dir 'PhaseEQ-install.log'",
+            "$arguments = @('/i', ('\"' + $msi + '\"'), '/qn', '/norestart', 'REBOOT=ReallySuppress', ('PlayerDir=\"' + $dir + '\"'), '/L*V', ('\"' + $log + '\"'))",
+            "$process = Start-Process -FilePath (Join-Path $env:WINDIR 'System32\\msiexec.exe') -ArgumentList $arguments -Wait -PassThru",
+            "if ($process.ExitCode -notin @(0, 3010)) { throw \"Phase EQ MSI installation failed with exit code $($process.ExitCode). See $log.\" }",
+            "if (-not (Test-Path -LiteralPath (Join-Path $dir 'PhaseEQ.exe') -PathType Leaf)) { throw 'PhaseEQ.exe was not installed in the Scoop version directory.' }"
+        ]
+    },
+    "uninstaller": {
+        "script": [
+            "$ErrorActionPreference = 'Stop'",
+            "$msi = Join-Path $dir 'PhaseEQ.msi'",
+            "if (-not (Test-Path -LiteralPath $msi -PathType Leaf)) { throw 'Phase EQ MSI package is missing; refusing to skip Windows Installer cleanup.' }",
+            "$log = Join-Path $dir 'PhaseEQ-uninstall.log'",
+            "$arguments = @('/x', ('\"' + $msi + '\"'), '/qn', '/norestart', 'REBOOT=ReallySuppress', '/L*V', ('\"' + $log + '\"'))",
+            "$process = Start-Process -FilePath (Join-Path $env:WINDIR 'System32\\msiexec.exe') -ArgumentList $arguments -Wait -PassThru",
+            "if ($process.ExitCode -notin @(0, 1605, 3010)) { throw \"Phase EQ MSI uninstallation failed with exit code $($process.ExitCode). See $log.\" }"
+        ]
+    },
+    "bin": "PhaseEQ.exe",
+    "shortcuts": [
+        [
+            "PhaseEQ.exe",
+            "Phase EQ"
+        ]
+    ],
+    "checkver": {
+        "url": "https://api.github.com/repos/zero-entropy-dev/phase-eq/releases?per_page=10",
+        "jsonpath": "$[0].tag_name",
+        "regex": "^(?<version>\\d+\\.\\d+\\.\\d+)$"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/zero-entropy-dev/phase-eq/releases/download/$version/PhaseEQ-$version-x64.msi#/setup.bin",
+                "hash": {
+                    "mode": "json",
+                    "url": "https://api.github.com/repos/zero-entropy-dev/phase-eq/releases/tags/$version",
+                    "jsonpath": "$.assets[?(@.name == 'PhaseEQ-$version-x64.msi')].digest",
+                    "regex": "^sha256:([a-fA-F0-9]{64})$"
+                }
+            },
+            "arm64": {
+                "url": "https://github.com/zero-entropy-dev/phase-eq/releases/download/$version/PhaseEQ-$version-arm64.msi#/setup.bin",
+                "hash": {
+                    "mode": "json",
+                    "url": "https://api.github.com/repos/zero-entropy-dev/phase-eq/releases/tags/$version",
+                    "jsonpath": "$.assets[?(@.name == 'PhaseEQ-$version-arm64.msi')].digest",
+                    "regex": "^sha256:([a-fA-F0-9]{64})$"
+                }
+            }
+        }
+    },
+    "notes": "Audio engine setup changes Windows audio settings only after app consent."
+}

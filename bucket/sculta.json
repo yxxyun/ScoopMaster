@@ -1,31 +1,42 @@
 {
-    "##": "No native Windows release assets are published. Use the official cross-platform npm/WebAssembly package and generate command wrappers before Scoop creates shims. The npm tarball has no stable standalone SHA256 checksum file, so autoupdate intentionally omits hash and lets Scoop compute it after download.",
-    "version": "0.4.7",
-    "description": "Pure-Rust 3D modeling engine for AI agents with CLI and MCP server",
+    "version": "0.5.0",
+    "description": "CLI and MCP server for 3D model generation using a WebAssembly engine.",
     "homepage": "https://github.com/wrong-nebula/sculta",
-    "license": "GPL-3.0-or-later",
-    "depends": "nodejs",
-    "architecture": {
-        "64bit": {
-            "url": "https://registry.npmjs.org/sculta-3d/-/sculta-3d-0.4.7.tgz",
-            "hash": "744818bc9810506e7c927c5ad13334487f1e2126feb632444087bd514ca38ce7",
-            "extract_dir": "package"
-        }
+    "license": {
+        "identifier": "GPL-3.0-or-later",
+        "url": "https://github.com/wrong-nebula/sculta/blob/main/LICENSE"
     },
+    "notes": [
+        "Installs the official cross-platform npm/WASM package; upstream GitHub release binaries are Linux-only.",
+        "Requires Node.js 18 or newer. Install Node.js separately before installing or running Sculta; this manifest does not install Node.js.",
+        "Commands: sculta, sculta-3d, sculta-mcp, sculta-3d-mcp."
+    ],
+    "url": "https://registry.npmjs.org/sculta-3d/-/sculta-3d-0.5.0.tgz",
+    "hash": "sha512:42ebee5bc67e02506a94e0fcadd755c598f2dc614c2137f8edf43e2207b076c153c8f7bdb616d4a2085f8cb0e45b02d6adbbd672644f19163648c5812350402d",
+    "extract_dir": "package",
     "pre_install": [
-        "$cli = \"@echo off`r`nnode `\"%~dp0bin\\sculta.mjs`\" %*`r`n\"",
-        "[System.IO.File]::WriteAllText(\"$dir\\sculta.cmd\", $cli, [System.Text.Encoding]::ASCII)",
-        "$mcp = \"@echo off`r`nnode `\"%~dp0bin\\sculta-mcp.mjs`\" %*`r`n\"",
-        "[System.IO.File]::WriteAllText(\"$dir\\sculta-mcp.cmd\", $mcp, [System.Text.Encoding]::ASCII)"
+        "$node = Get-Command node.exe -ErrorAction SilentlyContinue",
+        "if (-not $node) { throw 'Node.js 18 or newer is required. Install Node.js separately before installing Sculta.' }",
+        "$nodeVersion = (& $node.Source --version).Trim()",
+        "if ($LASTEXITCODE -ne 0 -or $nodeVersion -notmatch '^v(?<major>\\d+)\\.') { throw \"Could not read Node.js version: $nodeVersion\" }",
+        "if ([int]$Matches.major -lt 18) { throw \"Sculta requires Node.js 18 or newer; found $nodeVersion.\" }",
+        "$cli = Join-Path $dir 'bin\\sculta.mjs'",
+        "$mcp = Join-Path $dir 'bin\\sculta-mcp.mjs'",
+        "if (-not (Test-Path -LiteralPath $cli -PathType Leaf)) { throw \"Sculta CLI entry point was not found: $cli\" }",
+        "if (-not (Test-Path -LiteralPath $mcp -PathType Leaf)) { throw \"Sculta MCP entry point was not found: $mcp\" }",
+        "@('@echo off', 'setlocal', 'node \"%~dp0bin\\sculta.mjs\" %*', 'exit /b %ERRORLEVEL%') | Set-Content -LiteralPath (Join-Path $dir 'sculta.cmd') -Encoding ASCII",
+        "@('@echo off', 'setlocal', 'node \"%~dp0bin\\sculta-mcp.mjs\" %*', 'exit /b %ERRORLEVEL%') | Set-Content -LiteralPath (Join-Path $dir 'sculta-mcp.cmd') -Encoding ASCII"
     ],
     "bin": [
+        "sculta.cmd",
         [
             "sculta.cmd",
-            "sculta"
+            "sculta-3d"
         ],
+        "sculta-mcp.cmd",
         [
             "sculta-mcp.cmd",
-            "sculta-mcp"
+            "sculta-3d-mcp"
         ]
     ],
     "checkver": {
@@ -33,11 +44,10 @@
         "jsonpath": "$.version"
     },
     "autoupdate": {
-        "architecture": {
-            "64bit": {
-                "url": "https://registry.npmjs.org/sculta-3d/-/sculta-3d-$version.tgz"
-            }
+        "url": "https://registry.npmjs.org/sculta-3d/-/sculta-3d-$version.tgz",
+        "hash": {
+            "url": "https://registry.npmjs.org/sculta-3d/$version",
+            "regex": "sha512-$base64"
         }
-    },
-    "notes": "Uses the official npm/WebAssembly build on Windows and requires Node.js 18 or newer. Scoop installs the nodejs dependency."
+    }
 }

@@ -1,0 +1,54 @@
+{
+    "version": "1.3.0",
+    "description": "Windows hardware telemetry and monitoring app with PawnIO sensor support.",
+    "homepage": "https://github.com/Nicconike/LocalTelemetry",
+    "license": "GPL-3.0",
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/Nicconike/LocalTelemetry/releases/download/v1.3.0/LocalTelemetrySetup.exe",
+            "hash": "513944ad78ef8d3b1e8fa475d2d5ff4845eff58d4327c9fafb49dee66b7ae34b"
+        }
+    },
+    "installer": {
+        "script": [
+            "$ErrorActionPreference = 'Stop'",
+            "$setup = Join-Path $dir 'LocalTelemetrySetup.exe'",
+            "if (-not (Test-Path -LiteralPath $setup -PathType Leaf)) { throw 'Official LocalTelemetry Inno Setup executable is missing.' }",
+            "$arguments = @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-', ('/DIR=\"' + $dir + '\"'), '/TASKS=')",
+            "$process = Start-Process -FilePath $setup -ArgumentList $arguments -Verb RunAs -Wait -PassThru",
+            "if ($process.ExitCode -notin @(0, 3010)) { throw \"LocalTelemetry Inno Setup installation failed with exit code $($process.ExitCode).\" }",
+            "if (-not (Test-Path -LiteralPath (Join-Path $dir 'LocalTelemetry.exe') -PathType Leaf)) { throw 'LocalTelemetry.exe was not found in the Scoop version directory after Inno Setup.' }"
+        ]
+    },
+    "uninstaller": {
+        "script": [
+            "$ErrorActionPreference = 'Stop'",
+            "$uninstaller = Join-Path $dir 'unins000.exe'",
+            "if (-not (Test-Path -LiteralPath $uninstaller -PathType Leaf)) { throw 'LocalTelemetry Inno Setup uninstaller is missing; refusing to leave PawnIO driver registrations behind.' }",
+            "$process = Start-Process -FilePath $uninstaller -ArgumentList @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-') -Verb RunAs -Wait -PassThru",
+            "if ($process.ExitCode -notin @(0, 3010)) { throw \"LocalTelemetry Inno Setup uninstaller failed with exit code $($process.ExitCode).\" }"
+        ]
+    },
+    "bin": "LocalTelemetry.exe",
+    "shortcuts": [
+        [
+            "LocalTelemetry.exe",
+            "LocalTelemetry"
+        ]
+    ],
+    "checkver": "github",
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/Nicconike/LocalTelemetry/releases/download/v$version/LocalTelemetrySetup.exe",
+                "hash": {
+                    "mode": "json",
+                    "url": "https://api.github.com/repos/Nicconike/LocalTelemetry/releases/tags/v$version",
+                    "jsonpath": "$.assets[?(@.name == 'LocalTelemetrySetup.exe')].digest",
+                    "regex": "^sha256:([a-fA-F0-9]{64})$"
+                }
+            }
+        }
+    },
+    "notes": "Installs the PawnIO driver and .NET 11 Desktop Runtime; requires administrator approval."
+}

@@ -1,0 +1,104 @@
+{
+    "version": "1.0.0",
+    "description": "Minecraft launcher with mod, modpack, and resource-pack management.",
+    "homepage": "https://github.com/yoriichi111012/Yorii-Launcher",
+    "license": "GPL-3.0",
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/yoriichi111012/Yorii-Launcher/releases/download/1.0.0/Yorii.Launcher_x64.msix#/Yorii.Launcher.msix_",
+            "hash": "919f1a9eecca901c8dfcbf41e596ce3ae4311c4212d78137f3715971302a5a05"
+        },
+        "arm64": {
+            "url": "https://github.com/yoriichi111012/Yorii-Launcher/releases/download/1.0.0/Yorii.Launcher_arm64.msix#/Yorii.Launcher.msix_",
+            "hash": "00cdcf887c0bb71479f414ad85ffebf4bb23eb152af4d35fa34499e030728d40"
+        }
+    },
+    "installer": {
+        "script": [
+            "$ErrorActionPreference = 'Stop'",
+            "$packageFile = Join-Path $dir 'Yorii.Launcher.msix_'",
+            "$msix = Join-Path $dir 'Yorii.Launcher.msix'",
+            "if (-not (Test-Path -LiteralPath $packageFile -PathType Leaf)) { throw 'Yorii Launcher MSIX package is missing.' }",
+            "Move-Item -LiteralPath $packageFile -Destination $msix -Force",
+            "$certificatePath = Join-Path $dir 'Yorii-Launcher-Certificate.cer'",
+            "Invoke-WebRequest -Uri 'https://raw.githubusercontent.com/yoriichi111012/Yorii-Launcher/main/Yorii-Launcher-Certificate.cer' -OutFile $certificatePath",
+            "$certificateHash = (Get-FileHash -LiteralPath $certificatePath -Algorithm SHA256).Hash.ToLowerInvariant()",
+            "if ($certificateHash -ne 'afd816bc87a426fce51b6598a2531d0e65deb4865c6496f5ff2dbb38e52ca84c') { throw 'Yorii Launcher publisher certificate SHA-256 mismatch.' }",
+            "$certificate = [System.Security.Cryptography.X509Certificates.X509Certificate2]::new($certificatePath)",
+            "if ($certificate.Thumbprint -ne '1964E37E393EF0F1CDA37DEC73C6A3563F53C588' -or $certificate.Subject -ne 'CN=yorii' -or $certificate.NotAfter -le (Get-Date)) { throw 'Yorii Launcher publisher certificate identity or validity check failed.' }",
+            "$root = 'Cert:\\LocalMachine\\Root'",
+            "$existing = Get-ChildItem -LiteralPath $root | Where-Object { $_.Thumbprint -eq $certificate.Thumbprint } | Select-Object -First 1",
+            "$ownership = Join-Path $persist_dir 'yorii-certificate-owned.txt'",
+            "if (-not $existing) {",
+            "    $certutil = Join-Path $env:SystemRoot 'System32\\certutil.exe'",
+            "    $process = Start-Process -FilePath $certutil -ArgumentList @('-addstore', '-f', 'Root', $certificatePath) -Verb RunAs -Wait -PassThru",
+            "    if ($process.ExitCode -ne 0) { throw \"Could not add Yorii Launcher publisher certificate to Local Machine Root (exit code $($process.ExitCode)).\" }",
+            "    Set-Content -LiteralPath $ownership -Value $certificate.Thumbprint -Encoding ASCII",
+            "}",
+            "Add-AppxPackage -Path $msix -ForceUpdateFromAnyVersion",
+            "$package = Get-AppxPackage -Name 'yoriilauncher-samarium' | Select-Object -First 1",
+            "if (-not $package) { throw 'Yorii Launcher MSIX package was not registered for the current user.' }",
+            "Set-Content -LiteralPath (Join-Path $dir 'yorii-installed-package-version.txt') -Value ([string]$package.Version) -Encoding ASCII",
+            "$launcher = Join-Path $dir 'Yorii-Launcher-Scoop.cmd'",
+            "$launcherText = '@echo off' + [Environment]::NewLine + 'powershell.exe -NoProfile -ExecutionPolicy Bypass -Command \"' + '$p = Get-AppxPackage -Name ''yoriilauncher-samarium'' | Select-Object -First 1; if (-not $p) { exit 1 }; Start-Process explorer.exe (''shell:AppsFolder\\'' + $p.PackageFamilyName + ''!App'')' + '\"'",
+            "Set-Content -LiteralPath $launcher -Value $launcherText -Encoding ASCII"
+        ]
+    },
+    "uninstaller": {
+        "script": [
+            "$ErrorActionPreference = 'Stop'",
+            "$package = Get-AppxPackage -Name 'yoriilauncher-samarium' | Select-Object -First 1",
+            "$installedVersionFile = Join-Path $dir 'yorii-installed-package-version.txt'",
+            "if ($package -and (Test-Path -LiteralPath $installedVersionFile -PathType Leaf)) {",
+            "    $managedVersion = (Get-Content -LiteralPath $installedVersionFile -Raw).Trim()",
+            "    if ([string]$package.Version -eq $managedVersion) { Remove-AppxPackage -Package $package.PackageFullName }",
+            "}",
+            "$ownership = Join-Path $persist_dir 'yorii-certificate-owned.txt'",
+            "if (Test-Path -LiteralPath $ownership -PathType Leaf) {",
+            "    $thumbprint = (Get-Content -LiteralPath $ownership -Raw).Trim()",
+            "    $remaining = @()",
+            "    try { $remaining = @(Get-AppxPackage -AllUsers -Name 'yoriilauncher-samarium' -ErrorAction Stop) } catch { $remaining = @('unknown') }",
+            "    if ($remaining.Count -eq 0) {",
+            "        $certutil = Join-Path $env:SystemRoot 'System32\\certutil.exe'",
+            "        $process = Start-Process -FilePath $certutil -ArgumentList @('-delstore', 'Root', $thumbprint) -Verb RunAs -Wait -PassThru",
+            "        if ($process.ExitCode -ne 0) { throw \"Could not remove Scoop-managed Yorii publisher certificate (exit code $($process.ExitCode)).\" }",
+            "        Remove-Item -LiteralPath $ownership -Force",
+            "    }",
+            "}"
+        ]
+    },
+    "bin": "Yorii-Launcher-Scoop.cmd",
+    "shortcuts": [
+        [
+            "Yorii-Launcher-Scoop.cmd",
+            "Yorii Launcher"
+        ]
+    ],
+    "persist": [
+        "yorii-certificate-owned.txt"
+    ],
+    "checkver": "github",
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/yoriichi111012/Yorii-Launcher/releases/download/$version/Yorii.Launcher_x64.msix#/Yorii.Launcher.msix_",
+                "hash": {
+                    "mode": "json",
+                    "url": "https://api.github.com/repos/yoriichi111012/Yorii-Launcher/releases/tags/$version",
+                    "jsonpath": "$.assets[?(@.name == 'Yorii.Launcher_x64.msix')].digest",
+                    "regex": "^sha256:([a-fA-F0-9]{64})$"
+                }
+            },
+            "arm64": {
+                "url": "https://github.com/yoriichi111012/Yorii-Launcher/releases/download/$version/Yorii.Launcher_arm64.msix#/Yorii.Launcher.msix_",
+                "hash": {
+                    "mode": "json",
+                    "url": "https://api.github.com/repos/yoriichi111012/Yorii-Launcher/releases/tags/$version",
+                    "jsonpath": "$.assets[?(@.name == 'Yorii.Launcher_arm64.msix')].digest",
+                    "regex": "^sha256:([a-fA-F0-9]{64})$"
+                }
+            }
+        }
+    },
+    "notes": "Registers the MSIX package and publisher certificate in Local Machine Root; requires administrator approval."
+}

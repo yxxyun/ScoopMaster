@@ -1,0 +1,50 @@
+{
+    "version": "0.0.22",
+    "description": "Systems programming language compiler with incremental checking, testing and native code generation.",
+    "homepage": "https://github.com/anomalyco/blood",
+    "license": "MIT",
+    "notes": [
+        "Blood for Windows x86-64 is experimental and requires an AVX2 CPU and Windows 10 or later.",
+        "Native builds require Visual Studio C++ Build Tools with a Windows 10 or 11 SDK. LLVM is installed as a Scoop dependency. See https://github.com/anomalyco/blood/blob/HEAD/docs/windows-bootstrap.md",
+        "Use Scoop to update Blood; the upstream installer and 'blood update' do not manage this Scoop installation."
+    ],
+    "depends": "main/llvm",
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/anomalyco/blood/releases/download/v0.0.22/blood-0.0.22-windows-x86_64.zip",
+            "hash": "52292dd17861f8f33edab7b8f395e52487d184c5da01c6e2392d2cb2132cfbff"
+        }
+    },
+    "pre_install": [
+        "$metadata = Join-Path $dir '.blood-proof-mtimes'",
+        "if (Test-Path -LiteralPath $metadata -PathType Leaf) {",
+        "    $root = [System.IO.Path]::GetFullPath($dir).TrimEnd('\\') + '\\'",
+        "    $store = Join-Path $dir 'share\\blood\\std-store\\k2-std'",
+        "    [string[]]$proofs = @(Get-ChildItem -LiteralPath $store -Recurse -File -Force | ForEach-Object { $_.FullName.Substring($root.Length).Replace('\\', '/') } | Where-Object { $_ -match '^share/blood/std-store/k2-std/[0-9a-fA-F]+/proofs/' })",
+        "    [Array]::Sort($proofs, [StringComparer]::Ordinal)",
+        "    $bytes = [System.IO.File]::ReadAllBytes($metadata)",
+        "    if ($bytes.Length -ne (8L * $proofs.Count)) { throw 'Blood K2 proof timestamp metadata count mismatch.' }",
+        "    for ($i = 0; $i -lt $proofs.Count; $i++) {",
+        "        $ticks = [BitConverter]::ToInt64($bytes, $i * 8)",
+        "        if ($ticks -le 0 -or $ticks -gt [DateTime]::MaxValue.Ticks) { throw 'Invalid Blood K2 proof timestamp.' }",
+        "        $path = Join-Path $dir ($proofs[$i].Replace('/', '\\'))",
+        "        [System.IO.File]::SetLastWriteTimeUtc($path, [DateTime]::new($ticks, [DateTimeKind]::Utc))",
+        "    }",
+        "}"
+    ],
+    "bin": [
+        "bin\\blood.exe",
+        "bin\\bdev.exe"
+    ],
+    "checkver": "github",
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/anomalyco/blood/releases/download/v$version/blood-$version-windows-x86_64.zip"
+            }
+        },
+        "hash": {
+            "url": "https://github.com/anomalyco/blood/releases/download/v$version/SHA256SUMS.txt"
+        }
+    }
+}

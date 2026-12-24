@@ -1,32 +1,60 @@
 {
-    "version": "6.6.13",
-    "description": "FFmpegFreeUI（简称 3FUI）是在 Windows 上的 FFmpeg 的专业交互外壳，收录大量参数，界面美观，交互友好",
-    "homepage": "https://github.com/Lake1059/FFmpegFreeUI",
-    "license": "MIT",
+    "version": "6.6.15",
+    "description": "FFmpegFreeUI (3FUI) - FFmpeg 在 Windows 上的轻度专业交互外壳，收录大量参数，界面美观，交互友好 | A lightweight professional GUI shell for FFmpeg on Windows",
+    "homepage": "https://3fui.top",
+    "license": {
+        "identifier": "MIT",
+        "url": "https://github.com/Lake1059/FFmpegFreeUI/blob/main/LICENSE"
+    },
     "architecture": {
         "64bit": {
-            "url": "https://github.com/Lake1059/FFmpegFreeUI/releases/download/6.6.13/FFmpegFreeUI.x64.exe#/FFmpegFreeUI.exe",
-            "hash": "c4c3567df00297950debedccd41faeaba0ea60b0bbff5b32f76dae06b690f930"
+            "url": "https://github.com/Lake1059/FFmpegFreeUI/releases/download/6.6.15/FFmpegFreeUI.x64.exe#/FFmpegFreeUI.exe",
+            "hash": "f87f5089936c92b811647ceb24c95026c17e801c8dd63b6e17427bcf1100f5c9"
         },
         "arm64": {
-            "url": "https://github.com/Lake1059/FFmpegFreeUI/releases/download/6.6.13/FFmpegFreeUI.arm64.exe#/FFmpegFreeUI.exe",
-            "hash": "6722f3109eafb823e6a4280fdc62130ef0992b33871970a3c02195e679928bbe"
+            "url": "https://github.com/Lake1059/FFmpegFreeUI/releases/download/6.6.15/FFmpegFreeUI.arm64.exe#/FFmpegFreeUI.exe",
+            "hash": "6b02c808f0f9ba1b36fe7c051c671ef8083f4bfc691bc3642b06cba26600389f"
         }
     },
-    "bin": "FFmpegFreeUI.exe",
+    "pre_install": [
+        "# 为 Settings.json 创建 JSON 对象占位，防止 Scoop 将 persist 链接创建为文件夹",
+        "if (!(Test-Path \"$dir\\Settings.json\")) { Set-Content \"$dir\\Settings.json\" '{}' -Encoding ASCII }",
+        "# 修复已存在的空 Settings.json（首次安装时创建的空文件导致 JSON 解析失败）",
+        "if ((Get-Item \"$dir\\Settings.json\" -ErrorAction SilentlyContinue).Length -eq 0) { Set-Content \"$dir\\Settings.json\" '{}' -Encoding ASCII }",
+        "# 确保 Preset 和 Plugin 是目录",
+        "if (!(Test-Path \"$dir\\Preset\")) { New-Item -ItemType Directory \"$dir\\Preset\" -Force | Out-Null }",
+        "if (!(Test-Path \"$dir\\Plugin\")) { New-Item -ItemType Directory \"$dir\\Plugin\" -Force | Out-Null }"
+    ],
+    "uninstaller": {
+        "script": [
+            "# 结束进程（终止后等待文件句柄释放，避免文件锁定导致卸载失败）",
+            "Stop-Process -Name FFmpegFreeUI -Force -ErrorAction SilentlyContinue",
+            "Start-Sleep -Milliseconds 1500",
+            "# 清理开始菜单快捷方式残留（校验目标路径指向本应用目录，避免误删同名非 Scoop 快捷方式）",
+            "$appDir = Split-Path $dir -Parent",
+            "$shell = New-Object -ComObject WScript.Shell",
+            "@(\"$env:APPDATA\", \"$env:ProgramData\") | ForEach-Object {",
+            "    $lnk = \"$_\\Microsoft\\Windows\\Start Menu\\Programs\\FFmpegFreeUI.lnk\"",
+            "    if ((Test-Path $lnk) -and ($shell.CreateShortcut($lnk).TargetPath -like \"$appDir\\*\")) {",
+            "        Remove-Item $lnk -Force -ErrorAction SilentlyContinue",
+            "    }",
+            "}"
+        ]
+    },
     "shortcuts": [
         [
             "FFmpegFreeUI.exe",
-            "FFmpegFreeUI"
+            "..\\FFmpegFreeUI"
         ]
     ],
-    "suggest": {
-        "ffmpeg": "ffmpeg"
+    "persist": [
+        "Settings.json",
+        "Preset",
+        "Plugin"
+    ],
+    "checkver": {
+        "github": "https://github.com/Lake1059/FFmpegFreeUI"
     },
-    "post_install": "Get-ChildItem \"$persist_dir\\backup\\*\" -Include 'Settings.json' | Move-Item -Force -Destination \"$dir\"",
-    "pre_uninstall": "Get-ChildItem \"$dir\\*\" -Include 'Settings.json' | Move-Item -Force -Destination \"$persist_dir\\backup\"",
-    "persist": "backup",
-    "checkver": "github",
     "autoupdate": {
         "architecture": {
             "64bit": {

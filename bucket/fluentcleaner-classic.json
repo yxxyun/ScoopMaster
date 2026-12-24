@@ -1,26 +1,69 @@
 {
     "version": "26.12.26",
-    "description": "FluentCleaner Classic - Lightweight Windows system cleaning tool built with .NET Framework 4.8 and WinForms.",
+    "description": "Lightweight Windows system cleaning tool built with .NET Framework 4.8 and WinForms",
     "homepage": "https://github.com/builtbybel/FluentCleaner",
-    "license": "MIT",
-    "url": "https://github.com/builtbybel/FluentCleaner/releases/download/26.12.26/FluentCleaner-Classic-net48.zip",
+    "license": {
+        "identifier": "Freeware",
+        "url": "https://github.com/builtbybel/FluentCleaner/blob/main/FluentCleaner.Classic/WHY_CLASSIC_IS_CLOSED_SOURCE.md"
+    },
+    "notes": "FluentCleaner Classic needs .NET Framework 4.8 (built into Windows 10 1903+ and Windows 11). Settings, the 'Custom' cleaners folder and Winapp3.ini are kept in the app folder and survive updates. Silent cleanup: 'FluentCleaner.Classic.exe /AUTO' (log: %APPDATA%\\FluentCleaner\\auto.log).",
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/builtbybel/FluentCleaner/releases/download/26.12.26/FluentCleaner-Classic-net48.zip",
+            "hash": "cb811e2ad32f4bbfd636eb338765a672e9747b8588768a968de3914356b4527d"
+        }
+    },
     "extract_dir": "FluentCleaner-Classic-net48",
-    "hash": "cb811e2ad32f4bbfd636eb338765a672e9747b8588768a968de3914356b4527d",
+    "pre_install": [
+        "$persistedSettings = Join-Path $persist_dir 'settings.json'",
+        "$targetSettings = Join-Path $dir 'settings.json'",
+        "if ((Test-Path -LiteralPath $persistedSettings -PathType Container) -and -not (Get-ChildItem -LiteralPath $persistedSettings -Force | Select-Object -First 1)) {",
+        "    Remove-Item -LiteralPath $persistedSettings -Force",
+        "}",
+        "if (-not (Test-Path -LiteralPath $persistedSettings -PathType Container)) {",
+        "    if ((Test-Path -LiteralPath $persistedSettings -PathType Leaf) -and (Get-Item -LiteralPath $persistedSettings).Length -eq 0) {",
+        "        Remove-Item -LiteralPath $persistedSettings -Force",
+        "    }",
+        "    $legacySettings = Join-Path $env:APPDATA 'FluentCleaner\\settings.json'",
+        "    if (-not (Test-Path -LiteralPath $persistedSettings -PathType Leaf) -and (Test-Path -LiteralPath $legacySettings -PathType Leaf) -and (Get-Item -LiteralPath $legacySettings).Length -gt 0) {",
+        "        info \"Migrating settings from '$legacySettings' to '$targetSettings'\"",
+        "        Copy-Item -LiteralPath $legacySettings -Destination $targetSettings -Force",
+        "    }",
+        "    if (-not (Test-Path -LiteralPath $persistedSettings -PathType Leaf) -and (-not (Test-Path -LiteralPath $targetSettings -PathType Leaf) -or (Get-Item -LiteralPath $targetSettings).Length -eq 0)) {",
+        "        [System.IO.File]::WriteAllText($targetSettings, '{}', [System.Text.UTF8Encoding]::new($false))",
+        "    }",
+        "}",
+        "$persistedIni = Join-Path $persist_dir 'Winapp3.ini'",
+        "$targetIni = Join-Path $dir 'Winapp3.ini'",
+        "if ((Test-Path -LiteralPath $persistedIni -PathType Container) -and -not (Get-ChildItem -LiteralPath $persistedIni -Force | Select-Object -First 1)) {",
+        "    Remove-Item -LiteralPath $persistedIni -Force",
+        "}",
+        "if (-not (Test-Path -LiteralPath $persistedIni) -and -not (Test-Path -LiteralPath $targetIni -PathType Leaf)) {",
+        "    New-Item -Path $targetIni -ItemType File -Force | Out-Null",
+        "}"
+    ],
+    "bin": "FluentCleaner.Classic.exe",
     "shortcuts": [
         [
-            "FCleaner.exe",
+            "FluentCleaner.Classic.exe",
             "FluentCleaner Classic"
         ]
     ],
-    "persist": "settings.json",
-    "pre_install": [
-        "if (!(Test-Path \"$dir\\settings.json\") -or !(Get-Item \"$dir\\settings.json\").Length) {",
-        "    New-Item \"$dir\\settings.json\" -ItemType File -Force | Out-Null",
-        "    Set-Content -Path \"$dir\\settings.json\" -Value '{}'",
-        "}"
+    "persist": [
+        "Custom",
+        "settings.json",
+        "Winapp3.ini"
     ],
     "checkver": "github",
     "autoupdate": {
-        "url": "https://github.com/builtbybel/FluentCleaner/releases/download/$version/FluentCleaner-Classic-net48.zip"
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/builtbybel/FluentCleaner/releases/download/$version/FluentCleaner-Classic-net48.zip"
+            }
+        },
+        "hash": {
+            "url": "https://api.github.com/repos/builtbybel/FluentCleaner/releases/tags/$version",
+            "jsonpath": "$.assets[?(@.name=='$basename')].digest"
+        }
     }
 }
