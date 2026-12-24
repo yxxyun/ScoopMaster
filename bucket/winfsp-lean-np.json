@@ -13,16 +13,17 @@
     "extract_to": "bin",
     "installer": {
         "script": [
-            "if (!(is_admin)) { throw \"$app requires admin rights to $cmd\" }",
-            "if (!(Invoke-ExternalCommand regsvr32.exe -ArgumentList @('/s', \"$dir\\bin\\winfsp-x64.dll\"))) { throw 'WinFsp registration failed.' }",
+            "if (!(is_admin)) { abort \"$app requires admin rights to $cmd\" }",
+            "$proc = Start-Process regsvr32.exe ('/s \"{0}\\bin\\winfsp-x64.dll\"' -f $dir) -Wait -PassThru",
+            "if ($proc.ExitCode -ne 0) { abort 'WinFsp registration failed.' }",
             "$hklm32 = [Microsoft.Win32.RegistryKey]::OpenBaseKey('LocalMachine', 'Registry32')",
             "$hklm32.CreateSubKey('SOFTWARE\\WinFsp').SetValue('InstallDir', $dir)"
         ]
     },
     "uninstaller": {
         "script": [
-            "if (!(is_admin)) { throw \"$app requires admin rights to $cmd\" }",
-            "$proc = Start-Process regsvr32.exe -ArgumentList \"/s /u `\"$dir\\bin\\winfsp-x64.dll`\"\" -Wait -PassThru",
+            "if (!(is_admin)) { abort \"$app requires admin rights to $cmd\" }",
+            "$proc = Start-Process regsvr32.exe ('/s /u \"{0}\\bin\\winfsp-x64.dll\"' -f $dir) -Wait -PassThru",
             "if ($proc.ExitCode -ne 0) { warn \"WinFsp unregistration failed (exit code $($proc.ExitCode)).\" }",
             "$hklm32 = [Microsoft.Win32.RegistryKey]::OpenBaseKey('LocalMachine', 'Registry32')",
             "$hklm32.OpenSubKey('SOFTWARE\\WinFsp', $true).DeleteValue('InstallDir')"
