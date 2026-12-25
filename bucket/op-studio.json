@@ -1,83 +1,83 @@
 {
-  "version": "0.11.0",
-  "description": "Vector design, prototyping and 3D modelling tool",
-  "homepage": "https://github.com/zseven-w/op-studio",
-  "license": "MIT",
-  "architecture": {
-    "64bit": {
-      "url": "https://github.com/zseven-w/op-studio/releases/download/v0.11.0/openpencil-desktop-windows-x86_64.zip",
-      "hash": "c93bd0f7b88f8952ec8a5bbdd5f5a7c9c7cbd0b4dc43a3b1ee9463c8325b2174"
-    },
-    "arm64": {
-      "url": "https://github.com/zseven-w/op-studio/releases/download/v0.11.0/openpencil-desktop-windows-aarch64.zip",
-      "hash": "e8c288ef2bbf9616137e8be21d74984037fd23851ede07b0353d61cf3ff42e3e"
-    }
-  },
-  "bin": "openpencil-desktop.exe",
-  "installer": {
-    "script": [
-      "$runtimeArchitecture = if ($architecture -eq 'arm64') { 'arm64' } else { 'x64' }",
-      "$requiredVersion = [version]'14.52.37029.0'",
-      "$redistUrl = 'https://download.visualstudio.microsoft.com/download/pr/b017f968-2c4c-48cf-a327-865f04052b2b/9C02C9ED120F671B900E6B9471D890E3B2414117A7E53F4AE2E855466FA2B7C9/VC_redist.x64.exe'",
-      "$expectedSha256 = '9c02c9ed120f671b900e6b9471d890e3b2414117a7e53f4ae2e855466fa2b7c9'",
-      "function Get-InstalledVcRuntimeVersion {",
-      "  $baseKey = $null",
-      "  $runtimeKey = $null",
-      "  try {",
-      "    $baseKey = [Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::LocalMachine, [Microsoft.Win32.RegistryView]::Registry64)",
-      "    $runtimeKey = $baseKey.OpenSubKey(\"SOFTWARE\\Microsoft\\VisualStudio\\14.0\\VC\\Runtimes\\$runtimeArchitecture\")",
-      "    if ($null -eq $runtimeKey -or [int]$runtimeKey.GetValue('Installed', 0) -ne 1) { return $null }",
-      "    $versionValue = [string]$runtimeKey.GetValue('Version', '')",
-      "    try { return [version]($versionValue.TrimStart('v')) } catch { return $null }",
-      "  } finally {",
-      "    if ($null -ne $runtimeKey) { $runtimeKey.Dispose() }",
-      "    if ($null -ne $baseKey) { $baseKey.Dispose() }",
-      "  }",
-      "}",
-      "$installedVersion = Get-InstalledVcRuntimeVersion",
-      "if ($null -eq $installedVersion -or $installedVersion -lt $requiredVersion) {",
-      "  $redist = Join-Path $dir 'VC_redist.x64.exe'",
-      "  $log = Join-Path $env:TEMP ('openpencil-vcredist-' + [Guid]::NewGuid().ToString('N') + '.log')",
-      "  [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12",
-      "  Invoke-WebRequest -Uri $redistUrl -OutFile $redist -UseBasicParsing",
-      "  $redistItem = Get-Item -LiteralPath $redist -Force -ErrorAction Stop",
-      "  if ($redistItem.PSIsContainer -or ($redistItem.Attributes -band [IO.FileAttributes]::ReparsePoint) -or $redistItem.Length -le 0) { throw 'Visual C++ Redistributable download is not a regular file.' }",
-      "  $actualSha256 = (Get-FileHash -LiteralPath $redist -Algorithm SHA256).Hash.ToLowerInvariant()",
-      "  if ($actualSha256 -cne $expectedSha256) { throw 'Visual C++ Redistributable checksum mismatch.' }",
-      "  $versionInfo = [Diagnostics.FileVersionInfo]::GetVersionInfo($redist)",
-      "  $downloadedFileVersion = [version]$versionInfo.FileVersion",
-      "  $downloadedProductVersion = [version]$versionInfo.ProductVersion",
-      "  if ($downloadedFileVersion -ne $requiredVersion -or $downloadedProductVersion -ne $requiredVersion) { throw \"Unexpected Visual C++ Redistributable versions file=$downloadedFileVersion product=$downloadedProductVersion.\" }",
-      "  $signature = Get-AuthenticodeSignature -LiteralPath $redist",
-      "  $signerName = if ($null -ne $signature.SignerCertificate) { $signature.SignerCertificate.GetNameInfo([Security.Cryptography.X509Certificates.X509NameType]::SimpleName, $false) } else { '' }",
-      "  if ($signature.Status -ne [System.Management.Automation.SignatureStatus]::Valid -or $signerName -cne 'Microsoft Corporation' -or $signature.SignerCertificate.Subject -notmatch '(^|,\\s*)O=Microsoft Corporation(,|$)') { throw 'Visual C++ Redistributable does not have a valid Microsoft signature.' }",
-      "  $arguments = @('/install', '/passive', '/norestart', '/log', ('\"' + $log + '\"'))",
-      "  $process = Start-Process -FilePath $redist -ArgumentList $arguments -Verb RunAs -Wait -PassThru",
-      "  if ($process.ExitCode -notin @(0, 1638, 3010)) { throw \"Microsoft Visual C++ Redistributable exited with code $($process.ExitCode). See $log.\" }",
-      "  $installedVersion = Get-InstalledVcRuntimeVersion",
-      "  if ($null -eq $installedVersion -or $installedVersion -lt $requiredVersion) { throw \"Microsoft Visual C++ Redistributable $requiredVersion or newer is required.\" }",
-      "  if ($process.ExitCode -eq 3010) { Write-Warning 'Restart Windows before running OP Studio.' }",
-      "}",
-      "Remove-Item -LiteralPath (Join-Path $dir 'VC_redist.x64.exe') -Force -ErrorAction SilentlyContinue"
-    ]
-  },
-  "checkver": {
-    "github": "https://github.com/zseven-w/op-studio"
-  },
-  "autoupdate": {
+    "version": "0.11.0",
+    "description": "OP Studio（原 OpenPencil）：开源 AI 原生矢量设计工具，支持原型与可编辑 3D 场景，内置 MCP 服务器与 GLB 导出",
+    "homepage": "https://github.com/ZSeven-W/op-studio",
+    "license": "MIT",
+    "notes": [
+        "OP Studio 是原 OpenPencil 的新名称，为 Rust 原生桌面程序；桌面端可执行文件仍名为 openpencil-desktop.exe，数据目录也沿用 openpencil 命名",
+        "用户数据目录 1：%APPDATA%\\openpencil\\（window.json、theme-presets.json、uikits.json 等）",
+        "用户数据目录 2：%USERPROFILE%\\.openpencil\\（ui.json、agents.json、MCP 端口、日志等）",
+        "本包会将这两个目录持久化到 Scoop 的 persist，并在原路径创建 Junction 指向 persist"
+    ],
     "architecture": {
-      "64bit": {
-        "url": "https://github.com/zseven-w/op-studio/releases/download/v$version/openpencil-desktop-windows-x86_64.zip"
-      },
-      "arm64": {
-        "url": "https://github.com/zseven-w/op-studio/releases/download/v$version/openpencil-desktop-windows-aarch64.zip"
-      }
+        "64bit": {
+            "url": "https://github.com/ZSeven-W/op-studio/releases/download/v0.11.0/openpencil-desktop-windows-x86_64.zip",
+            "hash": "c93bd0f7b88f8952ec8a5bbdd5f5a7c9c7cbd0b4dc43a3b1ee9463c8325b2174"
+        }
+    },
+    "bin": [
+        [
+            "openpencil-desktop.exe",
+            "op-studio"
+        ]
+    ],
+    "shortcuts": [
+        [
+            "openpencil-desktop.exe",
+            "OP Studio"
+        ]
+    ],
+    "post_install": [
+        "$createJunction = {",
+        "    param($source, $name)",
+        "    $target = Join-Path $persist_dir $name",
+        "    ensure $target",
+        "",
+        "    if (Test-Path $source) {",
+        "        $item = Get-Item -LiteralPath $source -Force",
+        "        if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) {",
+        "            Write-Host \"检测到已存在的联接点：$source，跳过创建\"",
+        "            return",
+        "        }",
+        "        if (-not $item.PSIsContainer) {",
+        "            throw \"配置路径已存在且不是目录：$source\"",
+        "        }",
+        "",
+        "        & robocopy $source $target /E /R:1 /W:1 /NFL /NDL /NJH /NJS /NP | Out-Null",
+        "        if ($LASTEXITCODE -gt 7) {",
+        "            Write-Host \"迁移失败，保留原目录：$source\"",
+        "            return",
+        "        }",
+        "",
+        "        $backup = \"$source.backup-$(Get-Date -Format 'yyyyMMdd-HHmmss')\"",
+        "        try {",
+        "            Move-Item -LiteralPath $source -Destination $backup -Force",
+        "            Write-Host \"已备份原配置目录：$backup\"",
+        "        } catch {",
+        "            Write-Host \"无法重命名原目录：$source\"",
+        "            return",
+        "        }",
+        "    }",
+        "",
+        "    New-Item -Path $source -ItemType Junction -Value $target | Out-Null",
+        "}",
+        "",
+        "& $createJunction (Join-Path $env:APPDATA 'openpencil') 'data'",
+        "& $createJunction (Join-Path $env:USERPROFILE '.openpencil') 'dotopenpencil'"
+    ],
+    "persist": [
+        "data",
+        "dotopenpencil"
+    ],
+    "checkver": "github",
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/ZSeven-W/op-studio/releases/download/v$version/openpencil-desktop-windows-x86_64.zip"
+            }
+        },
+        "hash": {
+            "mode": "download"
+        }
     }
-  },
-  "shortcuts": [
-    [
-      "openpencil-desktop.exe",
-      "OP Studio"
-    ]
-  ]
 }

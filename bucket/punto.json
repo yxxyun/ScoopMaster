@@ -1,0 +1,56 @@
+{
+    "version": "4.5.0.583",
+    "description": "Automatic keyboard layout switcher",
+    "homepage": "https://yandex.ru/soft/punto/",
+    "license": "Freeware",
+    "url": "https://yandex.ru/soft/punto/download/?os=win#/setup.exe",
+    "hash": "a3928fd3924b4582dee1987170e3b5619e3473ed5241602bfe65040206d3a7c8",
+    "pre_install": [
+        "Expand-7zipArchive \"$dir\\setup.exe\" \"$dir\\_msi\" -Switches '-t#' -Removal",
+        "Expand-MsiArchive (Get-Item \"$dir\\_msi\\*.msi\").FullName \"$dir\" -ExtractDir 'Yandex\\Punto Switcher'",
+        "Remove-Item \"$dir\\_msi\" -Recurse -Force"
+    ],
+    "bin": "punto.exe",
+    "shortcuts": [
+        [
+            "punto.exe",
+            "Punto Switcher"
+        ]
+    ],
+    "checkver": {
+        "regex": "^(\\d+(?:\\.\\d+)+)$",
+        "script": [
+            "$headers = @{ 'User-Agent' = 'Scoop-checkver/1.0 (https://scoop.sh)' }",
+            "function Get-Page([string]$url) {",
+            "    try { (Invoke-WebRequest -Uri $url -Headers $headers -UseBasicParsing -TimeoutSec 20).Content }",
+            "    catch { $null }",
+            "}",
+            "function Compare-Ver([string]$a, [string]$b) {",
+            "    $pa = @($a -split '\\.' | ForEach-Object { [long]$_ })",
+            "    $pb = @($b -split '\\.' | ForEach-Object { [long]$_ })",
+            "    $len = [Math]::Max($pa.Count, $pb.Count)",
+            "    for ($i = 0; $i -lt $len; $i++) {",
+            "        $x = if ($i -lt $pa.Count) { $pa[$i] } else { 0L }",
+            "        $y = if ($i -lt $pb.Count) { $pb[$i] } else { 0L }",
+            "        if ($x -ne $y) { return $x.CompareTo($y) }",
+            "    }",
+            "    return 0",
+            "}",
+            "$cands = @()",
+            "$yandex = Get-Page 'https://yandex.ru/soft/punto/win/release/'",
+            "if ($yandex -and $yandex -match 'Что нового в(?:&nbsp;|\\s)+версии\\s+(\\d+(?:\\.\\d+)+)') {",
+            "    $cands += $matches[1]",
+            "}",
+            "$wiki = Get-Page 'https://ru.wikipedia.org/wiki/Punto_Switcher?action=raw'",
+            "if ($wiki -and $wiki -match '\\[\\[Microsoft Windows\\]\\]:\\s*(\\d+(?:\\.\\d+)+)\\s+Build\\s+(\\d+)') {",
+            "    $cands += ('{0}.{1}' -f $matches[1], $matches[2])",
+            "}",
+            "if ($cands.Count -eq 0) { throw 'No version found from either source' }",
+            "$best = $cands[0]",
+            "for ($i = 1; $i -lt $cands.Count; $i++) {",
+            "    if ((Compare-Ver $cands[$i] $best) -gt 0) { $best = $cands[$i] }",
+            "}",
+            "$best"
+        ]
+    }
+}

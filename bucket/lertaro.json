@@ -1,26 +1,44 @@
 {
+    "##": "Upstream's PortableDirectoryLock explicitly deletes any reparse point at $dir\\Data during service lock walks and changes $dir ACLs to SYSTEM/Administrators ReadOnlyForUsers when LertaroService installs. Persist Data as a real directory copied across pre_uninstall/post_install (no Scoop junction), reset $dir ACLs for the current user before upgrades/uninstalls if locked, and verify $appRoot ownership on every service and registry cleanup.",
     "version": "5.15.2",
-    "description": "A modern, high-performance local file search and productivity tool for Windows. A sleek, customizable alternative to Everything and Listary built with C# WPF and NT Services, featuring instant NTFS MFT parsing, real-time USN monitoring, and plugin support.",
-    "homepage": "https://lertaro.github.io/",
-    "license": {
-        "identifier": "MIT license",
-        "url": "https://github.com/Lertaro/Lertaro#MIT-1-ov-file"
+    "description": "A modern, high-performance local file search and productivity tool for Windows",
+    "homepage": "https://lertaro.github.io",
+    "license": "MIT",
+    "notes": [
+        "便携模式下，配置、索引与缓存位于 '$dir\\Data'，升级时由钩子同步至 '$persist_dir\\Data'（不创建 Junction，避免触发上游 LertaroService 的 PortableDirectoryLock 链接拦截），执行 'scoop uninstall -p lertaro' 时一并清除。",
+        "首次启动注册 LertaroService 时，上游会将应用目录锁定为管理员只读以保护 LocalSystem 服务；后续执行 'scoop update lertaro' 或 'scoop uninstall lertaro' 时会自动弹出 UAC 停止服务并恢复目录写权限（或直接在管理员终端下操作）。",
+        "提供 CLI 命令 'lff' 和 GUI 命令 'lertaro'；运行需要 .NET 10 Desktop Runtime（versions/windowsdesktop-runtime-10.0）。",
+        "建议关闭应用内的静默自动更新，统一使用 'scoop update lertaro'。"
+    ],
+    "suggest": {
+        ".NET Desktop Runtime 10.0": "versions/windowsdesktop-runtime-10.0"
     },
     "architecture": {
         "64bit": {
-            "url": "https://github.com/Lertaro/Lertaro/releases/download/v5.15.2/Lertaro-Setup.exe",
-            "hash": "3287ab14af49c0a0c8be4919e02b9306eb2ae43326a637c1553dd9604f9f17e1"
+            "url": "https://github.com/Lertaro/Lertaro/releases/download/v5.15.2/Lertaro-Portable.zip",
+            "hash": "f6030b9346f7dadfbf5c173195963192e2cfba08fa1f2fc7c2e071cc3f3ac3ab"
         },
         "arm64": {
-            "url": "https://github.com/Lertaro/Lertaro/releases/download/v5.15.2/Lertaro-Setup-arm64.exe",
-            "hash": "c4de86d62624e1ae1d3eca727679098899a9f2915bf250f16dc0727e2a88b2df"
+            "url": "https://github.com/Lertaro/Lertaro/releases/download/v5.15.2/Lertaro-Portable-arm64.zip",
+            "hash": "eae73c0b32795afb1cb5997b742ef77514b2ce93de083d6fe483b7218c357136"
         }
     },
-    "innosetup": true,
+    "extract_dir": "Lertaro",
+    "post_install": [
+        "$persistedData = Join-Path $persist_dir 'Data'",
+        "$liveData = Join-Path $dir 'Data'",
+        "if (Test-Path -LiteralPath $persistedData -PathType Container) {",
+        "    if (-not (Test-Path -LiteralPath $liveData -PathType Container)) {",
+        "        New-Item -Path $liveData -ItemType Directory -Force | Out-Null",
+        "    }",
+        "    Get-ChildItem -LiteralPath $persistedData -Force -ErrorAction SilentlyContinue | Copy-Item -Destination $liveData -Recurse -Force",
+        "}"
+    ],
     "bin": [
+        "lff.exe",
         [
             "Lertaro.App.exe",
-            "Lertaro"
+            "lertaro"
         ]
     ],
     "shortcuts": [
@@ -29,19 +47,108 @@
             "Lertaro"
         ]
     ],
+    "pre_uninstall": [
+        "$appRoot = \"*$([WildcardPattern]::Escape((Split-Path $dir)))\\*\"",
+        "$svcImage = (Get-ItemProperty -LiteralPath 'HKLM:\\SYSTEM\\CurrentControlSet\\Services\\LertaroService' -Name 'ImagePath' -ErrorAction Ignore).ImagePath",
+        "$ownsService = ($svcImage -is [string] -and $svcImage -like $appRoot)",
+        "if ($ownsService) {",
+        "    $svc = Get-Service -Name 'LertaroService' -ErrorAction SilentlyContinue",
+        "    if ($svc -and $svc.Status -ne 'Stopped') {",
+        "        if (is_admin) {",
+        "            Stop-Service -Name 'LertaroService' -Force -ErrorAction SilentlyContinue",
+        "        } else {",
+        "            $stopOk = Invoke-ExternalCommand 'sc.exe' -ArgumentList @('stop', 'LertaroService') -RunAs -Quiet -ContinueExitCodes @{ 1062 = 'LertaroService is already stopped.'; 1060 = 'LertaroService does not exist.' }",
+        "            if (-not $stopOk) {",
+        "                abort \"Failed to stop LertaroService (UAC cancelled or elevated stop failed). Approve the UAC prompt or re-run from an administrator terminal.\"",
+        "            }",
+        "        }",
+        "        for ($i = 0; $i -lt 25; $i++) {",
+        "            $s = Get-Service -Name 'LertaroService' -ErrorAction SilentlyContinue",
+        "            if (-not $s -or $s.Status -eq 'Stopped') { break }",
+        "            Start-Sleep -Milliseconds 200",
+        "        }",
+        "        $svcAfter = Get-Service -Name 'LertaroService' -ErrorAction SilentlyContinue",
+        "        if ($svcAfter -and $svcAfter.Status -ne 'Stopped') {",
+        "            abort \"LertaroService is still '$($svcAfter.Status)'; aborting to avoid leaving locked files in '$dir'.\"",
+        "        }",
+        "    }",
+        "}",
+        "Get-Process -Name 'Lertaro.App', 'Lertaro.Service', 'lff' -ErrorAction SilentlyContinue | Where-Object { $_.Path -like $appRoot } | Stop-Process -Force -ErrorAction SilentlyContinue",
+        "if (Test-Path -LiteralPath (Join-Path $dir '.permissions-version')) {",
+        "    $grantSpec = \"$($env:USERDOMAIN)\\$($env:USERNAME):(OI)(CI)F\"",
+        "    if (is_admin) {",
+        "        & takeown.exe /F $dir /R /D Y *>$null",
+        "        & icacls.exe $dir /grant $grantSpec /T /C /Q *>$null",
+        "    } else {",
+        "        $unlockCmd = \"takeown.exe /F `\"$dir`\" /R /D Y >nul 2>&1 & icacls.exe `\"$dir`\" /grant `\"$grantSpec`\" /T /C /Q >nul 2>&1\"",
+        "        $unlockOk = Invoke-ExternalCommand 'cmd.exe' -ArgumentList @('/d', '/c', $unlockCmd) -RunAs -Quiet",
+        "        if (-not $unlockOk) {",
+        "            abort \"Failed to unlock permissions on '$dir' (UAC cancelled or elevated command failed). Approve the UAC prompt or re-run from an administrator terminal.\"",
+        "        }",
+        "    }",
+        "}",
+        "$liveData = Join-Path $dir 'Data'",
+        "$liveItem = Get-Item -LiteralPath $liveData -Force -ErrorAction SilentlyContinue",
+        "if ($null -ne $liveItem -and $liveItem.PSIsContainer) {",
+        "    $isLink = [bool]($liveItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint)",
+        "    if ($isLink) {",
+        "        try { $liveItem.Delete() } catch { }",
+        "    } elseif (-not $purge) {",
+        "        $persistedData = Join-Path $persist_dir 'Data'",
+        "        $stagingData = \"$persistedData.tmp\"",
+        "        if (Test-Path -LiteralPath $stagingData) {",
+        "            Remove-Item -LiteralPath $stagingData -Recurse -Force -ErrorAction SilentlyContinue",
+        "        }",
+        "        New-Item -Path $stagingData -ItemType Directory -Force | Out-Null",
+        "        Get-ChildItem -LiteralPath $liveData -Force -ErrorAction SilentlyContinue | Copy-Item -Destination $stagingData -Recurse -Force",
+        "        if (Test-Path -LiteralPath $persistedData) {",
+        "            Remove-Item -LiteralPath $persistedData -Recurse -Force",
+        "        }",
+        "        Move-Item -LiteralPath $stagingData -Destination $persistedData -Force",
+        "    }",
+        "}"
+    ],
+    "post_uninstall": [
+        "if ($cmd -eq 'uninstall') {",
+        "    $appRoot = \"*$([WildcardPattern]::Escape((Split-Path $dir)))\\*\"",
+        "    $svcImage = (Get-ItemProperty -LiteralPath 'HKLM:\\SYSTEM\\CurrentControlSet\\Services\\LertaroService' -Name 'ImagePath' -ErrorAction Ignore).ImagePath",
+        "    if ($svcImage -is [string] -and $svcImage -like $appRoot) {",
+        "        if (Get-Service -Name 'LertaroService' -ErrorAction SilentlyContinue) {",
+        "            if (is_admin) {",
+        "                & sc.exe delete LertaroService *>$null",
+        "            } else {",
+        "                Invoke-ExternalCommand 'sc.exe' -ArgumentList @('delete', 'LertaroService') -RunAs -Quiet -ContinueExitCodes @{ 1060 = 'LertaroService does not exist.' } | Out-Null",
+        "            }",
+        "        }",
+        "    }",
+        "    $protoKey = 'HKCU:\\Software\\Classes\\lertaro'",
+        "    $protoCmd = (Get-ItemProperty -LiteralPath \"$protoKey\\shell\\open\\command\" -ErrorAction Ignore).'(default)'",
+        "    if ($protoCmd -is [string] -and $protoCmd -like $appRoot) {",
+        "        Remove-Item -LiteralPath $protoKey -Recurse -Force -ErrorAction Ignore",
+        "    }",
+        "    $runKey = 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run'",
+        "    $runCmd = (Get-ItemProperty -LiteralPath $runKey -Name 'Lertaro' -ErrorAction Ignore).'Lertaro'",
+        "    if ($runCmd -is [string] -and $runCmd -like $appRoot) {",
+        "        Remove-ItemProperty -LiteralPath $runKey -Name 'Lertaro' -Force -ErrorAction Ignore",
+        "        Remove-ItemProperty -LiteralPath 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\Run' -Name 'Lertaro' -Force -ErrorAction Ignore",
+        "    }",
+        "}"
+    ],
     "checkver": {
-        "github": "https://api.github.com/repos/Lertaro/Lertaro/releases",
-        "jp": "$[0].tag_name",
-        "regex": "v([\\d.]+)"
+        "github": "https://github.com/Lertaro/Lertaro"
     },
     "autoupdate": {
         "architecture": {
             "64bit": {
-                "url": "https://github.com/Lertaro/Lertaro/releases/download/v$version/Lertaro-Setup.exe"
+                "url": "https://github.com/Lertaro/Lertaro/releases/download/v$version/Lertaro-Portable.zip"
             },
             "arm64": {
-                "url": "https://github.com/Lertaro/Lertaro/releases/download/v$version/Lertaro-Setup-arm64.exe"
+                "url": "https://github.com/Lertaro/Lertaro/releases/download/v$version/Lertaro-Portable-arm64.zip"
             }
+        },
+        "hash": {
+            "url": "https://api.github.com/repos/Lertaro/Lertaro/releases/tags/v$version",
+            "jsonpath": "$.assets[?(@.name=='$basename')].digest"
         }
     }
 }

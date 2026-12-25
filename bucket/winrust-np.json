@@ -1,51 +1,70 @@
 {
     "version": "0.8.9",
-    "description": "Administrator-level Windows shell replacement with a native taskbar, file manager, search, and system utilities.",
-    "homepage": "https://github.com/Lemxy/WinRust",
-    "license": "MIT OR Apache-2.0",
+    "description": "Replace parts of Windows with small Rust programs: taskbar, search, file manager, Task Manager and more",
+    "homepage": "https://github.com/HuhDept/WinRust",
+    "license": "MIT|Apache-2.0",
     "architecture": {
         "64bit": {
-            "url": "https://github.com/Lemxy/WinRust/releases/download/v0.8.9/WinRust.exe",
-            "hash": "483504e50015d844014096cc09907e15eb9687acd47664d4c0257cebf44cdc19"
+            "url": "https://github.com/HuhDept/WinRust/releases/download/v0.8.9/WinRust.exe",
+            "hash": "483504e50015d844014096cc09907e15eb9687acd47664d4c0257cebf44cdc19",
+            "pre_install": "if (!(is_admin)) { error \"$app requires admin rights to $cmd\"; break }"
         }
     },
+    "installer": {
+        "script": [
+            "$exe = \"$dir\\WinRust.exe\"",
+            "$pfExe = Join-Path $env:ProgramFiles 'WinRust\\WinRust.exe'",
+            "$components = @('rust-search', 'rtaskmgr-win32', 'topbar', 'rust-explorer', 'wiztree', 'photoview', 'rust-settings', 'rust-shortcuts', 'rust-explorer-app', 'wintools', 'debloat')",
+            "$wasInstalled = Test-Path -LiteralPath $pfExe",
+            "$p = Start-Process -FilePath $exe -ArgumentList (@('install') + $components + @('--yes')) -PassThru",
+            "$p.WaitForExit()",
+            "if ($p.ExitCode -ne 0) { throw \"WinRust install failed (exit code $($p.ExitCode))\" }",
+            "if ($wasInstalled) {",
+            "    $p = Start-Process -FilePath $exe -ArgumentList @('update', 'all') -PassThru",
+            "    $p.WaitForExit()",
+            "    if ($p.ExitCode -ne 0) { throw \"WinRust update failed (exit code $($p.ExitCode))\" }",
+            "    foreach ($name in @('rust-explorer-app', 'wintools', 'debloat', 'purge')) {",
+            "        if ($components -contains $name) {",
+            "            $p = Start-Process -FilePath $exe -ArgumentList @('update', $name, '--yes') -PassThru",
+            "            $p.WaitForExit()",
+            "            if ($p.ExitCode -ne 0) { throw \"WinRust update $name failed (exit code $($p.ExitCode))\" }",
+            "        }",
+            "    }",
+            "}",
+            "if (Test-Path -LiteralPath $pfExe) {",
+            "    $p = Start-Process -FilePath $exe -ArgumentList @('autoupdate', 'off') -PassThru",
+            "    $p.WaitForExit()",
+            "    if ($p.ExitCode -ne 0) { throw \"WinRust autoupdate off failed (exit code $($p.ExitCode))\" }",
+            "}"
+        ]
+    },
+    "pre_uninstall": [
+        "if ($cmd -eq 'uninstall') {",
+        "    if (!(is_admin)) { error \"$app requires admin rights to $cmd\"; break }",
+        "    $pfExe = Join-Path $env:ProgramFiles 'WinRust\\WinRust.exe'",
+        "    $exe = Join-Path $dir 'WinRust.exe'",
+        "    if (-not (Test-Path -LiteralPath $exe)) { $exe = $pfExe }",
+        "    if (Test-Path -LiteralPath $exe) {",
+        "        $p = Start-Process -FilePath $exe -ArgumentList @('rollback', '--yes') -PassThru",
+        "        $p.WaitForExit()",
+        "        if ($p.ExitCode -ne 0) { throw \"WinRust uninstall failed (exit code $($p.ExitCode))\" }",
+        "    }",
+        "}"
+    ],
+    "bin": "WinRust.exe",
     "shortcuts": [
         [
             "WinRust.exe",
             "WinRust"
         ]
     ],
-    "pre_uninstall": [
-        "if ($cmd -eq 'uninstall') {",
-        "    $exe = Join-Path $dir 'WinRust.exe'",
-        "    if (!(is_admin)) {",
-        "        $process = Start-Process -FilePath $exe -ArgumentList 'rollback --yes' -Verb RunAs -Wait -PassThru",
-        "        $exitCode = $process.ExitCode",
-        "    } else {",
-        "        & $exe rollback --yes",
-        "        $exitCode = $LASTEXITCODE",
-        "    }",
-        "    if ($exitCode -ne 0) {",
-        "        throw \"WinRust rollback failed with exit code $exitCode. Scoop will keep WinRust installed until the cleanup errors are resolved.\"",
-        "    }",
-        "}"
-    ],
-    "checkver": {
-        "github": "https://github.com/Lemxy/WinRust",
-        "jsonpath": "$.tag_name",
-        "regex": "v([\\d.]+)"
-    },
-    "autoupdate": {
-        "architecture": {
-            "64bit": {
-                "url": "https://github.com/Lemxy/WinRust/releases/download/v$version/WinRust.exe"
-            }
-        }
-    },
-    "##": "Installer Type: EXE",
     "notes": [
-        "Nonportable: WinRust.exe requires Administrator rights and can replace the Windows shell, disable Windows Search, install services, and modify system and user settings.",
-        "Scoop uninstall runs rollback --yes with UAC elevation. If rollback fails, Scoop stops the removal. The upstream Purge feature irreversibly removes selected built-in Windows apps.",
-        "The executable is unsigned; Windows SmartScreen may display a warning."
-    ]
+        "Installs every reversible WinRust component: topbar and rust-explorer replace the taskbar and Explorer shell, rust-search disables Windows Search, rtaskmgr-win32 and wintools replace system programs, plus wiztree, photoview, rust-settings, rust-shortcuts, rust-explorer-app and debloat.",
+        "purge is not included: it permanently removes bundled Windows apps and telemetry tasks with no undo. To install it, add 'purge' to $components in this manifest or run (elevated): \"$env:ProgramFiles\\WinRust\\WinRust.exe\" install purge --yes",
+        "WinRust's own auto-updater is disabled so that 'scoop update' manages versions. 'scoop uninstall winrust-np' rolls back every WinRust component. If the screen is left without a taskbar: Ctrl+Alt+Del, Task Manager, Run new task, explorer.exe."
+    ],
+    "checkver": "github",
+    "autoupdate": {
+        "url": "https://github.com/HuhDept/WinRust/releases/download/v$version/WinRust.exe"
+    }
 }
