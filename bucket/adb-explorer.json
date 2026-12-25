@@ -1,8 +1,23 @@
 {
     "version": "1.1.26120",
-    "description": "An interface to ADB that allows browsing, transferring, and editing of files with ease, in a modern and fluent Windows app, built in WPF.",
+    "description": "ADB file explorer for Android devices: browse, transfer and edit files over USB or Wi-Fi.",
     "homepage": "https://github.com/Alex4SSB/ADB-Explorer",
-    "license": "MIT",
+    "license": {
+        "identifier": "MIT",
+        "url": "https://github.com/Alex4SSB/ADB-Explorer/blob/HEAD/LICENSE"
+    },
+    "notes": [
+        "Requires .NET Desktop Runtime 10.0 or a compatible newer major version. If missing, install gesu/DotNet-Desktop-10 globally from an elevated shell.",
+        "Launch from Scoop Apps to use the real adb.exe from gesu/platform-tools rather than a Scoop shim. A manually selected ADB path in existing settings takes precedence.",
+        "Settings and other app data stay in %LOCALAPPDATA%\\AdbExplorer, outside Scoop persist. Uninstall, including -p, leaves them intact.",
+        "Use Scoop for updates; do not enable the application's automatic update mode.",
+        "Close ADB Explorer before installing, updating or uninstalling."
+    ],
+    "depends": "gesu/platform-tools",
+    "suggest": {
+        ".NET Desktop Runtime 10": "gesu/DotNet-Desktop-10",
+        "Google USB Driver": "gesu/Google-USB-Driver"
+    },
     "architecture": {
         "64bit": {
             "url": "https://github.com/Alex4SSB/ADB-Explorer/releases/download/v1.1.26120/ADB_Explorer_1.1.26120_x64.7z",
@@ -13,17 +28,57 @@
             "hash": "a8202004f49172dd3cea2ab1837ce8f44cfa1b72b04e8680428acf7ba4499031"
         }
     },
+    "pre_install": [
+        "# The actual .NET desktop framework must already exist; the global-only package cannot be installed silently from an ordinary user install.",
+        "$rid = if ($architecture -eq 'arm64') { 'arm64' } else { 'x64' }",
+        "$nativeArch = if ($env:PROCESSOR_ARCHITEW6432) { $env:PROCESSOR_ARCHITEW6432 } else { $env:PROCESSOR_ARCHITECTURE }",
+        "$dotnet = (Get-ItemProperty -LiteralPath \"HKLM:\\SOFTWARE\\dotnet\\Setup\\InstalledVersions\\$rid\" -ErrorAction SilentlyContinue).InstallLocation",
+        "if (!$dotnet) {",
+        "  $programFiles = if ($env:ProgramW6432) { $env:ProgramW6432 } else { $env:ProgramFiles }",
+        "  $dotnet = Join-Path $programFiles 'dotnet'",
+        "  if ($nativeArch -eq 'ARM64' -and $rid -eq 'x64') { $dotnet = Join-Path $dotnet 'x64' }",
+        "}",
+        "$missingRuntime = $false",
+        "foreach ($framework in 'Microsoft.NETCore.App', 'Microsoft.WindowsDesktop.App') {",
+        "  $available = @(Get-ChildItem -LiteralPath (Join-Path $dotnet \"shared\\$framework\") -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^\\d+\\.\\d+\\.\\d+$' -and [version]$_.Name -ge [version]'10.0.0' })",
+        "  if (!$available.Count) { $missingRuntime = $true }",
+        "}",
+        "if ($missingRuntime) { error 'ADB Explorer requires a compatible .NET Desktop Runtime 10 or later for its architecture. Install it from an elevated shell: scoop install -g gesu/DotNet-Desktop-10. Then retry; uninstalling the failed package also cleans up its files.'; break }",
+        "if (Get-Process -Name 'ADB Explorer' -ErrorAction SilentlyContinue) { error 'ADB Explorer is running. Close it and retry; uninstalling a failed install also cleans up its files.'; break }",
+        "if ($cmd -eq 'install') {",
+        "  if (installed $app (!$global)) { error 'ADB Explorer is installed in the other Scoop scope. Uninstall that copy first; uninstalling the failed install also cleans up its files.'; break }",
+        "  $storeApp = $null",
+        "  if (Get-Command Get-AppxPackage -ErrorAction SilentlyContinue) {",
+        "    if ($global) { $storeApp = Get-AppxPackage -AllUsers -Name '57163AlexSSB.ADBExplorer' -ErrorAction SilentlyContinue } else { $storeApp = Get-AppxPackage -Name '57163AlexSSB.ADBExplorer' -ErrorAction SilentlyContinue }",
+        "  } else { warn 'The Appx package inventory is unavailable; ensure no Microsoft Store copy of ADB Explorer is installed.' }",
+        "  $standalone = Get-ItemProperty 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*', 'HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*', 'HKLM:\\Software\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*' -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -eq 'ADB Explorer' }",
+        "  if ($storeApp -or $standalone) { error 'A standalone or Microsoft Store ADB Explorer installation exists. Back up its settings and remove it before installing this package. Retry or uninstall this failed install to clean up its files.'; break }",
+        "}",
+        "# The release archive contains a framework-named directory. Locate the executable rather than pinning a specific TFM.",
+        "$payload = @(Get-ChildItem -LiteralPath $dir -Directory | Where-Object { $_.Name -like 'net*' -and (Test-Path -LiteralPath (Join-Path $_.FullName 'ADB Explorer.exe') -PathType Leaf) })",
+        "if (!(Test-Path -LiteralPath (Join-Path $dir 'ADB Explorer.exe') -PathType Leaf)) {",
+        "  if ($payload.Count -ne 1) { error 'Unexpected ADB Explorer archive layout. Report this to the bucket; retry or uninstall this failed install.'; break }",
+        "  Get-ChildItem -LiteralPath $payload[0].FullName -Force | Move-Item -Destination $dir -ErrorAction Stop",
+        "  Remove-Item -LiteralPath $payload[0].FullName -ErrorAction Stop",
+        "}",
+        "# Never use a user-writable ADB dependency for a global installation.",
+        "$adbDir = Join-Path (appdir 'platform-tools' $global) 'current'",
+        "if (!$global -and !(Test-Path -LiteralPath (Join-Path $adbDir 'adb.exe') -PathType Leaf)) { $adbDir = Join-Path (appdir 'platform-tools' $true) 'current' }",
+        "if (!(Test-Path -LiteralPath (Join-Path $adbDir 'adb.exe') -PathType Leaf)) { error 'The real adb.exe from gesu/platform-tools is missing in the required Scoop scope. Install or repair platform-tools and retry; uninstalling this failed install also cleans up its files.'; break }",
+        "$source = Join-Path (Find-BucketDirectory -Name $bucket -Root) 'scripts\\adb-explorer'",
+        "Copy-Item -LiteralPath (Join-Path $source 'ADB-Explorer.cmd'), (Join-Path $source 'Start-ADBExplorer.ps1') -Destination $dir -ErrorAction Stop",
+        "[IO.File]::WriteAllText((Join-Path $dir 'platform-tools-path.txt'), $adbDir, [Text.Encoding]::UTF8)"
+    ],
+    "pre_uninstall": [
+        "if (Get-Process -Name 'ADB Explorer' -ErrorAction SilentlyContinue) { error 'ADB Explorer is running. Close it before updating or uninstalling.'; break }"
+    ],
     "shortcuts": [
         [
-            "ADB Explorer.exe",
-            "ADB Explorer"
+            "ADB-Explorer.cmd",
+            "ADB Explorer",
+            "",
+            "ADB Explorer.exe"
         ]
-    ],
-    "pre_install": "Get-ChildItem \"$dir\" \"net*\" -Directory | Get-ChildItem | Move-Item -Destination \"$dir\\\"",
-    "post_uninstall": "if ($purge) { Remove-Item \"$env:LOCALAPPDATA\\AdbExplorer\" -Force -Recurse -ErrorAction SilentlyContinue }",
-    "notes": [
-        "ADB Explorer is NOT portable.",
-        "Settings are stored in '%LOCALAPPDATA%\\AdbExplorer', and will be purged during uninstallation with --purge flag."
     ],
     "checkver": "github",
     "autoupdate": {
@@ -34,6 +89,9 @@
             "arm64": {
                 "url": "https://github.com/Alex4SSB/ADB-Explorer/releases/download/v$version/ADB_Explorer_$version_ARM64.7z"
             }
+        },
+        "hash": {
+            "mode": "github"
         }
     }
 }

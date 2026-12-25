@@ -82,14 +82,19 @@
         ]
     ],
     "checkver": {
-        "url": "https://api.github.com/repos/smikme/meshapp/releases/latest",
+        "github": "https://api.github.com/repos/smikme/meshapp/releases/latest",
         "script": [
-            "$release = $page | ConvertFrom-Json",
-            "if ($release.prerelease -or $release.draft -or $release.tag_name -notmatch '^v\\d+\\.\\d+\\.\\d+(?:\\+build\\.\\d+)?$' -or ($release.assets.name -notcontains ('MeshApp-' + $release.tag_name + '-windows-x86_64.msi'))) { return }",
-            "if ($release) {",
-            "  $v = $release.tag_name.Substring(1)",
-            "  \"$v $([uri]::EscapeDataString($v))\"",
-            "}"
+            "# A failure is skipped and recorded, so it does not abort the whole Excavator run (docs/automation.md#failing-checkver-scripts).",
+            "try {",
+            "    $ErrorActionPreference = 'Stop'",
+            "    if ([string]::IsNullOrWhiteSpace($page)) { throw 'The upstream checkver page could not be retrieved.' }",
+            "    $release = $page | ConvertFrom-Json",
+            "    if ($release.prerelease -or $release.draft -or $release.tag_name -notmatch '^v\\d+\\.\\d+\\.\\d+(?:\\+build\\.\\d+)?$' -or ($release.assets.name -notcontains ('MeshApp-' + $release.tag_name + '-windows-x86_64.msi'))) { return }",
+            "    if ($release) {",
+            "      $v = $release.tag_name.Substring(1)",
+            "      \"$v $([uri]::EscapeDataString($v))\"",
+            "    }",
+            "} catch { Write-Warning \"MeshApp: checkver failed, skipped: $($_.Exception.Message)\"; if ($env:CHECKVER_FAILURES) { Add-Content -LiteralPath $env:CHECKVER_FAILURES -Value \"MeshApp: $($_.Exception.Message)\" } }"
         ],
         "regex": "^([\\d.]+(?:-unstable\\.\\d+)?(?:\\+build\\.\\d+)?)\\s+(?<encoded>\\S+)$"
     },

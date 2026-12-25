@@ -1,5 +1,5 @@
 {
-    "version": "2026.12.1",
+    "version": "2026.12.16",
     "description": "OpenClaw Windows Hub (OpenClaw Companion): tray app for OpenClaw with setup, chat, diagnostics and Windows node mode. Runs the official per-user installer.",
     "homepage": "https://github.com/openclaw/openclaw-windows-node",
     "license": {
@@ -19,17 +19,15 @@
     },
     "architecture": {
         "64bit": {
-            "url": "https://github.com/openclaw/openclaw-windows-node/releases/download/v2026.12.1/OpenClawCompanion-Setup-x64.exe#/setup.exe",
-            "hash": "aed0244c217945a354586161e6d349fe53da2acff4507a57820cfe335a4f19a8"
+            "url": "https://github.com/openclaw/openclaw-windows-node/releases/download/v2026.12.16/OpenClawCompanion-Setup-x64.exe#/setup.exe",
+            "hash": "ebb521fae99694c22aa8888d4eb1f3bf815987817d19783f30ef6b8f01013238"
         },
         "arm64": {
-            "url": "https://github.com/openclaw/openclaw-windows-node/releases/download/v2026.12.1/OpenClawCompanion-Setup-arm64.exe#/setup.exe",
-            "hash": "3f64037fc3a13bf8545d6081ae5ad2298a7d65b1cc7587c27ac7d919f1ed2815"
+            "url": "https://github.com/openclaw/openclaw-windows-node/releases/download/v2026.12.16/OpenClawCompanion-Setup-arm64.exe#/setup.exe",
+            "hash": "26fa019674c166b6181f83330fe565aeccba0fe5e26fa3f5dcafb18cade7b64c"
         }
     },
-    "pre_install": [
-        "if ($global) { error \"OpenClaw Companion installs for your account; install it without -g: scoop install $app\"; break }"
-    ],
+    "pre_install": "if ($global) { error \"OpenClaw Companion installs for your account; install it without -g: scoop install $app\"; break }",
     "installer": {
         "script": [
             "# Inno Setup installer, per user. It updates an existing copy in place, so one installed without Scoop is taken over.",
@@ -64,9 +62,18 @@
         ]
     },
     "checkver": {
-        "url": "https://github.com/openclaw/openclaw-windows-node/releases/latest/download/OpenClawCompanion-Setup-x64.exe",
-        "regex": "/releases/download/v([\\d.]+)/",
-        "useHeadRequest": true
+        "github": "https://github.com/openclaw/openclaw-windows-node",
+        "script": [
+            "# A failure is skipped and recorded, so it does not abort the whole Excavator run (docs/automation.md#failing-checkver-scripts).",
+            "try {",
+            "    $ErrorActionPreference = 'Stop'",
+            "    if ([string]::IsNullOrWhiteSpace($page)) { throw \"GitHub release metadata unavailable.\" }",
+            "    $release = $page | ConvertFrom-Json",
+            "    if ($release.draft -or $release.prerelease -or $release.assets.name -notcontains \"OpenClawCompanion-Setup-x64.exe\" -or $release.assets.name -notcontains \"OpenClawCompanion-Setup-arm64.exe\") { throw \"Stable release is missing the paired Windows installers.\" }",
+            "    Write-Output $release.tag_name",
+            "} catch { Write-Warning \"OpenClaw-Hub: checkver failed, skipped: $($_.Exception.Message)\"; if ($env:CHECKVER_FAILURES) { Add-Content -LiteralPath $env:CHECKVER_FAILURES -Value \"OpenClaw-Hub: $($_.Exception.Message)\" } }"
+        ],
+        "regex": "^v([\\d.]+)$"
     },
     "autoupdate": {
         "architecture": {

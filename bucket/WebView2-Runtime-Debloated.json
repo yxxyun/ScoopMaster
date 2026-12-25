@@ -108,15 +108,20 @@
     "checkver": {
         "url": "https://developer.microsoft.com/en-us/microsoft-edge/webview2/?form=MA13LH",
         "script": [
-            "# The download page lists the Fixed Version cabs of several releases; take the newest that has all three.",
-            "$page = $page -replace '\\\\u002F', '/'",
-            "$pattern = 'https://msedge\\.sf\\.dl\\.delivery\\.mp\\.microsoft\\.com/filestreamingservice/files/(?<folder>[0-9a-z-]+)/Microsoft\\.WebView2\\.FixedVersionRuntime\\.(?<version>[0-9.]+)\\.(?<arch>x86|x64|arm64)\\.cab'",
-            "$cabs = [regex]::Matches($page, $pattern) | ForEach-Object { [pscustomobject]@{ Version = $_.Groups['version'].Value; Arch = $_.Groups['arch'].Value; Folder = $_.Groups['folder'].Value } }",
-            "$latest = $cabs | Group-Object Version | Where-Object Count -ge 3 | Sort-Object { [version]$_.Name } | Select-Object -Last 1",
-            "if (!$latest) { return }",
-            "$folders = @{}",
-            "$latest.Group | ForEach-Object { $folders[$_.Arch] = $_.Folder }",
-            "\"$($latest.Name) $($folders['x86']) $($folders['x64']) $($folders['arm64'])\""
+            "# A failure is skipped and recorded, so it does not abort the whole Excavator run (docs/automation.md#failing-checkver-scripts).",
+            "try {",
+            "    $ErrorActionPreference = 'Stop'",
+            "    if ([string]::IsNullOrWhiteSpace($page)) { throw 'The upstream checkver page could not be retrieved.' }",
+            "    # The download page lists the Fixed Version cabs of several releases; take the newest that has all three.",
+            "    $page = $page -replace '\\\\u002F', '/'",
+            "    $pattern = 'https://msedge\\.sf\\.dl\\.delivery\\.mp\\.microsoft\\.com/filestreamingservice/files/(?<folder>[0-9a-z-]+)/Microsoft\\.WebView2\\.FixedVersionRuntime\\.(?<version>[0-9.]+)\\.(?<arch>x86|x64|arm64)\\.cab'",
+            "    $cabs = [regex]::Matches($page, $pattern) | ForEach-Object { [pscustomobject]@{ Version = $_.Groups['version'].Value; Arch = $_.Groups['arch'].Value; Folder = $_.Groups['folder'].Value } }",
+            "    $latest = $cabs | Group-Object Version | Where-Object Count -ge 3 | Sort-Object { [version]$_.Name } | Select-Object -Last 1",
+            "    if (!$latest) { return }",
+            "    $folders = @{}",
+            "    $latest.Group | ForEach-Object { $folders[$_.Arch] = $_.Folder }",
+            "    \"$($latest.Name) $($folders['x86']) $($folders['x64']) $($folders['arm64'])\"",
+            "} catch { Write-Warning \"WebView2-Runtime-Debloated: checkver failed, skipped: $($_.Exception.Message)\"; if ($env:CHECKVER_FAILURES) { Add-Content -LiteralPath $env:CHECKVER_FAILURES -Value \"WebView2-Runtime-Debloated: $($_.Exception.Message)\" } }"
         ],
         "regex": "^(?<version>[\\d.]+) (?<arch32>[0-9a-z-]+) (?<arch64>[0-9a-z-]+) (?<archarm64>[0-9a-z-]+)$"
     },

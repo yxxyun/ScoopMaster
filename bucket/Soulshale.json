@@ -62,8 +62,23 @@
     ],
     "persist": "server",
     "checkver": {
-        "url": "https://api.github.com/repos/hthoene/soulshale/releases?per_page=1",
-        "jsonpath": "$[0].tag_name",
+        "github": "https://api.github.com/repos/hthoene/soulshale/releases?per_page=100",
+        "script": [
+            "# A failure is skipped and recorded, so it does not abort the whole Excavator run (docs/automation.md#failing-checkver-scripts).",
+            "try {",
+            "    $ErrorActionPreference = 'Stop'",
+            "    if ([string]::IsNullOrWhiteSpace($page)) { throw \"GitHub release metadata unavailable.\" }",
+            "    $found = $false",
+            "    foreach ($release in @($page | ConvertFrom-Json)) {",
+            "        if ($release.draft -or $release.tag_name -notmatch '^v(?<version>[\\d.]+(?:-beta\\.\\d+)?)\\+mc(?<mc>[\\d.]+)$') { continue }",
+            "        $asset = \"soulshale-$($Matches.version)-mc$($Matches.mc)-windows-x86_64.exe\"",
+            "        if ($release.assets.name -notcontains $asset) { continue }",
+            "        Write-Output $release.tag_name",
+            "        $found = $true; break",
+            "    }",
+            "    if (!$found) { throw \"No versioned Soulshale Windows executable found in the release list.\" }",
+            "} catch { Write-Warning \"Soulshale: checkver failed, skipped: $($_.Exception.Message)\"; if ($env:CHECKVER_FAILURES) { Add-Content -LiteralPath $env:CHECKVER_FAILURES -Value \"Soulshale: $($_.Exception.Message)\" } }"
+        ],
         "regex": "^v([\\d.]+(?:-beta\\.\\d+)?)\\+mc(?<mc>[\\d.]+)$"
     },
     "autoupdate": {

@@ -67,9 +67,13 @@
     },
     "checkver": {
         "script": [
-            "# The version is the AMDS MSI's own; the script downloads iTunes only when Apple's link points to a new release.",
-            "$tool = Join-Path $Dir '..\\scripts\\apple-mobile-device-support\\Get-AmdsRelease.ps1'",
-            "& $tool -CurrentUrl $json.url -CurrentVersion $json.version"
+            "# A failure is skipped and recorded, so it does not abort the whole Excavator run (docs/automation.md#failing-checkver-scripts).",
+            "try {",
+            "    $ErrorActionPreference = 'Stop'",
+            "    # The version is the AMDS MSI's own; the script downloads iTunes only when Apple's link points to a new release.",
+            "    $tool = Join-Path $Dir '..\\scripts\\apple-mobile-device-support\\Get-AmdsRelease.ps1'",
+            "    & $tool -CurrentUrl $json.url -CurrentVersion $json.version",
+            "} catch { Write-Warning \"Apple-Mobile-Device-Support: checkver failed, skipped: $($_.Exception.Message)\"; if ($env:CHECKVER_FAILURES) { Add-Content -LiteralPath $env:CHECKVER_FAILURES -Value \"Apple-Mobile-Device-Support: $($_.Exception.Message)\" } }"
         ],
         "regex": "^([\\d.]+) https://secure-appldnld\\.apple\\.com/itunes12/(?<path>[^/\\s]+)/iTunes64Setup\\.exe$"
     },

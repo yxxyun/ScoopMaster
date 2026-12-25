@@ -45,12 +45,17 @@
         ]
     ],
     "checkver": {
-        "url": "https://api.github.com/repos/Yeraze/meshmonitor/releases?per_page=100",
+        "github": "https://api.github.com/repos/Yeraze/meshmonitor/releases?per_page=100",
         "script": [
-            "$releases = $page | ConvertFrom-Json",
-            "$eligible = @($releases | Where-Object { !$_.draft -and $_.prerelease -and $_.tag_name -match '^v\\d+\\.\\d+\\.\\d+-rc\\d+$' -and $_.assets.name -contains ('MeshMonitor-Desktop-' + $_.tag_name.Substring(1) + '-x64-setup.exe') })",
-            "$release = $eligible | Sort-Object @{ Expression = { [version]($_.tag_name.Split('-')[0].Substring(1)) }; Descending = $true }, @{ Expression = { [int]($_.tag_name -replace '^.*-rc', '') }; Descending = $true } | Select-Object -First 1",
-            "if ($release) { $release.tag_name }"
+            "# A failure is skipped and recorded, so it does not abort the whole Excavator run (docs/automation.md#failing-checkver-scripts).",
+            "try {",
+            "    $ErrorActionPreference = 'Stop'",
+            "    if ([string]::IsNullOrWhiteSpace($page)) { throw 'The upstream checkver page could not be retrieved.' }",
+            "    $releases = $page | ConvertFrom-Json",
+            "    $eligible = @($releases | Where-Object { !$_.draft -and $_.prerelease -and $_.tag_name -match '^v\\d+\\.\\d+\\.\\d+-rc\\d+$' -and $_.assets.name -contains ('MeshMonitor-Desktop-' + $_.tag_name.Substring(1) + '-x64-setup.exe') })",
+            "    $release = $eligible | Sort-Object @{ Expression = { [version]($_.tag_name.Split('-')[0].Substring(1)) }; Descending = $true }, @{ Expression = { [int]($_.tag_name -replace '^.*-rc', '') }; Descending = $true } | Select-Object -First 1",
+            "    if ($release) { $release.tag_name }",
+            "} catch { Write-Warning \"MeshMonitor-rc: checkver failed, skipped: $($_.Exception.Message)\"; if ($env:CHECKVER_FAILURES) { Add-Content -LiteralPath $env:CHECKVER_FAILURES -Value \"MeshMonitor-rc: $($_.Exception.Message)\" } }"
         ],
         "regex": "^v([\\d.]+-rc\\d+)$"
     },

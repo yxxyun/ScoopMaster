@@ -144,13 +144,15 @@
         "script": [
             "# A failure is skipped and recorded, so it does not abort the whole Excavator run (docs/automation.md#failing-checkver-scripts).",
             "try {",
+            "    $ErrorActionPreference = 'Stop'",
             "    # Upstream's releases stop at 3.52.1 while master moves on (pyproject.toml says 3.62), so the version",
             "    # is the version in master's pyproject.toml plus the UTC time of the newest commit, which the URL is pinned to.",
             "    $headers = @{}",
             "    $token = Get-GitHubToken",
-            "    if ($token) { $headers['Authorization'] = \"token $token\" }",
+            "    if (!$token) { throw 'GitHub API authentication is required.' }",
+            "    $headers['Authorization'] = \"Bearer $token\"",
             "    $project = (Invoke-WebRequest -UseBasicParsing 'https://raw.githubusercontent.com/bkerler/edl/master/pyproject.toml').Content",
-            "    $commit = (Invoke-WebRequest -UseBasicParsing -Headers $headers 'https://api.github.com/repos/bkerler/edl/commits/master').Content",
+            "    $commit = (Invoke-WebRequest -UseBasicParsing -Headers $headers -MaximumRedirection 0 'https://api.github.com/repos/bkerler/edl/commits/master').Content",
             "    \"$project`n$commit\"",
             "} catch { Write-Warning \"EDLClient: checkver failed, skipped: $($_.Exception.Message)\"; if ($env:CHECKVER_FAILURES) { Add-Content -LiteralPath $env:CHECKVER_FAILURES -Value \"EDLClient: $($_.Exception.Message)\" } }"
         ],

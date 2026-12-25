@@ -38,9 +38,17 @@
         ]
     ],
     "checkver": {
-        "url": "https://api.github.com/repos/NelloKudo/Apple-Mobile-Drivers-Installer/commits?path=AppleDrivInstaller.ps1&per_page=1",
+        "github": "https://api.github.com/repos/NelloKudo/Apple-Mobile-Drivers-Installer/commits?path=AppleDrivInstaller.ps1&per_page=1",
         "regex": "\"sha\":\\s*\"(?<sha>[0-9a-f]{40})\"[\\s\\S]*?\"date\":\\s*\"(?<year>\\d{4})-(?<month>\\d{2})-(?<day>\\d{2})",
-        "replace": "${year}.${month}.${day}"
+        "replace": "${year}.${month}.${day}",
+        "script": [
+            "# A failure is skipped and recorded, so it does not abort the whole Excavator run (docs/automation.md#failing-checkver-scripts).",
+            "try {",
+            "    $ErrorActionPreference = 'Stop'",
+            "    if ([string]::IsNullOrWhiteSpace($page)) { throw 'The upstream checkver page could not be retrieved.' }",
+            "    $page",
+            "} catch { Write-Warning \"Apple-Mobile-Drivers-Installer: checkver failed, skipped: $($_.Exception.Message)\"; if ($env:CHECKVER_FAILURES) { Add-Content -LiteralPath $env:CHECKVER_FAILURES -Value \"Apple-Mobile-Drivers-Installer: $($_.Exception.Message)\" } }"
+        ]
     },
     "autoupdate": {
         "url": "https://raw.githubusercontent.com/NelloKudo/Apple-Mobile-Drivers-Installer/$matchSha/AppleDrivInstaller.ps1"

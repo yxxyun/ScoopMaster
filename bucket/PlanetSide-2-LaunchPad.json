@@ -63,16 +63,20 @@
     },
     "checkver": {
         "script": [
-            "# The download URL has no version; use the date Daybreak published the file.",
-            "# Some networks drop part of the connections to this CDN, so retry with a fresh connection each time.",
-            "$uri = 'https://launch.daybreakgames.com/installer/PS2_setup.exe'",
-            "$response = $null",
-            "foreach ($attempt in 1..5) {",
-            "  try { $response = Invoke-WebRequest -Method Head -Uri $uri -UseBasicParsing -DisableKeepAlive -TimeoutSec 30; break }",
-            "  catch { if ($attempt -eq 5) { throw }; Start-Sleep -Seconds 2 }",
-            "}",
-            "$published = [DateTimeOffset]::ParseExact(\"$($response.Headers['Last-Modified'])\", 'r', [Globalization.CultureInfo]::InvariantCulture)",
-            "$published.UtcDateTime.ToString('yyyy.MM.dd', [Globalization.CultureInfo]::InvariantCulture)"
+            "# A failure is skipped and recorded, so it does not abort the whole Excavator run (docs/automation.md#failing-checkver-scripts).",
+            "try {",
+            "    $ErrorActionPreference = 'Stop'",
+            "    # The download URL has no version; use the date Daybreak published the file.",
+            "    # Some networks drop part of the connections to this CDN, so retry with a fresh connection each time.",
+            "    $uri = 'https://launch.daybreakgames.com/installer/PS2_setup.exe'",
+            "    $response = $null",
+            "    foreach ($attempt in 1..5) {",
+            "      try { $response = Invoke-WebRequest -Method Head -Uri $uri -UseBasicParsing -DisableKeepAlive -TimeoutSec 30; break }",
+            "      catch { if ($attempt -eq 5) { throw }; Start-Sleep -Seconds 2 }",
+            "    }",
+            "    $published = [DateTimeOffset]::ParseExact(\"$($response.Headers['Last-Modified'])\", 'r', [Globalization.CultureInfo]::InvariantCulture)",
+            "    $published.UtcDateTime.ToString('yyyy.MM.dd', [Globalization.CultureInfo]::InvariantCulture)",
+            "} catch { Write-Warning \"PlanetSide-2-LaunchPad: checkver failed, skipped: $($_.Exception.Message)\"; if ($env:CHECKVER_FAILURES) { Add-Content -LiteralPath $env:CHECKVER_FAILURES -Value \"PlanetSide-2-LaunchPad: $($_.Exception.Message)\" } }"
         ],
         "regex": "([\\d.]+)"
     },

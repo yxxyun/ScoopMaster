@@ -1,5 +1,5 @@
 {
-    "version": "4.2.0.3992",
+    "version": "4.2.1.4013",
     "description": "PascalABC.NET: Pascal for .NET with an IDE for teaching (form designer, checked tasks, Programming Taskbook PT4) and the pabcnetc command-line compiler. Classic .NET Framework edition; portable.",
     "homepage": "https://pascalabc.net",
     "license": {
@@ -21,7 +21,7 @@
         "'scoop uninstall PascalABCNET' removes them again."
     ],
     "url": "https://pascalabc.net/downloads/PascalABCNETSetup.exe#/dl.7z",
-    "hash": "9becad62ba95656f416f91be5e2a985df89a11434eeb95171f6c7526cd3d8eb2",
+    "hash": "d4702730d5a354fffca6829e2f934fb77b199764b932f8a73f027f930a846c5f",
     "pre_install": [
         "# A copy from upstream's installer can stay: it has its own folder and its own C:\\PABCWork.NET.",
         "$roots = 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall', 'HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall'",
@@ -86,18 +86,29 @@
     "persist": "PABCWork.NET",
     "checkver": {
         "script": [
-            "# The download URL has no version and upstream rebuilds it in place, and no page states the build",
-            "# number (Release/pabcversion.txt in the repository lags behind the published build), so read it",
-            "# from PascalABCNET.exe inside the setup.",
-            "$work = Join-Path ([System.IO.Path]::GetTempPath()) ('pabcnet-' + [guid]::NewGuid())",
-            "New-Item -ItemType Directory -Path $work | Out-Null",
+            "# A failure is skipped and recorded, so it does not abort the whole Excavator run (docs/automation.md#failing-checkver-scripts).",
             "try {",
-            "    Invoke-WebRequest -Uri 'https://pascalabc.net/downloads/PascalABCNETSetup.exe' -OutFile \"$work\\setup.exe\" -UseBasicParsing",
-            "    & (Get-HelperPath -Helper 7zip) e \"$work\\setup.exe\" \"-o$work\" PascalABCNET.exe -y | Out-Null",
-            "    'version ' + (Get-Item -LiteralPath \"$work\\PascalABCNET.exe\").VersionInfo.FileVersion",
-            "} finally {",
-            "    Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue",
-            "}"
+            "    $ErrorActionPreference = 'Stop'",
+            "    # The download URL has no version and upstream rebuilds it in place, and no page states the build",
+            "    # number (Release/pabcversion.txt in the repository lags behind the published build), so read it",
+            "    # from PascalABCNET.exe inside the setup.",
+            "    $work = Join-Path ([System.IO.Path]::GetTempPath()) ('pabcnet-' + [guid]::NewGuid())",
+            "    New-Item -ItemType Directory -Path $work | Out-Null",
+            "    try {",
+            "        Invoke-WebRequest -Uri 'https://pascalabc.net/downloads/PascalABCNETSetup.exe' -OutFile \"$work\\setup.exe\" -UseBasicParsing",
+            "        $sevenZip = Get-HelperPath -Helper 7zip",
+            "        if (!$sevenZip -or !(Test-Path -LiteralPath $sevenZip -PathType Leaf)) {",
+            "            $sevenZip = (Get-Command 7z.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1).Source",
+            "        }",
+            "        if (!$sevenZip) { $sevenZip = Join-Path $env:ProgramFiles '7-Zip\\7z.exe' }",
+            "        if (!(Test-Path -LiteralPath $sevenZip -PathType Leaf)) { throw '7-Zip is required to read the PascalABC.NET installer version.' }",
+            "        & $sevenZip e \"$work\\setup.exe\" \"-o$work\" PascalABCNET.exe -y | Out-Null",
+            "        if ($LASTEXITCODE -ne 0) { throw \"7-Zip could not extract PascalABCNET.exe (exit $LASTEXITCODE).\" }",
+            "        'version ' + (Get-Item -LiteralPath \"$work\\PascalABCNET.exe\").VersionInfo.FileVersion",
+            "    } finally {",
+            "        Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue",
+            "    }",
+            "} catch { Write-Warning \"PascalABCNET: checkver failed, skipped: $($_.Exception.Message)\"; if ($env:CHECKVER_FAILURES) { Add-Content -LiteralPath $env:CHECKVER_FAILURES -Value \"PascalABCNET: $($_.Exception.Message)\" } }"
         ],
         "regex": "version ([\\d.]+)"
     },

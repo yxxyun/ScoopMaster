@@ -65,9 +65,17 @@
     ],
     "persist": "server",
     "checkver": {
-        "url": "https://api.github.com/repos/p2r3/bareiron/releases/tags/latest",
+        "github": "https://api.github.com/repos/p2r3/bareiron/releases/tags/latest",
         "regex": "\"name\"\\s*:\\s*\"bareiron\\.exe\"[\\s\\S]*?\"updated_at\"\\s*:\\s*\"(\\d{4})-(\\d{2})-(\\d{2})T(\\d{2}):(\\d{2}):(\\d{2})Z\"",
-        "replace": "$1.$2.$3.$4$5$6"
+        "replace": "$1.$2.$3.$4$5$6",
+        "script": [
+            "# A failure is skipped and recorded, so it does not abort the whole Excavator run (docs/automation.md#failing-checkver-scripts).",
+            "try {",
+            "    $ErrorActionPreference = 'Stop'",
+            "    if ([string]::IsNullOrWhiteSpace($page)) { throw 'The upstream checkver page could not be retrieved.' }",
+            "    $page",
+            "} catch { Write-Warning \"bareiron: checkver failed, skipped: $($_.Exception.Message)\"; if ($env:CHECKVER_FAILURES) { Add-Content -LiteralPath $env:CHECKVER_FAILURES -Value \"bareiron: $($_.Exception.Message)\" } }"
+        ]
     },
     "autoupdate": {
         "architecture": {
@@ -75,7 +83,7 @@
                 "url": "https://github.com/p2r3/bareiron/releases/download/latest/bareiron.exe",
                 "hash": {
                     "url": "https://api.github.com/repos/p2r3/bareiron/releases/tags/latest",
-                    "regex": "\"name\"\\s*:\\s*\"bareiron\\.exe\"[\\s\\S]*?\"digest\"\\s*:\\s*\"sha256:($sha256)\""
+                    "jsonpath": "$.assets[?(@.name == '$basename')].digest"
                 }
             }
         }

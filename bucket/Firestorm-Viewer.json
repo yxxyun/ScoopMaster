@@ -44,13 +44,18 @@
         ]
     ],
     "checkver": {
-        "url": "https://api.github.com/repos/FirestormViewer/phoenix-firestorm/git/matching-refs/tags/Firestorm_Release_",
+        "github": "https://api.github.com/repos/FirestormViewer/phoenix-firestorm/git/matching-refs/tags/Firestorm_Release_",
         "script": [
-            "$versions = @($page | ConvertFrom-Json | ForEach-Object { if ($_.ref -match '^refs/tags/Firestorm_Release_(\\d+\\.\\d+\\.\\d+\\.\\d+)$') { [version]$Matches[1] } } | Sort-Object -Descending -Unique)",
-            "foreach ($candidate in $versions) {",
-            "  $asset = 'https://downloads.firestormviewer.org/release/windows/Phoenix-Firestorm-Releasex64_AVX2-' + ($candidate.ToString() -replace '\\.', '-') + '_Setup.exe'",
-            "  try { $response = Invoke-WebRequest -Uri $asset -Method Head -UseBasicParsing -TimeoutSec 20 -ErrorAction Stop; if ($response.StatusCode -eq 200) { $candidate.ToString(); break } } catch { if ($_.Exception.Response -and [int]$_.Exception.Response.StatusCode -eq 404) { continue }; throw }",
-            "}"
+            "# A failure is skipped and recorded, so it does not abort the whole Excavator run (docs/automation.md#failing-checkver-scripts).",
+            "try {",
+            "    $ErrorActionPreference = 'Stop'",
+            "    if ([string]::IsNullOrWhiteSpace($page)) { throw 'The upstream checkver page could not be retrieved.' }",
+            "    $versions = @($page | ConvertFrom-Json | ForEach-Object { if ($_.ref -match '^refs/tags/Firestorm_Release_(\\d+\\.\\d+\\.\\d+\\.\\d+)$') { [version]$Matches[1] } } | Sort-Object -Descending -Unique)",
+            "    foreach ($candidate in $versions) {",
+            "      $asset = 'https://downloads.firestormviewer.org/release/windows/Phoenix-Firestorm-Releasex64_AVX2-' + ($candidate.ToString() -replace '\\.', '-') + '_Setup.exe'",
+            "      try { $response = Invoke-WebRequest -Uri $asset -Method Head -UseBasicParsing -TimeoutSec 20 -ErrorAction Stop; if ($response.StatusCode -eq 200) { $candidate.ToString(); break } } catch { if ($_.Exception.Response -and [int]$_.Exception.Response.StatusCode -eq 404) { continue }; throw }",
+            "    }",
+            "} catch { Write-Warning \"Firestorm-Viewer: checkver failed, skipped: $($_.Exception.Message)\"; if ($env:CHECKVER_FAILURES) { Add-Content -LiteralPath $env:CHECKVER_FAILURES -Value \"Firestorm-Viewer: $($_.Exception.Message)\" } }"
         ],
         "regex": "^([\\d.]+)$"
     },

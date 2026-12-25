@@ -103,19 +103,31 @@
     "checkver": {
         "url": "https://uvnc.com/downloads/ultravnc.html",
         "script": [
-            "$page -match 'Latest release version: UltraVNC (?<version>[\\d.]+)'",
-            "$version = $matches.version",
-            "$cleanVersion = $version -replace '\\.'",
-            "$page -match 'href=\"(?<url>https://forum\\.uvnc\\.com/viewtopic\\.php\\?t=\\d+)\"'",
-            "$url = $matches.url",
-            "$page = Invoke-WebRequest -Uri $url -UseBasicParsing | Select-Object -ExpandProperty Content",
-            "$page -match \"href=`\"(?<url>https://uvnc\\.eu/download/.*/UltraVNC_$cleanVersion\\.zip)`\"\"",
-            "$url = $matches.url",
-            "Write-Output \"$version $url\""
+            "# A failure is skipped and recorded, so it does not abort the whole Excavator run (docs/automation.md#failing-checkver-scripts).",
+            "try {",
+            "    $ErrorActionPreference = 'Stop'",
+            "    if ([string]::IsNullOrWhiteSpace($page) -or $page -notmatch 'Latest release version:\\s*UltraVNC\\s+(?<version>\\d+(?:\\.\\d+){3})') { throw 'Stable UltraVNC version not found.' }",
+            "    $version = $Matches.version",
+            "    $cleanVersion = $version -replace '\\.'",
+            "    $dashed = [regex]::Escape(($version -replace '\\.', '-'))",
+            "    if ($page -notmatch \"href=`\"(?<release>/downloads/ultravnc/\\d+-ultravnc-$dashed\\.html)`\"\") { throw \"Stable UltraVNC release page not found.\" }",
+            "    $releasePath = $Matches.release",
+            "    $releasePage = (Invoke-WebRequest -UseBasicParsing -Uri (\"https://uvnc.com\" + $releasePath)).Content",
+            "    if ($releasePage -notmatch \"SHA256 hash of UltraVNC_${cleanVersion}\\.zip:\\s*<br\\s*/?>\\s*[a-f0-9]{64}\") { throw \"Official ZIP checksum not found.\" }",
+            "    $parts = $version.Split(\".\")",
+            "    $directory = $parts[0] + $parts[1] + \"00\"",
+            "    $listing = (Invoke-WebRequest -UseBasicParsing -Uri \"https://uvnc.eu/download/$directory/\").Content",
+            "    if ($listing -notmatch \"href=`\"UltraVNC_${cleanVersion}\\.zip`\"\") { throw \"Official ZIP not found in the download directory.\" }",
+            "    Write-Output \"$version $directory $releasePath\"",
+            "} catch { Write-Warning \"UltraVNC-Server: checkver failed, skipped: $($_.Exception.Message)\"; if ($env:CHECKVER_FAILURES) { Add-Content -LiteralPath $env:CHECKVER_FAILURES -Value \"UltraVNC-Server: $($_.Exception.Message)\" } }"
         ],
-        "regex": "(?<version>\\d+(?:\\.\\d+)+) https://uvnc\\.eu/download/(?<url>[^/]*)/"
+        "regex": "^(?<version>\\d+(?:\\.\\d+){3}) (?<url>\\d+) (?<release>/downloads/ultravnc/\\d+-ultravnc-[\\d-]+\\.html)$"
     },
     "autoupdate": {
-        "url": "https://uvnc.eu/download/$matchUrl/UltraVNC_$cleanVersion.zip"
+        "url": "https://uvnc.eu/download/$matchUrl/UltraVNC_$cleanVersion.zip",
+        "hash": {
+            "url": "https://uvnc.com$matchRelease",
+            "regex": "SHA256 hash of UltraVNC_$cleanVersion\\.zip:\\s*<br\\s*/?>\\s*$sha256"
+        }
     }
 }

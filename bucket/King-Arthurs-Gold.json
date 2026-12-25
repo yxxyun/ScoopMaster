@@ -101,16 +101,20 @@
     "persist": "KAG",
     "checkver": {
         "script": [
-            "# The download URL has no version, and the game updates itself; use the date THD published the MSI.",
-            "# kag2d.com sometimes drops a connection, so retry with a fresh one each time.",
-            "$uri = 'https://dl.kag2d.com/kag-win32-client-release.msi'",
-            "$response = $null",
-            "foreach ($attempt in 1..5) {",
-            "  try { $response = Invoke-WebRequest -Method Head -Uri $uri -UseBasicParsing -DisableKeepAlive -TimeoutSec 30; break }",
-            "  catch { if ($attempt -eq 5) { throw }; Start-Sleep -Seconds 2 }",
-            "}",
-            "$published = [DateTimeOffset]::ParseExact(\"$($response.Headers['Last-Modified'])\", 'r', [Globalization.CultureInfo]::InvariantCulture)",
-            "$published.UtcDateTime.ToString('yyyy.MM.dd', [Globalization.CultureInfo]::InvariantCulture)"
+            "# A failure is skipped and recorded, so it does not abort the whole Excavator run (docs/automation.md#failing-checkver-scripts).",
+            "try {",
+            "    $ErrorActionPreference = 'Stop'",
+            "    # The download URL has no version, and the game updates itself; use the date THD published the MSI.",
+            "    # kag2d.com sometimes drops a connection, so retry with a fresh one each time.",
+            "    $uri = 'https://dl.kag2d.com/kag-win32-client-release.msi'",
+            "    $response = $null",
+            "    foreach ($attempt in 1..5) {",
+            "      try { $response = Invoke-WebRequest -Method Head -Uri $uri -UseBasicParsing -DisableKeepAlive -TimeoutSec 30; break }",
+            "      catch { if ($attempt -eq 5) { throw }; Start-Sleep -Seconds 2 }",
+            "    }",
+            "    $published = [DateTimeOffset]::ParseExact(\"$($response.Headers['Last-Modified'])\", 'r', [Globalization.CultureInfo]::InvariantCulture)",
+            "    $published.UtcDateTime.ToString('yyyy.MM.dd', [Globalization.CultureInfo]::InvariantCulture)",
+            "} catch { Write-Warning \"King-Arthurs-Gold: checkver failed, skipped: $($_.Exception.Message)\"; if ($env:CHECKVER_FAILURES) { Add-Content -LiteralPath $env:CHECKVER_FAILURES -Value \"King-Arthurs-Gold: $($_.Exception.Message)\" } }"
         ],
         "regex": "([\\d.]+)"
     },
