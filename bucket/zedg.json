@@ -1,4 +1,5 @@
 {
+    "##": "Upstream moved from x6nux/zed-globalization to the x6nux-oss org, and the old owner now 404s, so homepage, checkver and every URL use the new owner. autoupdate.hash.regex must keep $version unescaped: Scoop substitutes it with [Regex]::Escape(version), so a backslash written before it turns the version into a regex backreference that never matches and every update falls back to downloading the whole ~130 MB zip just to compute the hash.",
     "version": "1.33.0",
     "description": "Zed Editor (Localized / 汉化版)",
     "homepage": "https://github.com/x6nux-oss/zed-globalization",
@@ -13,10 +14,22 @@
             "hash": "8eb7f4deb866dbcbb38c8ed90e4103a2f118365cc1287182b95b24afe3056302"
         }
     },
+    "pre_install": [
+        ". \"$bucketsdir\\$bucket\\scripts\\utils.ps1\"",
+        "New-PersistDirectory \"$env:APPDATA\\Zed\" \"$persist_dir\\AppData\" -Migrate",
+        "New-PersistDirectory \"$env:LOCALAPPDATA\\Zed\" \"$persist_dir\\LocalAppData\" -Migrate",
+        "if (!(Test-Path \"$persist_dir\\AppData\\settings.json\") -or !(Get-Item \"$persist_dir\\AppData\\settings.json\").Length) {",
+        "    [System.IO.File]::WriteAllText(\"$persist_dir\\AppData\\settings.json\", '{\"auto_update\":false,\"telemetry\":{\"diagnostics\":false,\"metrics\":false}}', [System.Text.UTF8Encoding]::new($false))",
+        "}"
+    ],
     "bin": [
         [
             "bin\\ZedG.exe",
             "zedg"
+        ],
+        [
+            "bin\\ZedG.exe",
+            "zed"
         ]
     ],
     "shortcuts": [
@@ -25,27 +38,15 @@
             "ZedG"
         ]
     ],
-    "pre_install": [
-        ". \"$bucketsdir\\$bucket\\bin\\utils.ps1\"",
-        "New-PersistDirectory \"$env:APPDATA\\Zed\" \"$persist_dir\\AppData\" -Migrate",
-        "New-PersistDirectory \"$env:LOCALAPPDATA\\Zed\" \"$persist_dir\\LocalAppData\" -Migrate",
-        "if (!(Test-Path \"$persist_dir\\AppData\\settings.json\") -or !(Get-Item \"$persist_dir\\AppData\\settings.json\").Length) {",
-        "    New-Item \"$persist_dir\\AppData\\settings.json\" -ItemType File -Force -ErrorAction SilentlyContinue | Out-Null",
-        "    Set-Content -Path \"$persist_dir\\AppData\\settings.json\" -Value '{\"auto_update\":false,\"telemetry\":{\"diagnostics\":false,\"metrics\":false}}'",
-        "}"
-    ],
-    "pre_uninstall": [
-        "$bucket = $install.bucket",
-        ". \"$bucketsdir\\$bucket\\bin\\utils.ps1\"",
-        "Stop-App",
-        "Remove-Junction \"$env:APPDATA\\Zed\"",
-        "Remove-Junction \"$env:LOCALAPPDATA\\Zed\""
-    ],
-    "checkver": {
-        "url": "https://api.github.com/repos/x6nux-oss/zed-globalization/releases?per_page=20",
-        "jsonpath": "$[?(@.prerelease == false)].tag_name",
-        "regex": "v([\\d.]+)"
+    "uninstaller": {
+        "script": [
+            "$bucket = $install.bucket",
+            ". \"$bucketsdir\\$bucket\\scripts\\utils.ps1\"",
+            "Remove-Junction \"$env:APPDATA\\Zed\"",
+            "Remove-Junction \"$env:LOCALAPPDATA\\Zed\""
+        ]
     },
+    "checkver": "github",
     "autoupdate": {
         "architecture": {
             "64bit": {

@@ -1,29 +1,18 @@
 {
     "version": "5.1.1",
-    "description": "Pure Rust native offline clipboard manager and productivity drawer for Windows",
+    "description": "纯 Rust 原生 Windows 离线隐私剪贴板管理器与效率抽屉 — 支持顺序粘贴队列、离线 OCR、局域网扫码互传与敏感信息自动打码",
     "homepage": "https://github.com/1Than499/CopyBox",
     "license": "MIT",
-    "notes": "Clipboard history and images are persisted in '$persist_dir\\data', and 'settings.json' is preserved across Scoop updates. Press Alt+V or hover the screen edge to toggle CopyBox.",
+    "notes": [
+        "仅支持 Windows 10 / 11 64 位系统",
+        "安装/升级时自动把数据目录固定到 $persist_dir\\data（关闭 CopyBox 的“跟随程序目录”），settings.json 会从上一版本继承并备份到 $persist_dir\\settings.json"
+    ],
     "architecture": {
         "64bit": {
             "url": "https://github.com/1Than499/CopyBox/releases/download/v5.1.1/CopyBox-v5.1.1-Windows-x64-Portable.zip",
             "hash": "5d53b2391a2c090c416b65fd3f3eb36e1d19f5956fca5c7d783247f5f4d19680"
         }
     },
-    "post_install": [
-        "if (Test-Path \"$persist_dir\\settings.json\") {",
-        "    Copy-Item \"$persist_dir\\settings.json\" \"$dir\\settings.json\" -Force",
-        "} elseif (!(Test-Path \"$dir\\settings.json\")) {",
-        "    $cfg = @{ FollowAppDirectory = $false; StorageDirectory = \"$persist_dir\\data\" } | ConvertTo-Json",
-        "    [System.IO.File]::WriteAllText(\"$dir\\settings.json\", $cfg, [System.Text.UTF8Encoding]::new($false))",
-        "}"
-    ],
-    "pre_uninstall": [
-        "if (Test-Path \"$dir\\settings.json\") {",
-        "    New-Item -ItemType Directory -Path $persist_dir -Force | Out-Null",
-        "    Copy-Item \"$dir\\settings.json\" \"$persist_dir\\settings.json\" -Force",
-        "}"
-    ],
     "bin": "CopyBox.exe",
     "shortcuts": [
         [
@@ -31,8 +20,46 @@
             "CopyBox"
         ]
     ],
-    "persist": "data",
-    "checkver": "github",
+    "post_install": [
+        "$appRoot = Split-Path (Get-Item $dir).FullName -Parent",
+        "$newTarget = @((Get-Item $dir).Target)[0]; if (-not $newTarget) { $newTarget = $dir }",
+        "$dataDir = Join-Path $persist_dir 'data'",
+        "$backupCfg = Join-Path $persist_dir 'settings.json'",
+        "$versionDirs = Get-ChildItem $appRoot -Directory | Where-Object { $_.Name -match '^_?\\d+(\\.\\d+)*(\\.old)?$' -and $_.FullName -ne $newTarget -and $_.Name -ne $manifest.version } | Sort-Object LastWriteTime -Descending",
+        "$prev = $versionDirs | Where-Object { Test-Path (Join-Path $_.FullName 'settings.json') } | Select-Object -First 1",
+        "if (-not $prev) { $prev = $versionDirs | Where-Object { (Test-Path (Join-Path $_.FullName 'clipboard.db')) -or (Test-Path (Join-Path $_.FullName 'clipvault.db')) } | Select-Object -First 1 }",
+        "$prevDir = if ($prev) { $prev.FullName } else { $null }",
+        "New-Item -ItemType Directory -Path (Join-Path $dataDir 'images') -Force | Out-Null",
+        "foreach ($root in @($prevDir, $dir)) {",
+        "    if ($root -and (Test-Path $root)) {",
+        "        foreach ($f in @('clipboard.db','clipboard.db-wal','clipboard.db-shm','clipvault.db','clipvault.db-wal','clipvault.db-shm')) {",
+        "            $src = Join-Path $root $f; $dst = Join-Path $dataDir $f",
+        "            if ((Test-Path $src) -and -not (Test-Path $dst)) { Copy-Item $src $dst -Force }",
+        "        }",
+        "        $icons = Join-Path $root 'app_icons'",
+        "        if (Test-Path $icons) { Copy-Item (Join-Path $icons '*') (Join-Path $dataDir 'app_icons') -Recurse -Force -ErrorAction SilentlyContinue }",
+        "    }",
+        "}",
+        "foreach ($base in @($prevDir, $dir, $persist_dir)) {",
+        "    $imgSrc = if ($base) { Join-Path $base 'images' } else { $null }",
+        "    if ($imgSrc -and (Test-Path $imgSrc)) { Copy-Item (Join-Path $imgSrc '*') (Join-Path $dataDir 'images') -Force -ErrorAction SilentlyContinue }",
+        "}",
+        "$cfg = $null",
+        "foreach ($c in @($(if ($prevDir) { Join-Path $prevDir 'settings.json' }), $backupCfg, (Join-Path $dir 'settings.json'))) {",
+        "    if ($c -and (Test-Path $c)) { try { $cfg = Get-Content $c -Raw -Encoding UTF8 | ConvertFrom-Json; break } catch { $cfg = $null } }",
+        "}",
+        "if (-not $cfg) { $cfg = [pscustomobject]@{} }",
+        "$cfg | Add-Member -NotePropertyName FollowAppDirectory -NotePropertyValue $false -Force",
+        "$cfg | Add-Member -NotePropertyName StorageDirectory -NotePropertyValue $dataDir -Force",
+        "$json = $cfg | ConvertTo-Json -Depth 20",
+        "$utf8 = New-Object System.Text.UTF8Encoding($false)",
+        "[System.IO.File]::WriteAllText((Join-Path $dir 'settings.json'), $json, $utf8)",
+        "[System.IO.File]::WriteAllText($backupCfg, $json, $utf8)",
+        "Write-Host \"CopyBox: data dir -> $dataDir; settings carried over from $(if ($prevDir) { $prev.Name } else { 'defaults' })\""
+    ],
+    "checkver": {
+        "github": "https://github.com/1Than499/CopyBox"
+    },
     "autoupdate": {
         "architecture": {
             "64bit": {

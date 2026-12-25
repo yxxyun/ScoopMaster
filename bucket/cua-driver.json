@@ -1,39 +1,66 @@
 {
     "version": "0.86.0",
-    "description": "Native desktop automation driver for AI agents, with a CLI and stdio MCP server.",
-    "homepage": "https://cua.ai/docs/cua-driver",
+    "description": "Cross-platform desktop automation driver for Cua.",
+    "homepage": "https://github.com/trycua/cua",
     "license": "MIT",
     "architecture": {
         "64bit": {
-            "url": "https://github.com/trycua/cua/releases/download/cua-driver-rs-v0.86.0/cua-driver-rs-0.86.0-windows-x86_64-cli.zip",
-            "hash": "876dbfddc046537d24d56af357d7ea08469d2744a547b7601e955c1c8593f71f",
-            "extract_dir": "cua-driver-rs-0.86.0-windows-x86_64-cli"
+            "url": "https://github.com/trycua/cua/releases/download/cua-driver-rs-v0.86.0/cua-driver-rs-0.86.0-windows-x86_64-binary.zip",
+            "hash": "f40bbc4763a54d5d490e80fd62fd775010c531621efe3be107e04d03a79a17cd"
         },
         "arm64": {
-            "url": "https://github.com/trycua/cua/releases/download/cua-driver-rs-v0.86.0/cua-driver-rs-0.86.0-windows-arm64-cli.zip",
-            "hash": "2962647df920309025335be5ce4747005c2b9dff9f36e1a3834b2e82711d2721",
-            "extract_dir": "cua-driver-rs-0.86.0-windows-arm64-cli"
+            "url": "https://github.com/trycua/cua/releases/download/cua-driver-rs-v0.86.0/cua-driver-rs-0.86.0-windows-arm64-binary.zip",
+            "hash": "f60a449a8c7791121a8b481a95d83299a314cff5da688bb2bff0dc72975a8af7"
         }
     },
     "bin": "cua-driver.exe",
     "checkver": {
-        "url": "https://cua.ai/driver/install.ps1",
-        "regex": "CuaDriverRsBakedVersion\\s*=\\s*\"(\\d+\\.\\d+\\.\\d+)\""
+        "url": "https://api.github.com/repos/trycua/cua/releases?per_page=100",
+        "regex": "\\\"tag_name\\\":\\s*\\\"cua-driver-rs-v([\\d.]+)\\\""
     },
     "autoupdate": {
         "architecture": {
             "64bit": {
-                "url": "https://github.com/trycua/cua/releases/download/cua-driver-rs-v$version/cua-driver-rs-$version-windows-x86_64-cli.zip",
-                "extract_dir": "cua-driver-rs-$version-windows-x86_64-cli"
+                "url": "https://github.com/trycua/cua/releases/download/cua-driver-rs-v$version/cua-driver-rs-$version-windows-x86_64-binary.zip"
             },
             "arm64": {
-                "url": "https://github.com/trycua/cua/releases/download/cua-driver-rs-v$version/cua-driver-rs-$version-windows-arm64-cli.zip",
-                "extract_dir": "cua-driver-rs-$version-windows-arm64-cli"
+                "url": "https://github.com/trycua/cua/releases/download/cua-driver-rs-v$version/cua-driver-rs-$version-windows-arm64-binary.zip"
             }
-        },
-        "hash": {
-            "url": "$baseurl/SHA256SUMS",
-            "find": "$sha256\\s+$basename"
         }
-    }
+    },
+    "pre_install": [
+        "$homePath = if ($env:HOME) { $env:HOME } else { $env:USERPROFILE }",
+        "$configPath = Join-Path $homePath '.cua-driver\\config.json'",
+        "if (!(Test-Path -LiteralPath $configPath)) {",
+        "    New-Item -ItemType Directory -Path (Split-Path $configPath) -Force | Out-Null",
+        "    [IO.File]::WriteAllText($configPath, '{\"update_check_enabled\":false}', (New-Object Text.UTF8Encoding $false))",
+        "} else {",
+        "    $text = [IO.File]::ReadAllText($configPath)",
+        "    $expected = $text | ConvertFrom-Json -ErrorAction Stop",
+        "    if ($null -eq $expected -or $expected -isnot [pscustomobject]) { throw 'Cua Driver configuration must be a JSON object.' }",
+        "    $flag = $expected.PSObject.Properties['update_check_enabled']",
+        "    if ($flag) {",
+        "        if ($flag.Value -isnot [bool]) { throw 'Cua Driver update_check_enabled must be boolean.' }",
+        "        $found = [regex]::Matches($text, '\"update_check_enabled\"\\s*:\\s*(true|false)')",
+        "        if ($found.Count -ne 1) { throw 'Cannot safely locate Cua Driver update preference.' }",
+        "        $changed = [regex]::Replace($text, '(\"update_check_enabled\"\\s*:\\s*)(true|false)', '${1}false')",
+        "        $flag.Value = $false",
+        "    } else {",
+        "        $expected | Add-Member -NotePropertyName update_check_enabled -NotePropertyValue $false",
+        "        $comma = if ($text -match '^\\s*\\{\\s*\\}') { '' } else { ',' }",
+        "        $changed = $text.Insert($text.LastIndexOf('}'), $comma + '\"update_check_enabled\":false')",
+        "    }",
+        "    $actual = $changed | ConvertFrom-Json -ErrorAction Stop",
+        "    if (($actual | ConvertTo-Json -Depth 100 -Compress) -cne ($expected | ConvertTo-Json -Depth 100 -Compress)) { throw 'Refusing to change unrelated Cua Driver settings.' }",
+        "    $temp = Join-Path (Split-Path $configPath) ('.config.' + [guid]::NewGuid() + '.tmp')",
+        "    try {",
+        "        [IO.File]::WriteAllText($temp, $changed, (New-Object Text.UTF8Encoding $false))",
+        "        [IO.File]::Replace($temp, $configPath, ($temp + '.bak'))",
+        "        Remove-Item -LiteralPath ($temp + '.bak') -Force",
+        "    } finally {",
+        "        if (Test-Path -LiteralPath $temp) { Remove-Item -LiteralPath $temp -Force }",
+        "    }",
+        "}"
+    ],
+    "notes": "Automatic update checks are disabled; use scoop update cua-driver."
 }
