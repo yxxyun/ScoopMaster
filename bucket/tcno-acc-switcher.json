@@ -3,10 +3,6 @@
     "description": "A Super-fast account switcher for Steam, Battle.net, Epic Games, Origin, Riot, Ubisoft and many others!",
     "homepage": "https://github.com/TcNobo/TcNo-Acc-Switcher",
     "license": "GPL-3.0-only,LGPL-2.1-only,...",
-    "notes": [
-        "Run `First Run Installer` to ensure that all required runtimes are properly installed.",
-        "This step only needs to be performed once per computer — running it again will have no effect."
-    ],
     "architecture": {
         "64bit": {
             "url": "https://github.com/TCNOco/TcNo-Acc-Switcher/releases/download/2025-11-20_03/TcNo-Acc-Switcher_2025-11-20_03.7z",
@@ -24,9 +20,21 @@
         ]
     ],
     "checkver": {
-        "github": "https://api.github.com/repos/TCNOco/TcNo-Acc-Switcher/releases/latest",
-        "jsonpath": "$.assets[?(@.name =~ /.+\\.7z/i)].browser_download_url",
-        "regex": "(?i)download/([\\d._-]+)/(?<name>(?![^\"]+CEF)[^\"]+\\.7z)"
+        "script": [
+            "$headers = @{ 'Accept' = 'application/vnd.github+json'; 'User-Agent' = 'Scoop-KiroBucket' }",
+            "if (-not [string]::IsNullOrWhiteSpace($env:GITHUB_TOKEN)) { $headers['Authorization'] = \"Bearer $env:GITHUB_TOKEN\" }",
+            "$releases = Invoke-RestMethod -Uri 'https://api.github.com/repos/TCNOco/TcNo-Acc-Switcher/releases?per_page=100' -Headers $headers",
+            "$release = $null",
+            "foreach ($candidate in $releases) {",
+            "    if ($candidate.tag_name -notmatch '^\\d{4}-\\d{2}-\\d{2}_\\d{2}$') { continue }",
+            "    $expectedAssetName = \"TcNo-Acc-Switcher_$($candidate.tag_name).7z\"",
+            "    $asset = $candidate.assets | Where-Object { $_.name -eq $expectedAssetName } | Select-Object -First 1",
+            "    if ($asset) { $release = $candidate; break }",
+            "}",
+            "if (-not $release) { throw 'No dated legacy TcNo Account Switcher 7z release was found.' }",
+            "Write-Output $release.tag_name"
+        ],
+        "regex": "^(?<version>\\d{4}-\\d{2}-\\d{2}_\\d{2})$"
     },
     "autoupdate": {
         "architecture": {
@@ -34,5 +42,9 @@
                 "url": "https://github.com/TCNOco/TcNo-Acc-Switcher/releases/download/$version/$matchName"
             }
         }
-    }
+    },
+    "notes": [
+        "Run `First Run Installer` to ensure that all required runtimes are properly installed.",
+        "This step only needs to be performed once per computer — running it again will have no effect."
+    ]
 }
