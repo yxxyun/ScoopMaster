@@ -1,34 +1,67 @@
 {
     "version": "0.2.53",
-    "description": "Open-source Chromium-based web browser with a native GPUI desktop interface.",
+    "description": "Portable Chromium browser (Ardia) with Arc's sidebar, built-in uBlock Origin, and persistent UserData stored inside Scoop.",
     "homepage": "https://ardia.dev",
     "license": "GPL-3.0-only",
-    "url": "https://github.com/ardia-browser/ardia/releases/download/v0.2.53/Ardia-0.2.53-windows-x64-setup.exe",
-    "hash": "c6699966f2c8c6360f32b189d180a00ef461797206942d556ab397b789d0c7da",
-    "innosetup": true,
-    "bin": "Ardia.exe",
+    "depends": "innounp",
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/ardia-browser/ardia/releases/download/v0.2.53/Ardia-0.2.53-windows-x64-setup.exe",
+            "hash": "c6699966f2c8c6360f32b189d180a00ef461797206942d556ab397b789d0c7da"
+        },
+        "arm64": {
+            "url": "https://github.com/ardia-browser/ardia/releases/download/v0.2.53/Ardia-0.2.53-windows-arm64-setup.exe",
+            "hash": "8e30171a980f4853c616040ba013378f3b8b8bf6438e7cdb02ac0c65407b9e19"
+        }
+    },
+    "pre_install": [
+        "innounp -x -b -y -d\"$dir\\_tmp\" \"$dir\\$fname\" \"{tmp}\\*\" | Out-Null",
+        "Expand-InnoArchive -Path \"$dir\\$fname\" -DestinationPath $dir -Removal",
+        "Get-ChildItem \"$dir\\_tmp\" -Recurse -File -Include '*.exe', '*.dll' | ForEach-Object {",
+        "    if (!(Test-Path \"$dir\\$($_.Name)\")) { Move-Item $_.FullName \"$dir\\$($_.Name)\" }",
+        "}",
+        "Remove-Item \"$dir\\_tmp\" -Recurse -Force -ErrorAction SilentlyContinue",
+        "foreach ($file in 'Ardia.exe', 'ArdiaApp.dll', 'chrome_elf.dll', 'chrome.dll') {",
+        "    if (!(Test-Path \"$dir\\$file\")) { throw \"Extraction incomplete: $file is missing\" }",
+        "}"
+    ],
+    "post_install": [
+        "$first = Join-Path $dir 'Ardia,1.ico'; $main = Join-Path $dir 'Ardia.ico'",
+        "if ((Test-Path $first) -and !(Test-Path $main)) { Rename-Item $first 'Ardia.ico' }",
+        "Remove-Item (Join-Path $dir 'Ardia,*.ico') -ErrorAction SilentlyContinue"
+    ],
+    "persist": "UserData",
+    "bin": [
+        [
+            "Ardia.exe",
+            "ardia",
+            "--user-data-dir=\"$persist_dir\\UserData\""
+        ]
+    ],
     "shortcuts": [
         [
             "Ardia.exe",
-            "Ardia"
+            "Ardia",
+            "--user-data-dir=\"$persist_dir\\UserData\""
         ]
     ],
-    "persist": "data",
     "env_set": {
-        "ARDIA_DATA_DIR": "$persist_dir\\data"
+        "ARDIA_DATA_DIR": "$persist_dir\\UserData"
     },
     "checkver": {
-        "url": "https://api.github.com/repos/ardia-browser/ardia/releases/latest",
-        "jsonpath": "$.tag_name",
-        "regex": "^v(?<version>\\d+\\.\\d+\\.\\d+)$"
+        "github": "https://github.com/ardia-browser/ardia"
     },
     "autoupdate": {
-        "url": "https://github.com/ardia-browser/ardia/releases/download/v$version/Ardia-$version-windows-x64-setup.exe",
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/ardia-browser/ardia/releases/download/v$version/Ardia-$version-windows-x64-setup.exe"
+            },
+            "arm64": {
+                "url": "https://github.com/ardia-browser/ardia/releases/download/v$version/Ardia-$version-windows-arm64-setup.exe"
+            }
+        },
         "hash": {
-            "url": "https://api.github.com/repos/ardia-browser/ardia/releases/tags/v$version",
-            "jsonpath": "$.assets[?(@.name == 'Ardia-$version-windows-x64-setup.exe')].digest",
-            "regex": "^sha256:([a-fA-F0-9]{64})$"
+            "url": "$url.sha256"
         }
-    },
-    "depends": "innounp"
+    }
 }

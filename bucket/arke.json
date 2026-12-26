@@ -1,23 +1,19 @@
 {
-    "version": "0.15.0",
-    "description": "A file explorer for Windows that never freezes (Rust + GPUI, single exe)",
+    "version": "0.15.1",
+    "description": "Arke —— Rust + GPUI 显卡直出文件管理器（永不卡顿，单 EXE 便携，AGPL-3.0）",
     "homepage": "https://github.com/Koimsurai/Arke",
-    "license": "AGPL-3.0-only",
+    "license": {
+        "identifier": "AGPL-3.0-only",
+        "url": "https://github.com/Koimsurai/Arke/blob/main/LICENSE"
+    },
     "notes": [
-        "用户数据位于 %APPDATA%\\Arke（设置、工作区、主机密钥）与 %LOCALAPPDATA%\\Arke（搜索索引、缩略图、日志）。本清单在安装时把这两个目录接到 persist\\arke\\roaming 与 persist\\arke\\local，升级和 scoop uninstall（不带 -p）不会丢数据，加 -p 才会连数据一起删。",
-        "首次安装时如果这两个目录已有真实旧数据（官网安装版或便携版留下的），会整份搬进 persist；如果 persist 里已有数据，旧目录会改名为 *.old-<时间戳> 保留，由你决定是否合并。",
-        "Arke 内置更新器会就地替换 exe，与 Scoop 的版本目录模型冲突；本清单在安装时把设置里的 update_auto 设为 false 关闭自动更新，升级请用 scoop update arke，不要在应用内下载/安装更新。",
-        "在非标准 Scoop 根目录（不是 %USERPROFILE%\\scoop 布局）下，Arke 可能识别不到自己由 Scoop 管理：此时应用内“Remove Arke from this PC”会删掉 exe。卸载请始终用 scoop uninstall arke。",
-        "“Open folders in Arke / Win+E 接管”、实时搜索服务、开机启动、开始菜单快捷方式等系统集成均可正常使用，由 pre_uninstall 调用 arke --uninstall 负责撤销。"
+        "仅从 GitHub Releases / 官方 Scoop Bucket / SourceForge 镜像获取；严防 arke-explorer.com、github.com/arke-file-explorer 等仿冒木马站",
+        "每次发版官方附 arke.exe.sha256 与 .minisig 签名"
     ],
     "architecture": {
         "64bit": {
-            "url": "https://github.com/Koimsurai/Arke/releases/download/v0.15.0/arke-0.15.0.exe#/arke.exe",
-            "hash": "4e7a38c4f50c8fe410bfbe12d691a3d0e6c6b0b936667c5f308276b465a77de1"
-        },
-        "arm64": {
-            "url": "https://github.com/Koimsurai/Arke/releases/download/v0.15.0/arke-0.15.0-arm64.exe#/arke.exe",
-            "hash": "d4f2a4e5a7c44552df5a84868e697e9b3a39377a4a6364b43c24762a443643ae"
+            "url": "https://github.com/Koimsurai/Arke/releases/download/v0.15.1/arke.exe",
+            "hash": "abe23d5d836e31b0ac812c280d40ada60827bd49b9b0e19e9eea515c04f5513d"
         }
     },
     "bin": "arke.exe",
@@ -27,85 +23,19 @@
             "Arke"
         ]
     ],
-    "persist": [
-        "roaming",
-        "local"
-    ],
-    "post_install": [
-        "$ErrorActionPreference = 'Stop'",
-        "function Link-ArkeDir([string]$link, [string]$target, [string]$label) {",
-        "    if (-not (Test-Path -LiteralPath $target)) { New-Item -ItemType Directory -Path $target -Force | Out-Null }",
-        "    $targetFull = (Resolve-Path -LiteralPath $target).Path",
-        "    $item = Get-Item -LiteralPath $link -Force -ErrorAction SilentlyContinue",
-        "    if ($item) {",
-        "        if ($item.LinkType) {",
-        "            $current = @($item.Target)[0]",
-        "            $resolved = if ($current) { (Resolve-Path -LiteralPath $current -ErrorAction SilentlyContinue).Path } else { $null }",
-        "            if ($resolved -and ($resolved -ieq $targetFull)) {",
-        "                info \"[Link]: $label 已接到 $target，跳过\"",
-        "                return",
-        "            }",
-        "            if ($resolved) {",
-        "                warn \"[Link]: $label 已是指向 $resolved 的链接，保持不动（数据不落在 persist，本清单的持久化对它不生效）\"",
-        "                return",
-        "            }",
-        "            $item.Delete()",
-        "        } elseif (Get-ChildItem -LiteralPath $target -Force) {",
-        "            $backup = \"$link.old-$(Get-Date -Format yyyyMMddHHmmss)\"",
-        "            Move-Item -LiteralPath $link -Destination $backup -Force",
-        "            warn \"[Link]: $label 里有旧数据而 persist 中已有数据，旧目录已改名为 $backup 保留，需要的话请手工合并\"",
-        "        } else {",
-        "            Remove-Item -LiteralPath $target -Recurse -Force",
-        "            Move-Item -LiteralPath $link -Destination $target -Force",
-        "        }",
-        "    }",
-        "    New-Item -ItemType Junction -Path $link -Value $target | Out-Null",
-        "    info \"[Link]: $label -> $target\"",
-        "}",
-        "Link-ArkeDir \"$env:APPDATA\\Arke\" \"$persist_dir\\roaming\" '%APPDATA%\\Arke'",
-        "Link-ArkeDir \"$env:LOCALAPPDATA\\Arke\" \"$persist_dir\\local\" '%LOCALAPPDATA%\\Arke'",
-        "# 应用内自动更新会替换 exe，与 Scoop 版本目录模型冲突；关闭自动更新，统一用 scoop update arke",
-        "$settingsFile = \"$persist_dir\\roaming\\settings.json\"",
-        "$settings = $null",
-        "if (Test-Path -LiteralPath $settingsFile -PathType Leaf) {",
-        "    try { $settings = Get-Content -LiteralPath $settingsFile -Raw | ConvertFrom-Json }",
-        "    catch { warn \"无法解析 $settingsFile，请手动把 update_auto 改为 false\" }",
-        "}",
-        "if (-not $settings) { $settings = [pscustomobject]@{} }",
-        "$settings | Add-Member -NotePropertyName update_auto -NotePropertyValue $false -Force",
-        "try {",
-        "    $json = $settings | ConvertTo-Json -Depth 100",
-        "    [System.IO.File]::WriteAllText($settingsFile, $json, (New-Object System.Text.UTF8Encoding($false)))",
-        "} catch { warn \"写入 $settingsFile 失败，请手动把 update_auto 改为 false\" }"
-    ],
-    "pre_uninstall": [
-        "if ($cmd -eq 'uninstall') {",
-        "    $arkeArgs = @('--uninstall', '--quiet')",
-        "    $scope = if ($global) { ' --global' } else { '' }",
-        "    $retry = \"scoop uninstall arke$scope\"",
-        "    if ($purge) { $retry += ' --purge' } else { $arkeArgs += '--keep-settings' }",
-        "    $arke = Start-Process \"$dir\\arke.exe\" -ArgumentList $arkeArgs -Wait -PassThru",
-        "    if ($arke.ExitCode -ne 0) {",
-        "        warn 'Arke 未能撤销它设置的全部系统改动（例如搜索服务的管理员授权被拒绝）。'",
-        "        warn \"请重新安装后再次运行 '$retry'。\"",
-        "    }",
-        "}"
-    ],
-    "checkver": "github",
+    "checkver": {
+        "url": "https://github.com/Koimsurai/Arke/releases.atom",
+        "regex": "releases/tag/v([\\d.]+)"
+    },
     "autoupdate": {
         "architecture": {
             "64bit": {
-                "url": "https://github.com/Koimsurai/Arke/releases/download/v$version/arke-$version.exe#/arke.exe",
-                "hash": {
-                    "url": "https://github.com/Koimsurai/Arke/releases/download/v$version/arke-$version.exe.sha256"
-                }
-            },
-            "arm64": {
-                "url": "https://github.com/Koimsurai/Arke/releases/download/v$version/arke-$version-arm64.exe#/arke.exe",
-                "hash": {
-                    "url": "https://github.com/Koimsurai/Arke/releases/download/v$version/arke-$version-arm64.exe.sha256"
-                }
+                "url": "https://github.com/Koimsurai/Arke/releases/download/v$version/arke.exe"
             }
+        },
+        "hash": {
+            "url": "https://github.com/Koimsurai/Arke/releases/download/v$version/arke-$version.exe.sha256",
+            "regex": "([0-9a-f]{64})\\s+arke-[\\d.]+\\.exe"
         }
     }
 }

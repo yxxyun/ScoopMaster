@@ -1,0 +1,92 @@
+{
+    "version": "1.6.18",
+    "description": "MeshCore command-line client for companion radios and repeaters over USB serial, TCP or Bluetooth LE.",
+    "homepage": "https://github.com/meshcore-dev/meshcore-cli",
+    "license": {
+        "identifier": "MIT",
+        "url": "https://github.com/meshcore-dev/meshcore-cli/blob/HEAD/LICENSE"
+    },
+    "notes": [
+        "Commands: meshcore-cli and meshcli. Run meshcore-cli -h for help.",
+        "Installed from the official PyPI wheel into a private uv-managed Python 3.13 environment.",
+        "Install and update need internet access to download Python and dependencies. Dependencies are not locked.",
+        "USB serial: meshcore-cli -s COM3 infos",
+        "TCP: meshcore-cli -t 192.168.1.100 infos",
+        "BLE device selector: meshcore-cli -S",
+        "Raw serial repeater console: meshcore-cli -r -s COM3",
+        "Use the transport supported by the node firmware; BLE-only companions do not expose the serial companion interface.",
+        "Optional CLI settings, history, logs and init scripts stay in %USERPROFILE%\\.config\\meshcore if the directory exists; Scoop does not move or delete them.",
+        "The Scoop Apps shortcut shows help and waits for a key."
+    ],
+    "depends": "uv",
+    "url": "https://files.pythonhosted.org/packages/ba/fa/0cabec72b5c0d242555332320dbae41df2470afad877bc755cb541509d38/meshcore_cli-1.6.18-py3-none-any.whl",
+    "hash": "22dd8ec46cabafa5b6eeb5b966394cd8078cdefaaa34d54dcee1952694f867ba",
+    "pre_install": [
+        "if ($cmd -eq 'install') {",
+        "  $bucketDir = if ($bucket) { Find-BucketDirectory -Name $bucket -Root } else { $null }",
+        "  $finder = if ($bucketDir) { Join-Path $bucketDir 'scripts\\common\\Find-CommandConflict.ps1' } else { $null }",
+        "  if ($finder -and (Test-Path -LiteralPath $finder)) {",
+        "    $found = @(& $finder -App $app -Command 'meshcore-cli', 'meshcli' -ShimDir \"$scoopdir\\shims\", \"$globaldir\\shims\")",
+        "    $owners = @($found | Where-Object Kind -eq 'Scoop' | ForEach-Object Owner | Select-Object -Unique)",
+        "    if ($owners) {",
+        "      $list = $owners -join ', '",
+        "      error \"$app conflicts with $list, which owns a meshcore-cli or meshcli shim. Uninstall the conflicting Scoop app first. Run 'scoop uninstall $app' or install again to clean up the failed installation.\"",
+        "      break",
+        "    }",
+        "    foreach ($copy in @($found | Where-Object Kind -eq 'Outside')) {",
+        "      $where = $copy.Path -replace [regex]::Escape($env:USERPROFILE), '%USERPROFILE%'",
+        "      warn \"Another $($copy.Command) executable is on the PATH: $where. Both copies can coexist; the first on the PATH wins.\"",
+        "    }",
+        "  }",
+        "}",
+        "Set-Content -LiteralPath \"$dir\\MeshCore-CLI.cmd\" -Value @('@ECHO OFF', ':: MeshCore CLI: Scoop Apps launcher.', 'ECHO MeshCore CLI - manage companion radios and repeaters.', 'ECHO.', 'CALL \"%~dp0venv\\Scripts\\meshcore-cli.exe\" -h', 'ECHO.', 'PAUSE') -Encoding ASCII"
+    ],
+    "installer": {
+        "script": [
+            "# Install the already hash-checked wheel, from PyPI.",
+            "$uv = \"$(appdir uv $global)\\current\\uv.exe\"",
+            "$wheel = Get-Item -LiteralPath (Join-Path $dir \"meshcore_cli-$version-py3-none-any.whl\") -ErrorAction Stop",
+            "$requirement = \"meshcore-cli @ $(([uri]$wheel.FullName).AbsoluteUri)\"",
+            "$vars = 'UV_PYTHON_INSTALL_DIR', 'UV_PYTHON_INSTALL_BIN', 'UV_PYTHON_INSTALL_REGISTRY'",
+            "$previous = @{}",
+            "foreach ($name in $vars) { $previous[$name] = [Environment]::GetEnvironmentVariable($name, 'Process') }",
+            "$env:UV_PYTHON_INSTALL_DIR = \"$dir\\python\"",
+            "$env:UV_PYTHON_INSTALL_BIN = '0'",
+            "$env:UV_PYTHON_INSTALL_REGISTRY = '0'",
+            "try {",
+            "  & $uv venv \"$dir\\venv\" --managed-python --python 3.13",
+            "  if ($LASTEXITCODE) { throw \"uv venv failed with exit code $LASTEXITCODE\" }",
+            "  & $uv pip install --python \"$dir\\venv\\Scripts\\python.exe\" $requirement",
+            "  if ($LASTEXITCODE) { throw \"uv pip install failed with exit code $LASTEXITCODE\" }",
+            "  foreach ($name in 'meshcore-cli', 'meshcli') {",
+            "    $output = & (Join-Path $dir \"venv\\Scripts\\$name.exe\") -v",
+            "    if ($LASTEXITCODE -or (($output -join \"`n\") -notmatch [regex]::Escape(\"v$version\"))) { throw \"MeshCore CLI version smoke test failed for $name.\" }",
+            "  }",
+            "} finally {",
+            "  foreach ($name in $vars) { [Environment]::SetEnvironmentVariable($name, $previous[$name], 'Process') }",
+            "}"
+        ]
+    },
+    "bin": [
+        "venv\\Scripts\\meshcore-cli.exe",
+        "venv\\Scripts\\meshcli.exe"
+    ],
+    "shortcuts": [
+        [
+            "MeshCore-CLI.cmd",
+            "MeshCore CLI"
+        ]
+    ],
+    "checkver": {
+        "url": "https://pypi.org/pypi/meshcore-cli/json",
+        "jsonpath": "$.urls[?(@.packagetype == 'bdist_wheel')].url",
+        "regex": "https://files\\.pythonhosted\\.org/packages/(?<path>[0-9a-f]{2}/[0-9a-f]{2}/[0-9a-f]{60})/meshcore_cli-(?<version>\\d+(?:\\.\\d+)+)-py3-none-any\\.whl"
+    },
+    "autoupdate": {
+        "url": "https://files.pythonhosted.org/packages/$matchPath/meshcore_cli-$version-py3-none-any.whl",
+        "hash": {
+            "url": "https://pypi.org/pypi/meshcore-cli/$version/json",
+            "jsonpath": "$.urls[?(@.packagetype == 'bdist_wheel')].digests.sha256"
+        }
+    }
+}
