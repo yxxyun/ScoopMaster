@@ -1,0 +1,101 @@
+{
+    "version": "0.10.0",
+    "description": "Offline wallpaper library for browsing, previewing, and setting desktop backgrounds.",
+    "homepage": "https://github.com/stillvale/stillvale",
+    "license": {
+        "identifier": "MIT",
+        "url": "https://github.com/stillvale/stillvale/blob/main/LICENSE"
+    },
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/stillvale/stillvale/releases/download/v0.10.0/Stillvale-Windows-x64.exe",
+            "hash": "386f3b531e78a5e1552ad7075b710752f6bbe2b7d8aef072f1493c96b60a82e2"
+        }
+    },
+    "installer": {
+        "args": [
+            "/S",
+            "/D=$dir"
+        ]
+    },
+    "uninstaller": {
+        "script": [
+            "$uninstaller = Join-Path $dir 'uninstall.exe'",
+            "if (-not (Test-Path -LiteralPath $uninstaller -PathType Leaf)) { throw 'Stillvale Tauri NSIS uninstaller was not found in the Scoop version directory.' }",
+            "$arguments = @('/S', ('\"' + '_?=' + $dir + '\"'))",
+            "$process = Start-Process -FilePath $uninstaller -ArgumentList $arguments -WorkingDirectory $dir -Wait -PassThru -ErrorAction Stop",
+            "if ($process.ExitCode -ne 0) { throw ('Stillvale uninstaller exited with code {0}.' -f $process.ExitCode) }"
+        ]
+    },
+    "post_install": [
+        "$source = Join-Path $env:LOCALAPPDATA 'studio.stillvale.desktop\\library'",
+        "$target = Join-Path $persist_dir 'library'",
+        "New-Item -ItemType Directory -Path $target -Force | Out-Null",
+        "$alreadyLinked = $false",
+        "if (Test-Path -LiteralPath $source) {",
+        "    $item = Get-Item -LiteralPath $source -Force",
+        "    if (($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) {",
+        "        $linkTarget = @($item.Target)[0]",
+        "        if ([string]::IsNullOrWhiteSpace([string]$linkTarget)) { throw 'Stillvale library path is a reparse point, but its target could not be resolved.' }",
+        "        $actual = [IO.Path]::GetFullPath([string]$linkTarget).TrimEnd('\\')",
+        "        $expected = [IO.Path]::GetFullPath($target).TrimEnd('\\')",
+        "        if ($actual -ine $expected) { throw \"Stillvale library path already points to '$actual', not the Scoop persist directory '$expected'.\" }",
+        "        $alreadyLinked = $true",
+        "    } else {",
+        "        $sourceItems = @(Get-ChildItem -LiteralPath $source -Force -ErrorAction Stop)",
+        "        $targetItems = @(Get-ChildItem -LiteralPath $target -Force -ErrorAction Stop)",
+        "        if ($sourceItems.Count -gt 0 -and $targetItems.Count -gt 0) { throw 'Both the existing Stillvale library and Scoop persist library contain data. They were left untouched to avoid overwriting either copy.' }",
+        "        foreach ($entry in $sourceItems) { Move-Item -LiteralPath $entry.FullName -Destination $target -Force -ErrorAction Stop }",
+        "        [IO.Directory]::Delete($source, $false)",
+        "    }",
+        "}",
+        "if (-not $alreadyLinked) {",
+        "    New-Item -ItemType Directory -Path (Split-Path -Parent $source) -Force | Out-Null",
+        "    New-Item -ItemType Junction -Path $source -Target $target -ErrorAction Stop | Out-Null",
+        "}"
+    ],
+    "pre_uninstall": [
+        "$source = Join-Path $env:LOCALAPPDATA 'studio.stillvale.desktop\\library'",
+        "$target = Join-Path $persist_dir 'library'",
+        "if (Test-Path -LiteralPath $source) {",
+        "    $item = Get-Item -LiteralPath $source -Force",
+        "    if (($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) {",
+        "        $linkTarget = @($item.Target)[0]",
+        "        if ([string]::IsNullOrWhiteSpace([string]$linkTarget)) { throw 'Cannot safely remove the Stillvale library junction because its target could not be resolved.' }",
+        "        $actual = [IO.Path]::GetFullPath([string]$linkTarget).TrimEnd('\\')",
+        "        $expected = [IO.Path]::GetFullPath($target).TrimEnd('\\')",
+        "        if ($actual -ine $expected) { throw \"Refusing to remove a Stillvale library junction that points to '$actual' instead of '$expected'.\" }",
+        "        [IO.Directory]::Delete($source, $false)",
+        "    }",
+        "}"
+    ],
+    "bin": "stillvale.exe",
+    "shortcuts": [
+        [
+            "stillvale.exe",
+            "Stillvale"
+        ]
+    ],
+    "notes": [
+        "Nonportable: the Tauri installer installs the Microsoft Edge WebView2 Runtime if it is missing. This system Runtime is not managed by Scoop.",
+        "The application's library at %LOCALAPPDATA%\\studio.stillvale.desktop\\library is linked to Scoop persist\\stillvale\\library. Uninstall removes only the junction and retains the library data.",
+        "Stillvale's built-in updater remains enabled. Scoop version management is recommended so updates stay aligned with the manifest."
+    ],
+    "checkver": {
+        "url": "https://api.github.com/repos/stillvale/stillvale/releases/latest",
+        "jsonpath": "$.tag_name",
+        "regex": "^v(?<version>[\\d.]+)$"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/stillvale/stillvale/releases/download/v$version/Stillvale-Windows-x64.exe",
+                "hash": {
+                    "url": "https://api.github.com/repos/stillvale/stillvale/releases/tags/v$version",
+                    "jsonpath": "$.assets[?(@.name == 'Stillvale-Windows-x64.exe')].digest",
+                    "regex": "^sha256:([a-fA-F0-9]{64})$"
+                }
+            }
+        }
+    }
+}

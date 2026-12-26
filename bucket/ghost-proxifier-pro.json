@@ -1,27 +1,70 @@
 {
-    "$schema": "https://raw.githubusercontent.com/ScoopInstaller/Scoop/master/schema.json",
-    "version": "1.2.0",
-    "description": "Process-level transparent proxy engine — injects a DLL into target processes, hooks the Winsock API, and transparently forwards all network traffic through an HTTP proxy. No virtual adapter. No routing table changes. The proxy is completely invisible to applications",
+    "version": "1.3.1",
+    "description": "Windows process-level transparent proxy client supporting HTTP, SOCKS5, TCP, UDP, and per-application routing.",
     "homepage": "https://github.com/liliBestCoder/ghost-proxifier-pro",
-    "license": "Freeware",
+    "license": "Unknown",
     "architecture": {
         "64bit": {
-            "url": "https://github.com/liliBestCoder/ghost-proxifier-pro/releases/download/v1.2.0/GhostProxifier-Pro-Installer.msi",
-            "hash": "2920c92a4571194b791e58dbd44d583c783d6f35493fca653806d75f8102aec0"
+            "url": "https://github.com/liliBestCoder/ghost-proxifier-pro/releases/download/v1.3.1/GhostProxifier-1.3.1-win64.msi#/setup.msi_",
+            "hash": "b77e8ca308a954e5fbbb5b1a4692a1509128f365dcebe712fcbc6fc7bd60169d"
         }
     },
-    "extract_dir": "GhostProxifier",
-    "shortcuts": [
-        [
-            "ghost-proxifier.exe",
-            "Ghost Proxifier Pro"
+    "installer": {
+        "script": [
+            "$msi = Join-Path $dir 'setup.msi_'",
+            "if (-not (Test-Path -LiteralPath $msi -PathType Leaf)) { throw 'The official Ghost Proxifier Pro MSI was not downloaded to the expected Scoop path.' }",
+            "$log = Join-Path $dir 'msi-install.log'",
+            "$arguments = @('/i', ('\"' + $msi + '\"'), '/qn', '/norestart', '/l*v', ('\"' + $log + '\"'))",
+            "$process = Start-Process -FilePath (Join-Path $env:WINDIR 'System32\\msiexec.exe') -ArgumentList $arguments -Wait -PassThru -ErrorAction Stop",
+            "if ($process.ExitCode -notin @(0, 3010)) { throw ('Ghost Proxifier Pro MSI installation failed with exit code {0}. See {1}' -f $process.ExitCode, $log) }",
+            "if ($process.ExitCode -eq 3010) { info 'Windows Installer requested a restart; restart Windows before using all system components.' }"
         ]
+    },
+    "uninstaller": {
+        "script": [
+            "$msi = Join-Path $dir 'setup.msi_'",
+            "if (-not (Test-Path -LiteralPath $msi -PathType Leaf)) { throw 'The original Ghost Proxifier Pro MSI is missing; refusing to attempt an untracked product removal.' }",
+            "$service = Get-Service -Name 'GhostProxifier' -ErrorAction SilentlyContinue",
+            "if ($service -and $service.Status -ne 'Stopped') { Stop-Service -Name 'GhostProxifier' -Force -ErrorAction Stop }",
+            "$log = Join-Path $dir 'msi-uninstall.log'",
+            "$arguments = @('/x', ('\"' + $msi + '\"'), '/qn', '/norestart', '/l*v', ('\"' + $log + '\"'))",
+            "$process = Start-Process -FilePath (Join-Path $env:WINDIR 'System32\\msiexec.exe') -ArgumentList $arguments -Wait -PassThru -ErrorAction Stop",
+            "if ($process.ExitCode -notin @(0, 3010)) { throw ('Ghost Proxifier Pro MSI removal failed with exit code {0}. See {1}' -f $process.ExitCode, $log) }"
+        ]
+    },
+    "post_uninstall": [
+        "$service = Get-CimInstance -ClassName Win32_Service -Filter \"Name='GhostProxifier'\" -ErrorAction SilentlyContinue",
+        "if ($service) {",
+        "    if ($service.State -ne 'Stopped') { Stop-Service -Name 'GhostProxifier' -Force -ErrorAction Stop }",
+        "    & (Join-Path $env:WINDIR 'System32\\sc.exe') delete 'GhostProxifier' | Out-Null",
+        "    if ($LASTEXITCODE -notin @(0, 1072)) { throw \"The GhostProxifier Windows service remains after MSI removal (sc.exe exit code $LASTEXITCODE).\" }",
+        "    $deadline = [DateTime]::UtcNow.AddSeconds(20)",
+        "    do {",
+        "        Start-Sleep -Milliseconds 500",
+        "        $service = Get-CimInstance -ClassName Win32_Service -Filter \"Name='GhostProxifier'\" -ErrorAction SilentlyContinue",
+        "    } while ($service -and [DateTime]::UtcNow -lt $deadline)",
+        "    if ($service) { throw 'GhostProxifier is still registered with Windows after the cleanup attempt.' }",
+        "}"
     ],
-    "checkver": "github",
+    "notes": [
+        "Nonportable: the official MSI installs the Windows application and is used instead of the portable ZIP because the application registers the GhostProxifier Watchdog security service on first use. The service is stopped before MSI removal and any remaining registration is removed and checked afterward.",
+        "The Microsoft Edge WebView2 Runtime is required by both official installation formats and must be installed separately if missing.",
+        "No application executable or install directory is guessed in this manifest; the official MSI owns its installation location and Start Menu integration."
+    ],
+    "checkver": {
+        "url": "https://api.github.com/repos/liliBestCoder/ghost-proxifier-pro/releases/latest",
+        "jsonpath": "$.tag_name",
+        "regex": "^v(?<version>[\\d.]+)$"
+    },
     "autoupdate": {
         "architecture": {
             "64bit": {
-                "url": "https://github.com/liliBestCoder/ghost-proxifier-pro/releases/download/v$version/GhostProxifier-Pro-Installer.msi"
+                "url": "https://github.com/liliBestCoder/ghost-proxifier-pro/releases/download/v$version/GhostProxifier-$version-win64.msi#/setup.msi_",
+                "hash": {
+                    "url": "https://api.github.com/repos/liliBestCoder/ghost-proxifier-pro/releases/tags/v$version",
+                    "jsonpath": "$.assets[?(@.name == 'GhostProxifier-$version-win64.msi')].digest",
+                    "regex": "^sha256:([a-fA-F0-9]{64})$"
+                }
             }
         }
     }

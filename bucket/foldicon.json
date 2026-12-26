@@ -1,0 +1,88 @@
+{
+    "version": "1.0.0",
+    "description": "Windows 11 folder icon picker with search and a built-in Fluent icon library.",
+    "homepage": "https://github.com/EasyXploit/Foldicon",
+    "license": "GPL-3.0-only",
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/EasyXploit/Foldicon/releases/download/v1.0.0/Foldicon-Setup-1.0.0-x64.exe",
+            "hash": "7e08cd44f3919b0c8227428cce7aca234e472c35b7a1e919c1c8ccee3f6cf4fb"
+        },
+        "arm64": {
+            "url": "https://github.com/EasyXploit/Foldicon/releases/download/v1.0.0/Foldicon-Setup-1.0.0-arm64.exe",
+            "hash": "b4f318575b62497830ce0362c5ad16815eec0ba65658116843cd7955d412ded4"
+        }
+    },
+    "innosetup": true,
+    "persist": "userdata",
+    "post_install": [
+        "$ErrorActionPreference = 'Stop'",
+        "$exe = Get-ChildItem -LiteralPath $dir -Filter 'Foldicon.exe' -File -Recurse | Select-Object -First 1",
+        "if (-not $exe) { abort 'Foldicon.exe was not found in the extracted Inno payload.' }",
+        "$relative = $exe.FullName.Substring($dir.TrimEnd('\\').Length).TrimStart('\\')",
+        "$stableExe = Join-Path (Join-Path (Split-Path $dir -Parent) 'current') $relative",
+        "$data = Join-Path $env:LOCALAPPDATA 'Foldicon'",
+        "$target = Join-Path $persist_dir 'userdata'",
+        "New-Item -ItemType Directory -Path $target -Force | Out-Null",
+        "if (Test-Path -LiteralPath $data) { $item = Get-Item -LiteralPath $data -Force; if ($item.LinkType -eq 'Junction' -and ([string]$item.Target).TrimEnd('\\') -ieq $target.TrimEnd('\\')) { Remove-Item -LiteralPath $data -Force } elseif ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { abort 'A different reparse point already exists at %LOCALAPPDATA%\\Foldicon.' } else { Get-ChildItem -LiteralPath $data -Force | ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $target -Recurse -Force }; Remove-Item -LiteralPath $data -Recurse -Force } }",
+        "New-Item -ItemType Junction -Path $data -Target $target | Out-Null",
+        "$root = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey('Software\\Classes\\Directory\\shell\\Foldicon.Kirobucket')",
+        "$root.SetValue('MUIVerb', 'Change icon')",
+        "$root.SetValue('Icon', ('\"' + $stableExe + '\",0'))",
+        "$command = $root.CreateSubKey('command')",
+        "$command.SetValue('', ('\"' + $stableExe + '\" --pick \"%1\"'))",
+        "$command.Dispose(); $root.Dispose()",
+        "$shortcutDir = Join-Path $env:APPDATA 'Microsoft\\Windows\\Start Menu\\Programs\\Scoop Apps'",
+        "New-Item -ItemType Directory -Path $shortcutDir -Force | Out-Null",
+        "$ws = New-Object -ComObject WScript.Shell",
+        "$link = $ws.CreateShortcut((Join-Path $shortcutDir 'Foldicon.lnk'))",
+        "$link.TargetPath = $stableExe; $link.WorkingDirectory = Split-Path $stableExe -Parent; $link.Save()",
+        "[void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($link); [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($ws)"
+    ],
+    "uninstaller": {
+        "script": [
+            "$ErrorActionPreference = 'SilentlyContinue'",
+            "$menu = 'HKCU:\\Software\\Classes\\Directory\\shell\\Foldicon.Kirobucket'",
+            "if (Test-Path -LiteralPath $menu) { Remove-Item -LiteralPath $menu -Recurse -Force }",
+            "$shortcut = Join-Path $env:APPDATA 'Microsoft\\Windows\\Start Menu\\Programs\\Scoop Apps\\Foldicon.lnk'",
+            "if (Test-Path -LiteralPath $shortcut) { Remove-Item -LiteralPath $shortcut -Force }",
+            "$data = Join-Path $env:LOCALAPPDATA 'Foldicon'; $target = Join-Path $persist_dir 'userdata'",
+            "if (Test-Path -LiteralPath $data) { $item = Get-Item -LiteralPath $data -Force; if ($item.LinkType -eq 'Junction' -and ([string]$item.Target).TrimEnd('\\') -ieq $target.TrimEnd('\\')) { Remove-Item -LiteralPath $data -Force } }"
+        ]
+    },
+    "checkver": {
+        "url": "https://api.github.com/repos/EasyXploit/Foldicon/releases/latest",
+        "jsonpath": "$.tag_name",
+        "regex": "^v(?<version>[\\d.]+)$"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/EasyXploit/Foldicon/releases/download/v$version/Foldicon-Setup-$version-x64.exe"
+            },
+            "arm64": {
+                "url": "https://github.com/EasyXploit/Foldicon/releases/download/v$version/Foldicon-Setup-$version-arm64.exe"
+            }
+        },
+        "hash": {
+            "mode": "json",
+            "url": "https://api.github.com/repos/EasyXploit/Foldicon/releases/tags/v$version",
+            "jsonpath": "$.assets[?(@.name == '$basename')].digest"
+        }
+    },
+    "notes": [
+        "Requires Windows 11 (build 22000 or newer); the upstream project publishes x64 and ARM64 builds only.",
+        "The official Inno Setup payload is extracted into Scoop; the vendor installer and its machine-level certificate trust are not installed.",
+        "Scoop registers a current-user classic Explorer command. The upstream modern context-menu integration is not installed, so the command may appear under Show more options.",
+        "Foldicon stores settings under %LOCALAPPDATA%\\\\Foldicon. The manifest links that directory to Scoop persist and retains its contents after uninstall."
+    ],
+    "pre_install": [
+        "if ([Environment]::OSVersion.Version.Build -lt 22000) { abort 'Foldicon requires Windows 11 (build 22000 or newer).' }",
+        "$running = @(Get-Process -Name 'Foldicon' -ErrorAction SilentlyContinue)",
+        "if ($running.Count -gt 0) { abort 'Close Foldicon before installing or updating it.' }"
+    ],
+    "pre_uninstall": [
+        "$running = @(Get-Process -Name 'Foldicon' -ErrorAction SilentlyContinue)",
+        "if ($running.Count -gt 0) { abort 'Close Foldicon before uninstalling it.' }"
+    ]
+}

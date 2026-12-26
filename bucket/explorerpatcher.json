@@ -1,9 +1,15 @@
 {
     "version": "26100.9711.71.3",
-    "description": "Enhances the working environment on Windows",
+    "description": "增强 Windows 工作环境的工具：任务栏、开始菜单与资源管理器的外观和行为定制。",
     "homepage": "https://github.com/valinet/ExplorerPatcher",
-    "license": "GPL-2.0-only",
-    "notes": "Installs system-wide into 'C:\\Program Files\\ExplorerPatcher', restarts Explorer, and requires administrator privileges.",
+    "license": "GPL-2.0",
+    "notes": [
+        "系统级修改：安装程序会把 dxgi.dll 写入 C:\\Windows，并给 explorer.exe 设置 IFEO 注入，需要管理员权限。",
+        "安装后需重启资源管理器才生效：任务管理器 → Windows 资源管理器 → 重新启动；或注销/重启系统。",
+        "卸载：scoop uninstall explorerpatcher（本清单用 ep_setup.exe /uninstall_silent），重启后彻底移除。",
+        "Windows 功能更新（大版本升级）后可能失效，需要更新到对应 build 的 EP 版本。",
+        "配置入口在任务栏/开始菜单右键菜单里的「属性」。"
+    ],
     "architecture": {
         "64bit": {
             "url": "https://github.com/valinet/ExplorerPatcher/releases/download/26100.9711.71.3/ep_setup.exe",
@@ -16,20 +22,31 @@
     },
     "installer": {
         "script": [
-            "$setup = Start-Process \"$dir\\ep_setup.exe\" -PassThru",
-            "if (-not $setup.WaitForExit(60000)) { throw 'ExplorerPatcher setup timed out.' }",
-            "if (-not (Test-Path \"$env:ProgramFiles\\ExplorerPatcher\\ep_setup.exe\")) { throw 'ExplorerPatcher setup did not install.' }"
+            "$ep = \"$dir\\ep_setup.exe\"",
+            "$identity = [Security.Principal.WindowsIdentity]::GetCurrent()",
+            "$principal = [Security.Principal.WindowsPrincipal]::new($identity)",
+            "if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {",
+            "    error 'ExplorerPatcher 会改动 C:\\Windows 与 explorer.exe，需要管理员权限。请右键以管理员身份打开 PowerShell / Windows Terminal 后重新执行：scoop install explorerpatcher'",
+            "    exit 1",
+            "}",
+            "$process = Start-Process -FilePath $ep -WorkingDirectory $dir -Wait -PassThru",
+            "if ($null -ne $process.ExitCode -and $process.ExitCode -ne 0) {",
+            "    error \"ExplorerPatcher 安装失败，退出码：$($process.ExitCode)\"",
+            "    exit $process.ExitCode",
+            "}"
         ]
     },
     "uninstaller": {
         "script": [
-            "$setup = Join-Path $env:ProgramFiles 'ExplorerPatcher\\ep_setup.exe'",
-            "if (Test-Path $setup) { Start-Process $setup -ArgumentList '/uninstall_silent' -Wait }"
+            "$ep = \"$dir\\ep_setup.exe\"",
+            "if (Test-Path $ep) {",
+            "    Start-Process -FilePath $ep -ArgumentList '/uninstall_silent' -WorkingDirectory $dir -Wait",
+            "} else {",
+            "    Write-Host 'ep_setup.exe 不在安装目录，跳过系统卸载。' -ForegroundColor Yellow",
+            "}"
         ]
     },
-    "checkver": {
-        "github": "https://github.com/valinet/ExplorerPatcher"
-    },
+    "checkver": "github",
     "autoupdate": {
         "architecture": {
             "64bit": {

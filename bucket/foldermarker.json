@@ -1,0 +1,82 @@
+{
+    "version": "3.3.0",
+    "description": "Windows folder marking with colors, custom icons and Explorer context-menu commands.",
+    "homepage": "https://github.com/ZetlHNem/FolderMarker",
+    "license": "MIT",
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/ZetlHNem/FolderMarker/releases/download/v3.3.0/FolderMarker-setup-v3.3.0.exe",
+            "hash": "97b484043bb2751ed1539713dd84501ad74504919e1986047cd7a42b94d34b75"
+        }
+    },
+    "innosetup": true,
+    "persist": "appdata",
+    "post_install": [
+        "$ErrorActionPreference = 'Stop'",
+        "$exe = Get-ChildItem -LiteralPath $dir -Filter 'FolderMarker.exe' -File -Recurse | Select-Object -First 1",
+        "if (-not $exe) { abort 'FolderMarker.exe was not found in the extracted Inno payload.' }",
+        "$relative = $exe.FullName.Substring($dir.TrimEnd('\\').Length).TrimStart('\\')",
+        "$stableExe = Join-Path (Join-Path (Split-Path $dir -Parent) 'current') $relative",
+        "$data = Join-Path $env:LOCALAPPDATA 'FolderMarker'",
+        "$target = Join-Path $persist_dir 'appdata'",
+        "New-Item -ItemType Directory -Path $target -Force | Out-Null",
+        "if (Test-Path -LiteralPath $data) { $item = Get-Item -LiteralPath $data -Force; if ($item.LinkType -eq 'Junction' -and ([string]$item.Target).TrimEnd('\\') -ieq $target.TrimEnd('\\')) { Remove-Item -LiteralPath $data -Force } elseif ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { abort 'A different reparse point already exists at %LOCALAPPDATA%\\FolderMarker.' } else { Get-ChildItem -LiteralPath $data -Force | ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $target -Recurse -Force }; Remove-Item -LiteralPath $data -Recurse -Force } }",
+        "New-Item -ItemType Junction -Path $data -Target $target | Out-Null",
+        "$root = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey('Software\\Classes\\Directory\\shell\\FolderMarker.Kirobucket')",
+        "$root.SetValue('MUIVerb', 'FolderMarker')",
+        "$root.SetValue('Icon', ('\"' + $stableExe + '\",0'))",
+        "$root.SetValue('SubCommands', '')",
+        "foreach ($color in @('red','orange','yellow','green','blue','purple','gray')) { $child = $root.CreateSubKey('shell\\' + $color); $child.SetValue('MUIVerb', (Get-Culture).TextInfo.ToTitleCase($color)); $command = $child.CreateSubKey('command'); $command.SetValue('', ('\"' + $stableExe + '\" set ' + $color + ' \"%1\"')); $command.Dispose(); $child.Dispose() }",
+        "$custom = $root.CreateSubKey('shell\\custom'); $custom.SetValue('MUIVerb', 'Custom color or icon'); $command = $custom.CreateSubKey('command'); $command.SetValue('', ('\"' + $stableExe + '\" pick none \"%1\"')); $command.Dispose(); $custom.Dispose()",
+        "$clear = $root.CreateSubKey('shell\\clear'); $clear.SetValue('MUIVerb', 'Clear mark'); $command = $clear.CreateSubKey('command'); $command.SetValue('', ('\"' + $stableExe + '\" clear none \"%1\"')); $command.Dispose(); $clear.Dispose()",
+        "$root.Dispose()",
+        "$shortcutDir = Join-Path $env:APPDATA 'Microsoft\\Windows\\Start Menu\\Programs\\Scoop Apps'",
+        "New-Item -ItemType Directory -Path $shortcutDir -Force | Out-Null",
+        "$ws = New-Object -ComObject WScript.Shell",
+        "$link = $ws.CreateShortcut((Join-Path $shortcutDir 'FolderMarker.lnk'))",
+        "$link.TargetPath = $stableExe; $link.Arguments = 'show'; $link.WorkingDirectory = Split-Path $stableExe -Parent; $link.Save()",
+        "[void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($link); [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($ws)"
+    ],
+    "uninstaller": {
+        "script": [
+            "$ErrorActionPreference = 'SilentlyContinue'",
+            "$menu = 'HKCU:\\Software\\Classes\\Directory\\shell\\FolderMarker.Kirobucket'",
+            "if (Test-Path -LiteralPath $menu) { Remove-Item -LiteralPath $menu -Recurse -Force }",
+            "$shortcut = Join-Path $env:APPDATA 'Microsoft\\Windows\\Start Menu\\Programs\\Scoop Apps\\FolderMarker.lnk'",
+            "if (Test-Path -LiteralPath $shortcut) { Remove-Item -LiteralPath $shortcut -Force }",
+            "$data = Join-Path $env:LOCALAPPDATA 'FolderMarker'; $target = Join-Path $persist_dir 'appdata'",
+            "if (Test-Path -LiteralPath $data) { $item = Get-Item -LiteralPath $data -Force; if ($item.LinkType -eq 'Junction' -and ([string]$item.Target).TrimEnd('\\') -ieq $target.TrimEnd('\\')) { Remove-Item -LiteralPath $data -Force } }"
+        ]
+    },
+    "checkver": {
+        "url": "https://api.github.com/repos/ZetlHNem/FolderMarker/releases/latest",
+        "jsonpath": "$.tag_name",
+        "regex": "^v(?<version>[\\d.]+)$"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/ZetlHNem/FolderMarker/releases/download/v$version/FolderMarker-setup-v$version.exe"
+            }
+        },
+        "hash": {
+            "mode": "json",
+            "url": "https://api.github.com/repos/ZetlHNem/FolderMarker/releases/tags/v$version",
+            "jsonpath": "$.assets[?(@.name == '$basename')].digest"
+        }
+    },
+    "notes": [
+        "The official Inno Setup payload is extracted into Scoop; the upstream interactive installer is not run.",
+        "Scoop registers only a current-user classic Explorer menu. The upstream modern MSIX shell extension and machine-level development-certificate trust are intentionally not installed; on Windows 11 the classic menu may appear under Show more options.",
+        "FolderMarker stores user data under %LOCALAPPDATA%\\\\FolderMarker. The manifest links that directory to Scoop persist and retains its contents after uninstall.",
+        "Close FolderMarker before updating or uninstalling. The manifest aborts those operations while FolderMarker or its legacy process is running."
+    ],
+    "pre_install": [
+        "$running = @(Get-Process -Name 'FolderMarker','FolderMarker3' -ErrorAction SilentlyContinue)",
+        "if ($running.Count -gt 0) { abort 'Close FolderMarker before installing or updating it. Scoop will not terminate the app or discard its current work.' }"
+    ],
+    "pre_uninstall": [
+        "$running = @(Get-Process -Name 'FolderMarker','FolderMarker3' -ErrorAction SilentlyContinue)",
+        "if ($running.Count -gt 0) { abort 'Close FolderMarker before uninstalling it. Scoop will not terminate the app or discard its current work.' }"
+    ]
+}

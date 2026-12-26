@@ -1,0 +1,113 @@
+{
+    "version": "1.0.64",
+    "description": "A Dynamic Island-style Windows desktop notch for music, tasks, notifications, weather, and system controls.",
+    "homepage": "https://github.com/erikpuw/puw_notch",
+    "license": {
+        "identifier": "MIT",
+        "url": "https://github.com/erikpuw/puw_notch/blob/main/LICENSE"
+    },
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/erikpuw/puw_notch/releases/download/v1.0.64/puw-notch-setup-v1.0.64-x64.exe",
+            "hash": "54e5a5b6b40baa0c559b7448cf7a2dbfbf90a90663ac1839daf33686ceb3bd0a"
+        }
+    },
+    "installer": {
+        "script": [
+            "$setup = Get-ChildItem -LiteralPath $dir -Filter 'puw-notch-setup-*-x64.exe' -File | Select-Object -First 1",
+            "if (-not $setup) { throw 'The official PUW Notch setup executable was not found in the Scoop version directory.' }",
+            "$arguments = @('--auto-install', '--en', '--dir', $dir, '--startup=0', '--startmenu=0', '--desktop=0', '--launch=0')",
+            "$process = Start-Process -FilePath $setup.FullName -ArgumentList $arguments -WorkingDirectory $dir -PassThru -ErrorAction Stop",
+            "$appExe = Join-Path $dir 'puw_notch.exe'",
+            "$icon = Join-Path $dir 'puw.ico'",
+            "$license = Join-Path $dir 'LICENSE.txt'",
+            "$vendorUninstaller = Join-Path $dir 'puw_notch_uninstall.exe'",
+            "$registryPath = 'Registry::HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\PuwNotch'",
+            "$expectedDir = [IO.Path]::GetFullPath($dir).TrimEnd('\\')",
+            "$deadline = [DateTime]::UtcNow.AddMinutes(3)",
+            "$ready = $false",
+            "do {",
+            "    $process.Refresh()",
+            "    $filesReady = (Test-Path -LiteralPath $appExe -PathType Leaf) -and (Test-Path -LiteralPath $icon -PathType Leaf) -and (Test-Path -LiteralPath $license -PathType Leaf) -and (Test-Path -LiteralPath $vendorUninstaller -PathType Leaf)",
+            "    $registryReady = $false",
+            "    if (Test-Path -LiteralPath $registryPath) {",
+            "        $registration = Get-ItemProperty -LiteralPath $registryPath -Name InstallLocation -ErrorAction SilentlyContinue",
+            "        if ($registration -and $registration.InstallLocation) {",
+            "            $registeredDir = [IO.Path]::GetFullPath([string]$registration.InstallLocation).TrimEnd('\\')",
+            "            $registryReady = $registeredDir -ieq $expectedDir",
+            "        }",
+            "    }",
+            "    if ($filesReady -and $registryReady) { $ready = $true; break }",
+            "    if ($process.HasExited) { throw ('PUW Notch setup exited before its Scoop payload and uninstall registration were ready (exit code {0}).' -f $process.ExitCode) }",
+            "    Start-Sleep -Milliseconds 500",
+            "} while ([DateTime]::UtcNow -lt $deadline)",
+            "if (-not $ready) {",
+            "    $process.Refresh()",
+            "    if (-not $process.HasExited) { Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue }",
+            "    throw 'Timed out waiting for PUW Notch setup to finish writing the Scoop payload and HKCU uninstall entry.'",
+            "}",
+            "$process.Refresh()",
+            "if (-not $process.HasExited) {",
+            "    if (-not $process.CloseMainWindow()) { throw 'PUW Notch completed installation, but its setup window could not be closed automatically.' }",
+            "    if (-not $process.WaitForExit(15000)) { throw 'PUW Notch setup did not exit after the completed installation window was closed.' }",
+            "}",
+            "if ($process.ExitCode -ne 0) { throw ('PUW Notch setup returned exit code {0}.' -f $process.ExitCode) }"
+        ]
+    },
+    "pre_uninstall": [
+        "$appRoot = [IO.Path]::GetFullPath((Join-Path $env:SCOOP 'apps\\puw-notch')).TrimEnd('\\') + '\\'",
+        "$expectedExe = [IO.Path]::GetFullPath((Join-Path $dir 'puw_notch.exe'))",
+        "Get-Process -Name 'puw_notch' -ErrorAction SilentlyContinue | Where-Object { $_.Path -and ([IO.Path]::GetFullPath($_.Path) -ieq $expectedExe) } | Stop-Process -Force -ErrorAction SilentlyContinue",
+        "$registryPath = 'Registry::HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\PuwNotch'",
+        "if (Test-Path -LiteralPath $registryPath) {",
+        "    $registration = Get-ItemProperty -LiteralPath $registryPath -Name InstallLocation -ErrorAction SilentlyContinue",
+        "    if ($registration -and $registration.InstallLocation) {",
+        "        $registeredDir = [IO.Path]::GetFullPath([string]$registration.InstallLocation).TrimEnd('\\') + '\\'",
+        "        if ($registeredDir.StartsWith($appRoot, [StringComparison]::OrdinalIgnoreCase)) { Remove-Item -LiteralPath $registryPath -Recurse -Force }",
+        "    }",
+        "}",
+        "$task = Get-ScheduledTask -TaskName 'PuwNotch' -ErrorAction SilentlyContinue",
+        "if ($task) {",
+        "    $taskOwnedByScoop = $false",
+        "    foreach ($action in @($task.Actions)) {",
+        "        $command = [Environment]::ExpandEnvironmentVariables([string]$action.Execute).Trim('\"')",
+        "        if (-not [string]::IsNullOrWhiteSpace($command)) {",
+        "            try {",
+        "                $commandPath = [IO.Path]::GetFullPath($command)",
+        "                if ($commandPath.StartsWith($appRoot, [StringComparison]::OrdinalIgnoreCase)) { $taskOwnedByScoop = $true }",
+        "            } catch { }",
+        "        }",
+        "    }",
+        "    if ($taskOwnedByScoop) { Unregister-ScheduledTask -TaskName 'PuwNotch' -Confirm:$false -ErrorAction Stop }",
+        "}"
+    ],
+    "bin": "puw_notch.exe",
+    "shortcuts": [
+        [
+            "puw_notch.exe",
+            "PUW Notch"
+        ]
+    ],
+    "notes": [
+        "Nonportable: the vendor setup writes files into the selected directory and registers a Windows uninstall entry. Scoop supplies --startup=0, --startmenu=0, and --desktop=0 so the manifest does not create a scheduled task or external shortcuts during installation.",
+        "Scoop removes only the PUW Notch HKCU uninstall entry and scheduled task when their recorded paths point inside this Scoop app directory. The vendor uninstaller is intentionally not run because it schedules deletion of the entire selected install directory.",
+        "No user-data directory is redirected or deleted because the upstream source does not document a stable profile path."
+    ],
+    "checkver": {
+        "url": "https://api.github.com/repos/erikpuw/puw_notch/releases/latest",
+        "jsonpath": "$.tag_name",
+        "regex": "^v(?<version>[\\d.]+)$"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/erikpuw/puw_notch/releases/download/v$version/puw-notch-setup-v$version-x64.exe",
+                "hash": {
+                    "url": "https://api.github.com/repos/erikpuw/puw_notch/releases/tags/v$version",
+                    "jsonpath": "$.assets[?(@.name == 'puw-notch-setup-v$version-x64.exe')].digest",
+                    "regex": "^sha256:([a-fA-F0-9]{64})$"
+                }
+            }
+        }
+    }
+}
