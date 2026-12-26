@@ -1,8 +1,15 @@
 {
     "version": "0.15.0",
-    "description": "A file explorer for Windows that never freezes",
+    "description": "A file explorer for Windows that never freezes (Rust + GPUI, single exe)",
     "homepage": "https://github.com/Koimsurai/Arke",
     "license": "AGPL-3.0-only",
+    "notes": [
+        "用户数据位于 %APPDATA%\\Arke（设置、工作区、主机密钥）与 %LOCALAPPDATA%\\Arke（搜索索引、缩略图、日志）。本清单在安装时把这两个目录接到 persist\\arke\\roaming 与 persist\\arke\\local，升级和 scoop uninstall（不带 -p）不会丢数据，加 -p 才会连数据一起删。",
+        "首次安装时如果这两个目录已有真实旧数据（官网安装版或便携版留下的），会整份搬进 persist；如果 persist 里已有数据，旧目录会改名为 *.old-<时间戳> 保留，由你决定是否合并。",
+        "Arke 内置更新器会就地替换 exe，与 Scoop 的版本目录模型冲突；本清单在安装时把设置里的 update_auto 设为 false 关闭自动更新，升级请用 scoop update arke，不要在应用内下载/安装更新。",
+        "在非标准 Scoop 根目录（不是 %USERPROFILE%\\scoop 布局）下，Arke 可能识别不到自己由 Scoop 管理：此时应用内“Remove Arke from this PC”会删掉 exe。卸载请始终用 scoop uninstall arke。",
+        "“Open folders in Arke / Win+E 接管”、实时搜索服务、开机启动、开始菜单快捷方式等系统集成均可正常使用，由 pre_uninstall 调用 arke --uninstall 负责撤销。"
+    ],
     "architecture": {
         "64bit": {
             "url": "https://github.com/Koimsurai/Arke/releases/download/v0.15.0/arke-0.15.0.exe#/arke.exe",
@@ -20,6 +27,57 @@
             "Arke"
         ]
     ],
+    "persist": [
+        "roaming",
+        "local"
+    ],
+    "post_install": [
+        "$ErrorActionPreference = 'Stop'",
+        "function Link-ArkeDir([string]$link, [string]$target, [string]$label) {",
+        "    if (-not (Test-Path -LiteralPath $target)) { New-Item -ItemType Directory -Path $target -Force | Out-Null }",
+        "    $targetFull = (Resolve-Path -LiteralPath $target).Path",
+        "    $item = Get-Item -LiteralPath $link -Force -ErrorAction SilentlyContinue",
+        "    if ($item) {",
+        "        if ($item.LinkType) {",
+        "            $current = @($item.Target)[0]",
+        "            $resolved = if ($current) { (Resolve-Path -LiteralPath $current -ErrorAction SilentlyContinue).Path } else { $null }",
+        "            if ($resolved -and ($resolved -ieq $targetFull)) {",
+        "                info \"[Link]: $label 已接到 $target，跳过\"",
+        "                return",
+        "            }",
+        "            if ($resolved) {",
+        "                warn \"[Link]: $label 已是指向 $resolved 的链接，保持不动（数据不落在 persist，本清单的持久化对它不生效）\"",
+        "                return",
+        "            }",
+        "            $item.Delete()",
+        "        } elseif (Get-ChildItem -LiteralPath $target -Force) {",
+        "            $backup = \"$link.old-$(Get-Date -Format yyyyMMddHHmmss)\"",
+        "            Move-Item -LiteralPath $link -Destination $backup -Force",
+        "            warn \"[Link]: $label 里有旧数据而 persist 中已有数据，旧目录已改名为 $backup 保留，需要的话请手工合并\"",
+        "        } else {",
+        "            Remove-Item -LiteralPath $target -Recurse -Force",
+        "            Move-Item -LiteralPath $link -Destination $target -Force",
+        "        }",
+        "    }",
+        "    New-Item -ItemType Junction -Path $link -Value $target | Out-Null",
+        "    info \"[Link]: $label -> $target\"",
+        "}",
+        "Link-ArkeDir \"$env:APPDATA\\Arke\" \"$persist_dir\\roaming\" '%APPDATA%\\Arke'",
+        "Link-ArkeDir \"$env:LOCALAPPDATA\\Arke\" \"$persist_dir\\local\" '%LOCALAPPDATA%\\Arke'",
+        "# 应用内自动更新会替换 exe，与 Scoop 版本目录模型冲突；关闭自动更新，统一用 scoop update arke",
+        "$settingsFile = \"$persist_dir\\roaming\\settings.json\"",
+        "$settings = $null",
+        "if (Test-Path -LiteralPath $settingsFile -PathType Leaf) {",
+        "    try { $settings = Get-Content -LiteralPath $settingsFile -Raw | ConvertFrom-Json }",
+        "    catch { warn \"无法解析 $settingsFile，请手动把 update_auto 改为 false\" }",
+        "}",
+        "if (-not $settings) { $settings = [pscustomobject]@{} }",
+        "$settings | Add-Member -NotePropertyName update_auto -NotePropertyValue $false -Force",
+        "try {",
+        "    $json = $settings | ConvertTo-Json -Depth 100",
+        "    [System.IO.File]::WriteAllText($settingsFile, $json, (New-Object System.Text.UTF8Encoding($false)))",
+        "} catch { warn \"写入 $settingsFile 失败，请手动把 update_auto 改为 false\" }"
+    ],
     "pre_uninstall": [
         "if ($cmd -eq 'uninstall') {",
         "    $arkeArgs = @('--uninstall', '--quiet')",
@@ -28,12 +86,11 @@
         "    if ($purge) { $retry += ' --purge' } else { $arkeArgs += '--keep-settings' }",
         "    $arke = Start-Process \"$dir\\arke.exe\" -ArgumentList $arkeArgs -Wait -PassThru",
         "    if ($arke.ExitCode -ne 0) {",
-        "        warn 'Arke could not undo everything it set up (for example the search service, if its administrator prompt was declined).'",
-        "        warn \"To finish, run 'scoop install arke$scope', then '$retry' again.\"",
+        "        warn 'Arke 未能撤销它设置的全部系统改动（例如搜索服务的管理员授权被拒绝）。'",
+        "        warn \"请重新安装后再次运行 '$retry'。\"",
         "    }",
         "}"
     ],
-    "notes": "Arke keeps its settings in %APPDATA%\\Arke. Update with: scoop update arke",
     "checkver": "github",
     "autoupdate": {
         "architecture": {
