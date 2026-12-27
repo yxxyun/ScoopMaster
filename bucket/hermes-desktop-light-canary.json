@@ -1,31 +1,55 @@
 {
     "version": "v1.1.1+canary.20261226T205946Z",
-    "description": "Hermes Desktop Light unofficial remote-only repack of the official Hermes Desktop Light canary MSIX",
+    "description": "Hermes Desktop Light unofficial remote-only package from the official Hermes Desktop canary MSIX",
     "homepage": "https://github.com/NousResearch/hermes-agent",
     "license": "MIT",
     "architecture": {
         "64bit": {
-            "url": "https://github.com/takano536/scoop-bucket/releases/download/hermes-desktop-light%2Fv1.1.1+canary.20261226T205946Z/hermes-desktop-light-v1.1.1+canary.20261226T205946Z-windows-x64.zip",
-            "hash": "7ed12151b0a1d0037272712fcbfa1ddea10e3af088f6985bd7e94f14e39bb86f"
+            "url": "https://hermes-assets.nousresearch.com/releases/tag/canary.20261226T205946Z-v1.1.1/HermesLight-1.1.1_canary.20261226T205946Z-win-x64.msix#/dl.7z",
+            "hash": "5c0141de7feb657fd8b8d00d30dc6544df45d46da5bec36471f3d9caddcd23ef"
         }
     },
+    "extract_dir": "app",
+    "pre_install": [
+        "$stampPath = Join-Path $dir 'resources/install-stamp.json'",
+        "$stampText = [IO.File]::ReadAllText($stampPath, [Text.UTF8Encoding]::new($false))",
+        "$stamp = $stampText | ConvertFrom-Json",
+        "if ($stamp.payload -cne 'light' -or $stamp.updateMechanism -cne 'app-installer') { throw 'Unexpected Hermes Desktop Light install stamp' }",
+        "if (Test-Path -LiteralPath (Join-Path $dir 'resources/agent-payload')) { throw 'Hermes Desktop Light unexpectedly contains a local agent' }",
+        "$owners = [regex]::Matches($stampText, '\"updateMechanism\"\\s*:\\s*\"app-installer\"')",
+        "if ($owners.Count -ne 1) { throw 'Hermes Desktop Light install stamp is not unique' }",
+        "$stampText = $stampText.Remove($owners[0].Index, $owners[0].Length).Insert($owners[0].Index, $owners[0].Value.Replace('\"app-installer\"', '\"external\"'))",
+        "[IO.File]::WriteAllText($stampPath, $stampText, [Text.UTF8Encoding]::new($false))",
+        "$literal = 'updateMechanism:\"app-installer\"'",
+        "$replacement = 'updateMechanism:\"external\"' + (' ' * ($literal.Length - 'updateMechanism:\"external\"'.Length))",
+        "$distRoot = Join-Path $dir 'resources/app.asar.unpacked/dist'",
+        "$files = @(Get-ChildItem -LiteralPath $distRoot -Recurse -File | Where-Object { $_.Extension -in '.mjs', '.js' } | Where-Object { [IO.File]::ReadAllText($_.FullName, [Text.UTF8Encoding]::new($false)).Contains($literal) })",
+        "if ($files.Count -ne 1) { throw 'Hermes Desktop Light compiled install stamp is not unique' }",
+        "$chunk = $files[0].FullName",
+        "$text = [IO.File]::ReadAllText($chunk, [Text.UTF8Encoding]::new($false))",
+        "if ([regex]::Matches($text, [regex]::Escape($literal)).Count -ne 1) { throw 'Hermes Desktop Light compiled install stamp is not unique' }",
+        "$rewritten = $text.Replace($literal, $replacement)",
+        "if ($rewritten.Length -ne $text.Length) { throw 'Hermes Desktop Light compiled install stamp rewrite changed the byte length' }",
+        "[IO.File]::WriteAllText($chunk, $rewritten, [Text.UTF8Encoding]::new($false))"
+    ],
     "shortcuts": [
         [
             "hermes-light-canary.exe",
             "Hermes Desktop Light Canary (Unofficial)"
         ]
     ],
+    "notes": "Unofficial unsigned x64 Light package from the official Hermes Desktop canary MSIX. No local Python or agent is bundled; connect to an existing Hermes gateway.",
     "checkver": {
         "url": "https://raw.githubusercontent.com/takano536/scoop-bucket/main/metadata/hermes-desktop-light-release.json",
-        "regex": "\"version\"\\s*:\\s*\"(?<version>v(?:0|[1-9]\\d*)\\.(?:0|[1-9]\\d*)\\.(?:0|[1-9]\\d*)\\+canary\\.\\d{8}T\\d{6}Z)\""
+        "regex": "\"version\"\\s*:\\s*\"(?<version>v(?:0|[1-9]\\d*)\\.(?:0|[1-9]\\d*)\\.(?:0|[1-9]\\d*)\\+canary\\.\\d{8}T\\d{6}Z)\"[\\s\\S]*?\"desktopArtifactUrl\"\\s*:\\s*\"(?<url>https://hermes-assets\\.nousresearch\\.com/releases/tag/(?<tag>[A-Za-z0-9._%+-]+)/(?<file>HermesLight-[A-Za-z0-9._+-]+-win-x64\\.msix))\"[\\s\\S]*?\"desktopArtifactSha256\"\\s*:\\s*\"(?<sha>[a-f0-9]{64})\""
     },
     "autoupdate": {
         "architecture": {
             "64bit": {
-                "url": "https://github.com/takano536/scoop-bucket/releases/download/hermes-desktop-light%2F$matchVersion/hermes-desktop-light-$matchVersion-windows-x64.zip",
+                "url": "https://hermes-assets.nousresearch.com/releases/tag/$matchTag/$matchFile#/dl.7z",
                 "hash": {
                     "url": "https://raw.githubusercontent.com/takano536/scoop-bucket/main/metadata/hermes-desktop-light-release.json",
-                    "jsonpath": "$.sha256"
+                    "jsonpath": "$.desktopArtifactSha256"
                 }
             }
         },
@@ -35,6 +59,5 @@
                 "Hermes Desktop Light Canary (Unofficial)"
             ]
         ]
-    },
-    "notes": "Unofficial unsigned x64 Light repack of the official Hermes Desktop canary Light MSIX. No local Python or agent is bundled; connect to an existing Hermes gateway."
+    }
 }
