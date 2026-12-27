@@ -1,26 +1,41 @@
 {
     "version": "5.5.3.0",
-    "description": "ToDesk Windows客户端",
+    "description": "用于远程控制计算机、提供远程支持和传输文件。",
     "homepage": "https://www.todesk.com/",
     "license": {
-        "identifier": "Unknown",
-        "url": "https://www.todesk.com/pricing.html"
+        "identifier": "Proprietary",
+        "url": "https://www.todesk.com/licence.html"
     },
-    "url": "https://update.todesk.com/windows/ToDesk_Setup.exe#/dl.7z",
-    "hash": "6e513c0f4f484296a52bc7927b05ec43124e92a357829cf7616c4afebf2002d9",
+    "architecture": {
+        "32bit": {
+            "url": "https://dl.todesk.com/irrigation/ToDesk_5.5.3.0.exe#/dl.7z",
+            "hash": "e5980c9721b4da3161537f2af96d574567f08e3900ab00ddacc852e09e656610"
+        },
+        "64bit": {
+            "url": "https://dl.todesk.com/irrigation/ToDesk_5.5.3.0.exe#/dl.7z",
+            "hash": "e5980c9721b4da3161537f2af96d574567f08e3900ab00ddacc852e09e656610"
+        }
+    },
     "pre_install": [
-        "Expand-7ZipArchive \"$dir\\app64.7z\" \"$dir\"",
-        "Remove-Item -R -Path \"$dir\\`$PLUGINSDIR\"",
-        "New-Item -ItemType File \"$dir\\config.ini\" -Force | Out-Null"
+        "if (!(Test-Path \"$persist_dir\\config.ini\")) {",
+        "    New-Item -Force -Path \"$persist_dir\\config.ini\" -ItemType File -Value \"[ConfigInfo]\" | Out-Null",
+        "}"
     ],
+    "installer": {
+        "script": [
+            "$package_archive = if ($architecture -eq '64bit') { 'app64.7z' } else { 'app32.7z' }",
+            "Expand-7zipArchive -Path \"$dir\\$package_archive\" -DestinationPath \"$dir\"",
+            "Remove-Item -Path \"$dir\\`$PLUGINSDIR\", \"$dir\\app*.7z\", \"$dir\\uninst.exe\" -Force -Recurse"
+        ]
+    },
     "shortcuts": [
         [
             "ToDesk.exe",
-            "To Desk"
+            "ToDesk"
         ]
     ],
     "persist": [
-        "record",
+        "Logs",
         "config.ini"
     ],
     "checkver": {
@@ -28,9 +43,20 @@
         "regex": ">([\\d.]+)</div>"
     },
     "autoupdate": {
-        "url": "https://update.todesk.com/windows/ToDesk_Setup.exe#/dl.7z",
-        "hash": {
-            "mode": "download"
+        "architecture": {
+            "32bit": {
+                "url": "https://dl.todesk.com/irrigation/ToDesk_$version.exe#/dl.7z"
+            },
+            "64bit": {
+                "url": "https://dl.todesk.com/irrigation/ToDesk_$version.exe#/dl.7z"
+            }
         }
-    }
+    },
+    "notes": [
+        "配置和日志会保存在 Scoop 持久目录中，更新和卸载时会保留。",
+        "ToDesk 官方说明客户端正常运行需要管理员权限；Scoop 安装不会自动提权。若启动遇到权限问题，请尝试以管理员身份运行。",
+        "为避免应用内更新绕过 Scoop 管理，建议关闭 ToDesk 自动更新，并通过 scoop update todesk 更新。",
+        "The upstream agreement limits the Personal Edition to noncommercial use on personally owned devices. Commercial use or use on devices owned by an organization requires an appropriately licensed paid edition.",
+        "The upstream agreement restricts use through unauthorized third-party compatible software. This manifest fetches and unpacks the official signed release, but ToDesk has not confirmed whether Scoop package management is an authorized integration."
+    ]
 }

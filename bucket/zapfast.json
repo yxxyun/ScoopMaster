@@ -1,11 +1,8 @@
 {
     "version": "0.22.2",
-    "description": "A fast, native WhatsApp client in Rust and egui",
+    "description": "A lightweight, native WhatsApp client",
     "homepage": "https://zapfast.rocks",
     "license": "MIT",
-    "suggest": {
-        "vcredist": "extras/vcredist2022"
-    },
     "architecture": {
         "64bit": {
             "url": "https://github.com/crmne/zapfast/releases/download/v0.22.2/zapfast-v0.22.2-x86_64-pc-windows-msvc.zip",
@@ -18,6 +15,34 @@
             "extract_dir": "zapfast-v0.22.2-aarch64-pc-windows-msvc"
         }
     },
+    "notes": "Update with 'scoop update zapfast'. New per-user installs without existing or legacy configuration start with in-app update checks off. You can change this in Settings > System. The in-app updater cannot replace a Scoop installation.",
+    "pre_install": [
+        "Remove-Item -LiteralPath (Join-Path $dir 'zapfast-portable.txt') -ErrorAction SilentlyContinue",
+        "& {",
+        "    $staging = $null",
+        "    try {",
+        "        if ($global -or !$env:APPDATA -or (installed 'zapfast')) { return }",
+        "        $publisher = Join-Path $env:APPDATA 'paolino'",
+        "        foreach ($name in @('zapfast', 'fastsapp', 'fastwhatsapp')) {",
+        "            if (Test-Path -LiteralPath (Join-Path $publisher \"$name\\config\") -ErrorAction Stop) { return }",
+        "        }",
+        "        $appData = Join-Path $publisher 'zapfast'",
+        "        $staging = Join-Path $appData ('.scoop-config-' + [guid]::NewGuid().ToString('N'))",
+        "        [void][IO.Directory]::CreateDirectory($staging)",
+        "        [IO.File]::WriteAllText((Join-Path $staging 'settings.json'), '{\"check_for_updates\": false}')",
+        "        [IO.Directory]::Move($staging, (Join-Path $appData 'config'))",
+        "        $staging = $null",
+        "    } catch {",
+        "        Write-Warning -WarningAction Continue ('Could not set the initial ZapFast update preference: ' + $_.Exception.Message)",
+        "    } finally {",
+        "        if ($staging) {",
+        "            Remove-Item -LiteralPath (Join-Path $staging 'settings.json') -ErrorAction SilentlyContinue",
+        "            try { [IO.Directory]::Delete($staging) } catch { }",
+        "        }",
+        "    }",
+        "}"
+    ],
+    "bin": "zapfast.exe",
     "shortcuts": [
         [
             "zapfast.exe",
@@ -37,6 +62,9 @@
                 "url": "https://github.com/crmne/zapfast/releases/download/v$version/zapfast-v$version-aarch64-pc-windows-msvc.zip",
                 "extract_dir": "zapfast-v$version-aarch64-pc-windows-msvc"
             }
+        },
+        "hash": {
+            "url": "$baseurl/checksums.txt"
         }
     }
 }
