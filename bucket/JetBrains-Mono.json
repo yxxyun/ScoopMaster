@@ -1,45 +1,68 @@
 {
+    "##": "上游未提供校验和文件，GitHub Release 也没有 sha256 digest；hash 为下载资产后本地计算，autoupdate 使用 download 兜底。",
     "version": "2.304",
-    "description": "A typeface made for developers by JetBrains (Variable format)",
-    "homepage": "https://github.com/JetBrains/JetBrainsMono",
-    "license": "Apache-2.0",
-    "notes": "You may need to restart the system to use recently installed fonts.",
+    "description": "JetBrains Mono 编程等宽字体（标准连字版，安装到当前用户字体目录）。",
+    "homepage": "https://www.jetbrains.com/lp/mono/",
+    "license": "OFL-1.1",
     "url": "https://github.com/JetBrains/JetBrainsMono/releases/download/v2.304/JetBrainsMono-2.304.zip",
     "hash": "6f6376c6ed2960ea8a963cd7387ec9d76e3f629125bc33d1fdcd7eb7012f7bbf",
-    "extract_dir": "fonts/variable",
     "installer": {
         "script": [
-            "if(!(is_admin)) { error \"Admin rights are required, please run 'sudo scoop install $app'\"; exit 1 }",
-            "$path = \"$env:LOCALAPPDATA\\Microsoft\\Windows\\Fonts\"",
-            "function LinkFile([String] $file, [String] $source = $file) {",
-            "    Write-Host \"Creating hardlink for $file\"",
-            "    New-Item -Force -ItemType HardLink -Path $path -Name $file -Target \"$dir\\$source\" | Out-Null",
+            "$fontDir = Join-Path $env:LOCALAPPDATA 'Microsoft\\Windows\\Fonts'",
+            "$regPath = 'HKCU:\\Software\\Microsoft\\Windows NT\\CurrentVersion\\Fonts'",
+            "New-Item -ItemType Directory -Force -Path $fontDir | Out-Null",
+            "if (-not (Test-Path $regPath)) { New-Item -Path $regPath -Force | Out-Null }",
+            "if (-not ('ScoopFontHelper.Fonts' -as [type])) { Add-Type -Namespace ScoopFontHelper -Name Fonts -MemberDefinition '[DllImport(\"gdi32.dll\", CharSet = CharSet.Unicode)] public static extern int AddFontResourceW(string lpFileName); [DllImport(\"gdi32.dll\", CharSet = CharSet.Unicode)] public static extern bool RemoveFontResourceW(string lpFileName); [DllImport(\"user32.dll\", CharSet = CharSet.Unicode)] public static extern IntPtr SendMessageTimeoutW(IntPtr hWnd, uint Msg, UIntPtr wParam, IntPtr lParam, uint fuFlags, uint uTimeout, out UIntPtr lpdwResult); public static void BroadcastFontChange() { UIntPtr result; SendMessageTimeoutW((IntPtr)0xffff, 0x001D, UIntPtr.Zero, IntPtr.Zero, 0x0002, 1000, out result); }' }",
+            "$family = 'JetBrains Mono'",
+            "$prefix = 'JetBrainsMono-'",
+            "Get-ChildItem -Path (Join-Path $dir 'fonts\\ttf') -Filter 'JetBrainsMono-*.ttf' -File | ForEach-Object {",
+            "    $style = $_.BaseName.Substring($prefix.Length)",
+            "    $italic = $style.EndsWith('Italic')",
+            "    $base = if ($italic) { $style.Substring(0, $style.Length - 6) } else { $style }",
+            "    $parts = @($family)",
+            "    if ($base -and $base -ne 'Regular') { $parts += $base }",
+            "    if ($italic) { $parts += 'Italic' }",
+            "    $label = ($parts -join ' ') + ' (TrueType)'",
+            "    $target = Join-Path $fontDir $_.Name",
+            "    Copy-Item -LiteralPath $_.FullName -Destination $target -Force",
+            "    New-ItemProperty -Path $regPath -Name $label -Value $target -PropertyType String -Force | Out-Null",
+            "    [ScoopFontHelper.Fonts]::AddFontResourceW($target) | Out-Null",
             "}",
-            "Get-ChildItem $dir -Filter \"*.ttf\" | ForEach-Object {",
-            "    $name = $_.Name.Replace('[wght]', '') -replace '^(JetBrainsMono)\\b', '$1Variable'",
-            "    Move-Item \"$dir\\$($_.Name -replace '([\\[\\]])', '`$1')\" $dir\\$name",
-            "    New-ItemProperty -Path 'HKCU:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Fonts' -Name $name.Replace($_.Extension, ' (TrueType)') -Value \"$path\\$name\" -Force | Out-Null",
-            "    LinkFile $name",
-            "}",
-            "Restart-Service FontCache"
+            "[ScoopFontHelper.Fonts]::BroadcastFontChange()"
         ]
     },
     "uninstaller": {
         "script": [
-            "if(!(is_admin)) { error \"Admin rights are required, please run 'sudo scoop uninstall $app'\"; exit 1 }",
-            "$path = \"$env:LOCALAPPDATA\\Microsoft\\Windows\\Fonts\"",
-            "Get-ChildItem $dir -Filter \"*.ttf\" | ForEach-Object {",
-            "    Remove-ItemProperty -Path 'HKCU:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Fonts' -Name $_.Name.Replace($_.Extension, ' (TrueType)') -Force | Out-Null",
+            "$fontDir = Join-Path $env:LOCALAPPDATA 'Microsoft\\Windows\\Fonts'",
+            "$regPath = 'HKCU:\\Software\\Microsoft\\Windows NT\\CurrentVersion\\Fonts'",
+            "if (-not ('ScoopFontHelper.Fonts' -as [type])) { Add-Type -Namespace ScoopFontHelper -Name Fonts -MemberDefinition '[DllImport(\"gdi32.dll\", CharSet = CharSet.Unicode)] public static extern int AddFontResourceW(string lpFileName); [DllImport(\"gdi32.dll\", CharSet = CharSet.Unicode)] public static extern bool RemoveFontResourceW(string lpFileName); [DllImport(\"user32.dll\", CharSet = CharSet.Unicode)] public static extern IntPtr SendMessageTimeoutW(IntPtr hWnd, uint Msg, UIntPtr wParam, IntPtr lParam, uint fuFlags, uint uTimeout, out UIntPtr lpdwResult); public static void BroadcastFontChange() { UIntPtr result; SendMessageTimeoutW((IntPtr)0xffff, 0x001D, UIntPtr.Zero, IntPtr.Zero, 0x0002, 1000, out result); }' }",
+            "$family = 'JetBrains Mono'",
+            "$prefix = 'JetBrainsMono-'",
+            "Get-ChildItem -Path (Join-Path $dir 'fonts\\ttf') -Filter 'JetBrainsMono-*.ttf' -File -ErrorAction SilentlyContinue | ForEach-Object {",
+            "    $style = $_.BaseName.Substring($prefix.Length)",
+            "    $italic = $style.EndsWith('Italic')",
+            "    $base = if ($italic) { $style.Substring(0, $style.Length - 6) } else { $style }",
+            "    $parts = @($family)",
+            "    if ($base -and $base -ne 'Regular') { $parts += $base }",
+            "    if ($italic) { $parts += 'Italic' }",
+            "    $label = ($parts -join ' ') + ' (TrueType)'",
+            "    $target = Join-Path $fontDir $_.Name",
+            "    if (Test-Path -LiteralPath $target) {",
+            "        [ScoopFontHelper.Fonts]::RemoveFontResourceW($target) | Out-Null",
+            "        Remove-Item -LiteralPath $target -Force -ErrorAction SilentlyContinue",
+            "    }",
+            "    if (Test-Path $regPath) { Remove-ItemProperty -Path $regPath -Name $label -ErrorAction SilentlyContinue }",
             "}",
-            "Restart-Service FontCache",
-            "Get-ChildItem $dir -Filter \"*.ttf\" | ForEach-Object {",
-            "    Remove-Item \"$path\\$($_.Name)\"",
-            "}"
+            "[ScoopFontHelper.Fonts]::BroadcastFontChange()"
         ]
     },
-    "checkver": "github",
+    "checkver": {
+        "github": "https://github.com/JetBrains/JetBrainsMono"
+    },
     "autoupdate": {
         "url": "https://github.com/JetBrains/JetBrainsMono/releases/download/v$version/JetBrainsMono-$version.zip",
-        "extract_dir": "fonts/variable"
+        "hash": {
+            "mode": "download"
+        }
     }
 }

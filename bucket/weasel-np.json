@@ -1,44 +1,73 @@
 {
     "version": "0.18.0",
+    "description": "Rime input method for Windows",
     "homepage": "https://rime.im/",
     "license": "GPL-3.0-or-later",
-    "url": "https://github.com/rime/weasel/releases/download/0.18.0/weasel-0.18.0.0-installer.exe",
+    "url": "https://github.com/rime/weasel/releases/download/0.18.0/weasel-0.18.0.0-installer.exe#/dl.7z",
     "hash": "f2eebdc008df4516a3392fb581885974a1af4a66aef8609bbdc9f7910b9943a8",
-    "architecture": {
-        "64bit": {
-            "installer": {
-                "script": [
-                    "# 64-bit files before 32-bit",
-                    "Expand-7zipArchive \"$dir\\$fname\" -Overwrite Skip -Removal",
-                    "(Start-Process \"$dir\\WeaselSetup.exe\" /s -PassThru).WaitForExit()"
-                ]
-            }
-        },
-        "32bit": {
-            "installer": {
-                "script": [
-                    "# 32-bit files after 64-bit",
-                    "Expand-7zipArchive \"$dir\\$fname\" -Overwrite All -Removal",
-                    "(Start-Process \"$dir\\WeaselSetup.exe\" /s -PassThru).WaitForExit()"
-                ]
-            }
-        }
-    },
-    "shortcuts": [
-        [
-            "WeaselServer.exe",
-            "WeaselServer"
-        ]
+    "pre_install": [
+        "$userDir = Join-Path $persist_dir 'Rime'",
+        "if (-not (Test-Path -LiteralPath $userDir)) { New-Item -Path $userDir -ItemType Directory | Out-Null }",
+        "$server = Join-Path $dir 'WeaselServer.exe'",
+        "& $server '/q'",
+        "$runningServers = @(Get-Process -Name 'WeaselServer' -ErrorAction SilentlyContinue)",
+        "if ($runningServers.Count -gt 0) { $runningServers | Wait-Process -Timeout 10 -ErrorAction SilentlyContinue }",
+        "if (Get-Process -Name 'WeaselServer' -ErrorAction SilentlyContinue) { error 'WeaselServer.exe did not stop; refusing to continue installation.'; break }"
     ],
-    "persist": "user",
+    "installer": {
+        "script": [
+            "$setup = Join-Path $dir 'WeaselSetup.exe'",
+            "$userDir = Join-Path $persist_dir 'Rime'",
+            "& $setup \"/userdir:$($userDir)\"",
+            "if ($LASTEXITCODE -ne 0) { error \"Unable to set the Rime user directory (exit code $LASTEXITCODE).\"; break }",
+            "& $setup '/s'",
+            "if ($LASTEXITCODE -ne 0) { error \"Weasel input method registration failed (exit code $LASTEXITCODE).\"; break }"
+        ]
+    },
+    "post_install": [
+        "$pluginsDir = Join-Path $dir '$PLUGINSDIR'",
+        "Remove-Item -LiteralPath $pluginsDir -Force -ErrorAction SilentlyContinue -Recurse",
+        "$installerUninstaller = Join-Path $dir 'uninstall.exe'",
+        "Remove-Item -LiteralPath $installerUninstaller -Force -ErrorAction SilentlyContinue -Recurse",
+        "# ---",
+        "$weasel_dir = $dir.Replace('\\', '\\\\')",
+        "'install-autostart.reg' | ForEach-Object {",
+        "    $content = Get-Content -LiteralPath \"$bucketsdir\\$bucket\\scripts\\weasel-np\\$_\" -Raw",
+        "    $content = $content.Replace('$dir', $weasel_dir)",
+        "    $content | Out-File -FilePath \"$dir\\$_\" -Encoding ascii -NoNewline",
+        "}",
+        "Copy-Item -LiteralPath \"$bucketsdir\\$bucket\\scripts\\weasel-np\\uninstall-autostart.reg\" -Destination \"$dir\\uninstall-autostart.reg\" -Force",
+        "reg import \"$dir\\install-autostart.reg\" | Out-Null",
+        "if ($LASTEXITCODE -ne 0) { error \"Failed to import install-autostart.reg (exit code $LASTEXITCODE).\"; break }"
+    ],
     "pre_uninstall": [
-        "Start-Process \"$dir\\WeaselServer.exe\" /quit -Wait",
-        "Start-Process \"$dir\\WeaselSetup.exe\" /u -Wait"
+        "$script = \"$bucketsdir\\$bucket\\scripts\\weasel-np\\uninstall.ps1\"",
+        "& $script -Phase PreUninstall -Dir $dir -Global:$global",
+        "if ($LASTEXITCODE -ne 0) { break }"
+    ],
+    "uninstaller": {
+        "script": [
+            "$script = \"$bucketsdir\\$bucket\\scripts\\weasel-np\\uninstall.ps1\"",
+            "& $script -Phase Uninstall -Dir $dir -Global:$global",
+            "if ($LASTEXITCODE -ne 0) { break }"
+        ]
+    },
+    "persist": ["Rime", "rime-install-config.bat"],
+    "bin": [
+        ["WeaselSetup.exe", "weasel-setup"],
+        ["WeaselDeployer.exe", "weasel-deployer"],
+        ["WeaselServer.exe", "weasel-server"],
+        ["rime-install.bat", "rime-install"]
+    ],
+    "notes": [
+        "如需手动管理开机自启，可运行以下命令导入：",
+        "  reg import \"$dir\\install-autostart.reg\"",
+        "  reg import \"$dir\\uninstall-autostart.reg\""
     ],
     "checkver": {
-        "github": "rime/weasel"
+        "github": "https://github.com/rime/weasel"
     },
     "autoupdate": {
-        "url": "https://github.com/rime/weasel/releases/download/$version/weasel-$version.0-installer.exe"
+        "url": "https://github.com/rime/weasel/releases/download/$version/weasel-$version.0-installer.exe#/dl.7z"
     }
 }

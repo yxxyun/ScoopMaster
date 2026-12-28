@@ -8,22 +8,23 @@
         "url": "https://git.sable.moe/SableClient/sable-next/src/branch/main/LICENSE"
     },
     "notes": [
-        "Quit Sable completely (including the system tray icon, if running) before 'scoop update sable' or 'scoop uninstall sable'.",
-        "The updater config (resources\\app-update.yml) and elevation helper (resources\\elevate.exe) have been removed. Update via 'scoop update sable'.",
-        "This extracted installer does not register 'sable://' or 'moe.sable.app://' URL handlers automatically.",
+        "The updater config (resources\\app-update.yml) and elevation helper (resources\\elevate.exe) have been removed.",
+        "This extracted installer does not register 'sable://', 'moe.sable.app://', or 'matrix://' URL handlers automatically.",
         "User data (sessions, E2EE keys, settings) is stored in Sable's standard user profile directory and is preserved across Scoop updates/uninstalls."
     ],
     "architecture": {
         "64bit": {
             "url": "https://git.sable.moe/SableClient/sable-next/releases/download/v26.12.5/sable-26.12.5-x64.exe#/dl.7z",
-            "hash": "sha512:badfd6e820af3c37481145d17b0f25bec66b6d37c5214a3577d77b4b8d95ce9514a72d9065f3020c757cd4099c31930e798944374db57b1d6d7284e0c4950b02",
+            "hash": "sha512:dc5ce5fb2395a54513365bfef7a8517693fc3ed6f5188fd9a42cf0b8f4939d57a4b05d432718b9488456ea6d18038fee4005638bd6a01d1942e8ae239b96300b",
             "pre_install": [
                 "Expand-7zipArchive \"$dir\\`$PLUGINSDIR\\app-64.7z\" \"$dir\"",
                 "Remove-Item \"$dir\\`$*\", \"$dir\\Uninst*\" -Force -Recurse"
             ]
         }
     },
-    "post_install": "Remove-Item \"$dir\\resources\\app-update.yml\", \"$dir\\resources\\elevate.exe\" -Force -ErrorAction SilentlyContinue",
+    "post_install": [
+        "Remove-Item \"$dir\\resources\\app-update.yml\", \"$dir\\resources\\elevate.exe\" -Force -ErrorAction SilentlyContinue"
+    ],
     "shortcuts": [
         [
             "Sable.exe",
@@ -32,17 +33,22 @@
     ],
     "checkver": {
         "url": "https://git.sable.moe/SableClient/sable-next/releases/download/latest/latest.yml",
-        "regex": "(?m)^version:\\s*['\"]?([\\d.]+)['\"]?"
+        "script": [
+            "$v = if ($page -match '(?m)^version:\\s*[''\"]?([\\d.]+)[''\"]?') { $Matches[1] }",
+            "$d = if ($page -match '(?m)^releaseDate:\\s*[''\"]?([^''\"\\s]+)') { [DateTimeOffset]::Parse($Matches[1], [System.Globalization.CultureInfo]::InvariantCulture) }",
+            "if ($v -and $d) { if (([DateTimeOffset]::UtcNow - $d).TotalHours -ge 12) { $v } else { $expected_ver } }"
+        ],
+        "regex": "^([\\d.]+)$"
     },
     "autoupdate": {
         "architecture": {
             "64bit": {
-                "url": "https://git.sable.moe/SableClient/sable-next/releases/download/v$version/sable-$version-x64.exe#/dl.7z"
+                "url": "https://git.sable.moe/SableClient/sable-next/releases/download/v$version/sable-$version-x64.exe#/dl.7z",
+                "hash": {
+                    "url": "$baseurl/latest.yml",
+                    "regex": "(?m)$basename['\"]?\\s+(?:size:\\s+\\d+\\s+)?sha512:\\s*['\"]?$base64"
+                }
             }
-        },
-        "hash": {
-            "url": "https://git.sable.moe/SableClient/sable-next/releases/download/latest/latest.yml",
-            "regex": "(?m)$basename['\"]?\\s+(?:size:\\s+\\d+\\s+)?sha512:\\s*['\"]?$base64"
         }
     }
 }
