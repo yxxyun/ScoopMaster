@@ -1,9 +1,8 @@
 {
     "version": "2.5.0",
-    "description": "All your computers and your phone, working as one desk. Aurora redesign of TwinDesk.",
+    "description": "Cross-device workspace for sharing screens, files, clipboard, and input.",
     "homepage": "https://github.com/0xCodez/DuoDesk",
-    "license": "GPL-3.0",
-    "notes": "Home page: https://getduodesk.vercel.app",
+    "license": "GPL-3.0-only",
     "architecture": {
         "64bit": {
             "url": "https://github.com/0xCodez/DuoDesk/releases/download/v2.5.0/DuoDesk-Setup-2.5.0.exe",
@@ -14,36 +13,38 @@
             "hash": "db1bb5e523baf122e18301d1da1cd76d5e3e2f72d9adefaa8e461b6ff698bb0e"
         }
     },
-    "pre_install": [
-        "$setup = (Get-Item \"$dir\\DuoDesk-Setup-*.exe\").FullName",
-        "Expand-7zipArchive -Path $setup -DestinationPath \"$dir\" -Removal",
-        "Expand-7zipArchive -Path \"$dir\\`$PLUGINSDIR\\app-64.7z\" -DestinationPath \"$dir\" -Removal"
-    ],
-    "post_install": "Remove-Item \"$dir\\`$PLUGINSDIR\", \"$dir\\`$R0\", \"$dir\\Uninstall DuoDesk.exe\" -Recurse -Force -ErrorAction SilentlyContinue",
-    "bin": "DuoDesk.exe",
-    "shortcuts": [
-        [
-            "DuoDesk.exe",
-            "DuoDesk"
+    "installer": {
+        "script": [
+            "$setup = Get-ChildItem -LiteralPath $dir -Filter 'DuoDesk-Setup-*.exe' -File | Select-Object -First 1",
+            "if (!$setup) { abort 'DuoDesk NSIS setup was not found.' }",
+            "Invoke-ExternalCommand $setup.FullName -ArgumentList @('/S', \"/D=$dir\") -RunAs | Out-Null",
+            "Remove-Item -LiteralPath $setup.FullName -Force"
         ]
-    ],
-    "checkver": "github",
+    },
+    "uninstaller": {
+        "script": [
+            "$uninstaller = Get-ChildItem -LiteralPath $dir -Filter 'Uninstall*.exe' -File | Select-Object -First 1",
+            "if (!$uninstaller) { abort 'DuoDesk NSIS uninstaller was not found.' }",
+            "Invoke-ExternalCommand $uninstaller.FullName -ArgumentList @('/allusers', '/S') -RunAs | Out-Null"
+        ]
+    },
+    "notes": "The per-machine NSIS installer requires elevation, adds firewall rules, and sets the WebClient upload limit to 4 GiB; upstream uninstall does not restore that registry value.",
+    "checkver": {
+        "url": "https://api.github.com/repos/0xCodez/DuoDesk/releases/latest",
+        "jsonpath": "$.tag_name",
+        "regex": "^v(?<version>[\\d.]+)$"
+    },
     "autoupdate": {
         "architecture": {
             "64bit": {
-                "url": "https://github.com/0xCodez/DuoDesk/releases/download/v$version/DuoDesk-Setup-$version.exe",
-                "hash": {
-                    "url": "https://api.github.com/repos/0xCodez/DuoDesk/releases/latest",
-                    "regex": "(?s)DuoDesk-Setup-[\\d.]+\\.exe\"[\\s\\S]*?\"digest\"\\s*:\\s*\"sha256:([a-f0-9]{64})"
-                }
+                "url": "https://github.com/0xCodez/DuoDesk/releases/download/v$version/DuoDesk-Setup-$version.exe"
             },
             "arm64": {
-                "url": "https://github.com/0xCodez/DuoDesk/releases/download/v$version/DuoDesk-Setup-$version-arm64.exe",
-                "hash": {
-                    "url": "https://api.github.com/repos/0xCodez/DuoDesk/releases/latest",
-                    "regex": "(?s)DuoDesk-Setup-[\\d.]+-arm64\\.exe\"[\\s\\S]*?\"digest\"\\s*:\\s*\"sha256:([a-f0-9]{64})"
-                }
+                "url": "https://github.com/0xCodez/DuoDesk/releases/download/v$version/DuoDesk-Setup-$version-arm64.exe"
             }
+        },
+        "hash": {
+            "mode": "github"
         }
     }
 }
