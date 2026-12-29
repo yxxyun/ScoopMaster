@@ -1,15 +1,19 @@
 {
-    "version": "4.16.17",
-    "description": "Adjust the brightness of multiple monitors, including external displays via DDC/CI.",
-    "homepage": "https://github.com/emoacht/Monitorian",
+    "homepage": "https://github.com/emoacht/monitorian",
+    "description": "A Windows desktop tool to adjust the brightness of multiple monitors with ease",
     "license": "MIT",
+    "version": "4.16.17",
     "architecture": {
         "64bit": {
             "url": "https://github.com/emoacht/Monitorian/releases/download/4.16.17-Installer/MonitorianInstaller41617.zip",
             "hash": "656583171c6dac0370f224a2c09e7aa8f1d8776ca7213ccf47c045c377d85dd4"
         }
     },
-    "pre_install": "$ErrorActionPreference = 'Stop'\n$msi = Join-Path $dir 'Monitorian.Installer.msi'\nif (-not (Test-Path -LiteralPath $msi -PathType Leaf)) { throw 'Monitorian.Installer.msi was not found in the official release archive.' }\n$payloadRoot = Join-Path $dir '.msi-extracted'\nNew-Item -ItemType Directory -Path $payloadRoot -Force | Out-Null\n$arguments = '/a \"' + $msi + '\" TARGETDIR=\"' + $payloadRoot + '\" /qn /norestart'\n$process = Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\\msiexec.exe') -ArgumentList $arguments -Wait -PassThru\nif ($process.ExitCode -notin @(0, 3010)) { throw \"Monitorian administrative MSI extraction failed with exit code $($process.ExitCode).\" }\n$payload = Join-Path $payloadRoot 'PFiles\\Monitorian'\n$mainExe = Join-Path $payload 'Monitorian.exe'\nif (-not (Test-Path -LiteralPath $mainExe -PathType Leaf)) { throw 'Monitorian.exe was not found in the extracted MSI payload.' }\nGet-ChildItem -LiteralPath $payload -Force | Move-Item -Destination $dir -Force\nRemove-Item -LiteralPath $payloadRoot -Recurse -Force\nRemove-Item -LiteralPath $msi -Force",
+    "pre_install": [
+        "Expand-MsiArchive \"$dir\\Monitorian.Installer.msi\"  \"$dir\\temp\"",
+        "Move-Item \"$dir\\temp\\PFiles\\Monitorian\\*\" -Destination \"$dir\"",
+        "Remove-Item \"$dir\\Monitorian.Installer.msi\""
+    ],
     "shortcuts": [
         [
             "Monitorian.exe",
@@ -19,18 +23,12 @@
     "notes": ".NET Framework 4.8 is required.",
     "checkver": {
         "url": "https://github.com/emoacht/Monitorian/releases/latest",
-        "regex": "/releases/tag/(?<version>[\\d.]+)-Installer"
+        "regex": "/releases/tag/([\\d.]+)-Installer"
     },
     "autoupdate": {
         "architecture": {
             "64bit": {
-                "url": "https://github.com/emoacht/Monitorian/releases/download/$version-Installer/MonitorianInstaller$cleanVersion.zip",
-                "hash": {
-                    "mode": "json",
-                    "url": "https://api.github.com/repos/emoacht/Monitorian/releases/tags/$version-Installer",
-                    "jsonpath": "$.assets[?(@.name=='MonitorianInstaller$cleanVersion.zip')].digest",
-                    "regex": "^sha256:([a-fA-F0-9]{64})$"
-                }
+                "url": "https://github.com/emoacht/Monitorian/releases/download/$version-Installer/MonitorianInstaller$cleanVersion.zip"
             }
         }
     }
