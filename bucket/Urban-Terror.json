@@ -1,0 +1,65 @@
+{
+    "version": "4.3.4",
+    "description": "Standalone multiplayer first-person shooter by FrozenSand. Includes the client, dedicated server and game data.",
+    "homepage": "https://www.urbanterror.info/",
+    "license": {
+        "identifier": "LicenseRef-Urban-Terror",
+        "url": "https://github.com/ges4/bucket/blob/HEAD/licenses/Urban-Terror.txt"
+    },
+    "notes": [
+        "Launch Urban Terror from Scoop Apps to keep settings, demos and downloaded maps under %USERPROFILE%\\scoop\\persist\\Urban-Terror\\profile\\q3ut4.",
+        "Use 'scoop update Urban-Terror' for game updates. Optional gesu/UrTUpdater works on the same files. In-game changes to shipped files may be replaced by Scoop."
+    ],
+    "url": "https://cdn.urbanterror.info/urt/43/releases/zips/UrbanTerror434_full.zip",
+    "hash": "716669cc6c525663b791852e51ff9c94d96f382be39279dab6084dddacb5a4e7",
+    "extract_dir": "UrbanTerror43",
+    "pre_install": [
+        "if (Get-Process -Name 'Quake3-UrT', 'Quake3-UrT-Ded', 'UrTUpdater' -ErrorAction SilentlyContinue) {",
+        "  error 'Close Urban Terror, its server and UrTUpdater before continuing. After a failed install, retry installation or run scoop uninstall Urban-Terror to clear the incomplete copy.'",
+        "  break",
+        "}",
+        "$other = @($false, $true) | ForEach-Object { Join-Path (appdir 'urbanterror' $_) 'current\\Quake3-UrT.exe' }",
+        "if (Test-Path -LiteralPath $other | Where-Object { $_ }) {",
+        "  error 'games/urbanterror uses the same shortcut. Back up your profile and uninstall urbanterror first. Retry installation or run scoop uninstall Urban-Terror to clear this attempt.'",
+        "  break",
+        "}",
+        "$keys = 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*', 'HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*', 'HKLM:\\Software\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*'",
+        "if (Get-ItemProperty -Path $keys -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -match '^Urban Terror(\\s+\\d[\\d.]*)?$' }) {",
+        "  warn 'A standalone Urban Terror installation is registered. Its files and settings will not be imported.'",
+        "}",
+        "if (!$global) {",
+        "  $tools = Join-Path (appdir 'UrTUpdater' $false) 'current'",
+        "  if (Test-Path -LiteralPath \"$tools\\gesu-urban-terror.link\") {",
+        "    [IO.File]::Copy((Join-Path $tools 'UrTUpdater.exe'), (Join-Path $dir 'UrTUpdater.exe'), $false)",
+        "  }",
+        "  if (Test-Path -LiteralPath \"$persist_dir\\updater-cfg.xml\" -PathType Leaf) {",
+        "    [IO.File]::Copy((Join-Path $persist_dir 'updater-cfg.xml'), (Join-Path $dir 'updater-cfg.xml'), $false)",
+        "  }",
+        "}"
+    ],
+    "pre_uninstall": [
+        "if (Get-Process -Name 'Quake3-UrT', 'Quake3-UrT-Ded', 'UrTUpdater' -ErrorAction SilentlyContinue) {",
+        "  error 'Close Urban Terror, its server and UrTUpdater before continuing.'",
+        "  break",
+        "}",
+        "if (!$global -and (Test-Path -LiteralPath \"$dir\\updater-cfg.xml\" -PathType Leaf)) {",
+        "  Copy-Item -LiteralPath \"$dir\\updater-cfg.xml\" -Destination \"$persist_dir\\updater-cfg.xml\" -Force -ErrorAction Stop",
+        "}"
+    ],
+    "shortcuts": [
+        [
+            "Quake3-UrT.exe",
+            "Urban Terror",
+            "+set fs_homepath \"$persist_dir\\profile\""
+        ]
+    ],
+    "persist": "profile",
+    "checkver": {
+        "url": "https://status.urbanterror.info/",
+        "regex": "Latest version:\\s*<a[^>]*>Full ZIP</a>\\s*<small>\\(([\\d.]+)\\)"
+    },
+    "autoupdate": {
+        "url": "https://cdn.urbanterror.info/urt/$majorVersion$minorVersion/releases/zips/UrbanTerror$cleanVersion_full.zip",
+        "extract_dir": "UrbanTerror$majorVersion$minorVersion"
+    }
+}

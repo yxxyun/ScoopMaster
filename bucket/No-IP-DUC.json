@@ -1,0 +1,50 @@
+{
+    "version": "4.1.1",
+    "description": "Classic Windows Dynamic Update Client for No-IP hostnames, with local settings.",
+    "homepage": "https://www.noip.com/download?page=windows",
+    "license": {
+        "identifier": "LicenseRef-No-IP-DUC",
+        "url": "https://github.com/ges4/bucket/blob/HEAD/licenses/No-IP-DUC.txt"
+    },
+    "notes": [
+        "Install globally from an elevated shell. Close both No-IP clients before changing packages.",
+        "Use only one client. Register your hostnames after installation and use Scoop for updates.",
+        "Run No-IP DUC from Scoop Apps. Keep System Service disabled and exit DUC before updates or removal.",
+        "Settings in the registry (Software\\Vitalwerks\\DUC\\v4) and external logs are outside Scoop persist."
+    ],
+    "url": "https://dmej8g5cpdyqd.cloudfront.net/downloads/DUCSetup_v4_1_1.exe#/duc.exe",
+    "hash": "266ff507ee98dc8b0785951a8179f4449aa83ac5ae92a1a45f62a879ec6e8f44",
+    "pre_install": [
+        "if (!$global -or !(is_admin)) { error 'Run scoop install -g No-IP-DUC from an elevated shell.'; break }",
+        "$hint = 'Remove the other installation first. Retry to clear the incomplete Scoop folder or uninstall the incomplete package. The download stays cached.'",
+        "if (Get-Process -Name 'DUC40','noip-agent' -ErrorAction SilentlyContinue) { error 'Exit No-IP clients and retry to clear the incomplete Scoop folder. The download stays cached.'; break }",
+        "if ((Test-Path -LiteralPath (Join-Path (appsdir $true) 'No-IP-Client\\current\\install.json')) -or (Test-Path -LiteralPath (Join-Path (appsdir $false) 'No-IP-Client\\current\\install.json'))) { error \"No-IP-Client is installed. $hint\"; break }",
+        "$roots = 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall','HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall','HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall'",
+        "$entries = @($roots | ForEach-Object { Get-ItemProperty \"$_\\*\" -ErrorAction SilentlyContinue } | Where-Object { $_.PSChildName -eq 'NoIPDUC' -or $_.DisplayName -match '^No[- ]?IP (Client|DUC|Dynamic Update Client)' })",
+        "$legacy = Get-Service -Name NoIPDUCService4 -ErrorAction SilentlyContinue",
+        "$client = Get-Service -Name NoipClientService -ErrorAction SilentlyContinue",
+        "$classic = @($env:ProgramFiles, ${env:ProgramFiles(x86)}) | Where-Object { $_ -and ((Test-Path \"$_\\DUC*\\DUC40.exe\") -or (Test-Path \"$_\\No-IP DUC\\DUC40.exe\")) }",
+        "$exe = Join-Path $env:ProgramFiles 'No-IP Client\\noip-agent.exe'",
+        "if ($entries.Count -or $legacy -or $client -or $classic -or (Test-Path $exe)) { error \"Existing No-IP installation or service detected. $hint\"; break }",
+        "Expand-7zipArchive -Path \"$dir\\duc.exe\" -DestinationPath $dir -Switches '-xr!$* -xr!Uninstall*' -Removal",
+        "if (!(Test-Path \"$dir\\DUC40.exe\")) { throw 'No-IP DUC executable missing.' }"
+    ],
+    "pre_uninstall": [
+        "if (!(is_admin)) { error 'Use an elevated shell.'; break }",
+        "if (Get-Process -Name 'DUC40','noip-agent' -ErrorAction SilentlyContinue) { error 'Exit No-IP clients first.'; break }",
+        "if (Get-Service -Name NoIPDUCService4 -ErrorAction SilentlyContinue) { error 'Disable System Service in DUC before updating or removing this package.'; break }"
+    ],
+    "shortcuts": [
+        [
+            "DUC40.exe",
+            "No-IP DUC"
+        ]
+    ],
+    "checkver": {
+        "url": "https://www.noip.com/download?page=windows",
+        "regex": "(?s)Windows Legacy Client.{0,600}?\\bv(4\\.\\d+\\.\\d+)"
+    },
+    "autoupdate": {
+        "url": "https://dmej8g5cpdyqd.cloudfront.net/downloads/DUCSetup_v$underscoreVersion.exe#/duc.exe"
+    }
+}

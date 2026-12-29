@@ -1,0 +1,93 @@
+{
+    "version": "5.7.0",
+    "description": "Dynamic DNS client with a Windows service and web-based hostname management.",
+    "homepage": "https://www.noip.com/download?page=windows",
+    "license": {
+        "identifier": "LicenseRef-No-IP-Client",
+        "url": "https://github.com/ges4/bucket/blob/HEAD/licenses/No-IP-Client.txt"
+    },
+    "notes": [
+        "Install globally from an elevated shell. Close both No-IP clients before changing packages.",
+        "Use only one client. Register your hostnames after installation and use Scoop for updates.",
+        "Runs the official MSI silently and installs NoipClientService. Setup may download WebView2 from Microsoft.",
+        "Data under %ProgramData%\\No-IP\\Client is outside Scoop persist. MSI uninstall deletes logs and .zrok2, including tunnel state. Back up first."
+    ],
+    "suggest": {
+        "Microsoft Edge WebView2 Runtime": "gesu/WebView2-Runtime"
+    },
+    "architecture": {
+        "64bit": {
+            "url": "https://cdn.noip.com/agent/No-IP_Client_5.7.0_x64_en-US.msi#/client.msi_",
+            "hash": "915d543f0db1dc9a0adbbec103f2b9ef29a3dfb00883572b143257c474defbbb"
+        }
+    },
+    "pre_install": [
+        "if (!$global -or !(is_admin)) { error 'Run scoop install -g No-IP-Client from an elevated shell.'; break }",
+        "$hint = 'Remove the other installation first. Retry to clear the incomplete Scoop folder or uninstall the incomplete package. The download stays cached.'",
+        "if (Get-Process -Name 'DUC40','noip-agent' -ErrorAction SilentlyContinue) { error 'Exit No-IP clients and retry to clear the incomplete Scoop folder. The download stays cached.'; break }",
+        "if ((Test-Path -LiteralPath (Join-Path (appsdir $true) 'No-IP-DUC\\current\\install.json')) -or (Test-Path -LiteralPath (Join-Path (appsdir $false) 'No-IP-DUC\\current\\install.json'))) { error \"No-IP-DUC is installed. $hint\"; break }",
+        "$roots = 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall','HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall','HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall'",
+        "$entries = @($roots | ForEach-Object { Get-ItemProperty \"$_\\*\" -ErrorAction SilentlyContinue } | Where-Object { $_.PSChildName -eq 'NoIPDUC' -or $_.DisplayName -match '^No[- ]?IP (Client|DUC|Dynamic Update Client)' })",
+        "$legacy = Get-Service -Name NoIPDUCService4 -ErrorAction SilentlyContinue",
+        "$client = Get-Service -Name NoipClientService -ErrorAction SilentlyContinue",
+        "$classic = @($env:ProgramFiles, ${env:ProgramFiles(x86)}) | Where-Object { $_ -and ((Test-Path \"$_\\DUC*\\DUC40.exe\") -or (Test-Path \"$_\\No-IP DUC\\DUC40.exe\")) }",
+        "$exe = Join-Path $env:ProgramFiles 'No-IP Client\\noip-agent.exe'",
+        "$marker = 'HKLM:\\SOFTWARE\\gesu\\No-IP-Client'",
+        "$owned = Get-ItemPropertyValue -Path $marker -Name ProductCode -ErrorAction SilentlyContinue",
+        "if ($legacy -or $classic -or ($entries.Count -gt 1) -or (($entries.Count -or $client -or (Test-Path $exe)) -and !($owned -and $entries.Count -eq 1 -and $entries[0].PSChildName -eq $owned -and $entries[0].DisplayName -eq 'No-IP Client'))) { error \"Existing No-IP installation or service detected. $hint\"; break }"
+    ],
+    "installer": {
+        "script": [
+            "Rename-Item -LiteralPath \"$dir\\client.msi_\" -NewName 'client.msi' -Force",
+            "$rc = (Start-Process -FilePath \"$env:SystemRoot\\System32\\msiexec.exe\" -ArgumentList '/i', \"`\"$dir\\client.msi`\"\", '/qn', '/norestart' -Wait -PassThru).ExitCode",
+            "if ($rc -notin 0,3010) { throw \"No-IP setup failed (MSI $rc).\" }",
+            "$root = 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall'",
+            "$product = @(Get-ItemProperty \"$root\\*\" -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -eq 'No-IP Client' -and $_.Publisher -eq 'No-IP' -and $_.DisplayVersion -eq $version })",
+            "$folder = Join-Path $env:ProgramFiles 'No-IP Client'",
+            "if ($product.Count -ne 1 -or !(Test-Path \"$folder\\noip-agent.exe\") -or !(Get-Service NoipClientService -ErrorAction SilentlyContinue)) { throw 'No-IP installation could not be verified.' }",
+            "$key = 'HKLM:\\SOFTWARE\\gesu\\No-IP-Client'",
+            "New-Item -Path $key -Force | Out-Null",
+            "Set-ItemProperty -Path $key -Name ProductCode -Value $product[0].PSChildName",
+            "Set-Content -LiteralPath \"$dir\\product.txt\" -Value $product[0].PSChildName -Encoding Ascii",
+            "New-Item -ItemType Junction -Path \"$dir\\Client\" -Target $folder | Out-Null",
+            "if ($rc -eq 3010) { warn 'Restart Windows to complete No-IP setup.' }"
+        ]
+    },
+    "pre_uninstall": [
+        "if (!(is_admin)) { error 'Use an elevated shell.'; break }",
+        "if (Get-Process -Name 'DUC40','noip-agent' -ErrorAction SilentlyContinue) { error 'Exit No-IP clients first.'; break }",
+        "$key = 'HKLM:\\SOFTWARE\\gesu\\No-IP-Client'",
+        "$id = Get-ItemPropertyValue -Path $key -Name ProductCode -ErrorAction SilentlyContinue",
+        "if ($global -and (Test-Path -LiteralPath \"$dir\\product.txt\")) {",
+        "  if (!$id -or $id -ne (Get-Content -LiteralPath \"$dir\\product.txt\" -TotalCount 1)) { error 'No-IP ownership record changed. Check Windows Installer registration.'; break }",
+        "  $product = Get-ItemProperty -LiteralPath \"HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\$id\" -ErrorAction SilentlyContinue",
+        "  if ($id -notmatch '^\\{[0-9A-F-]{36}\\}$' -or $product.DisplayName -ne 'No-IP Client' -or $product.Publisher -ne 'No-IP') { error 'No-IP MSI registration changed. Resolve the external installation first.'; break }",
+        "  if ($cmd -eq 'uninstall') {",
+        "    Stop-Service -Name NoipClientService -ErrorAction Stop",
+        "    $rc = (Start-Process -FilePath \"$env:SystemRoot\\System32\\msiexec.exe\" -ArgumentList '/x', $id, '/qn', '/norestart' -Wait -PassThru).ExitCode",
+        "    if ($rc -notin 0,3010) { throw \"No-IP removal failed (MSI $rc).\" }",
+        "    Remove-ItemProperty -Path $key -Name ProductCode",
+        "    if ($rc -eq 3010) { warn 'Restart Windows to finish removing No-IP.' }",
+        "  }",
+        "}",
+        "$link = Get-Item -LiteralPath \"$dir\\Client\" -Force -ErrorAction SilentlyContinue",
+        "if ($link -and $link.LinkType -eq 'Junction') { [IO.Directory]::Delete($link.FullName) }"
+    ],
+    "shortcuts": [
+        [
+            "Client\\noip-agent.exe",
+            "No-IP Client"
+        ]
+    ],
+    "checkver": {
+        "url": "https://www.noip.com/download?page=windows",
+        "regex": "No-IP Client v(5\\.\\d+\\.\\d+)"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://cdn.noip.com/agent/No-IP_Client_$version_x64_en-US.msi#/client.msi_"
+            }
+        }
+    }
+}

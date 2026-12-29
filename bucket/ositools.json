@@ -1,0 +1,103 @@
+{
+    "version": "5",
+    "description": "Norbyte's Divinity Script Extender updater for Divinity: Original Sin 2 Definitive Edition.",
+    "homepage": "https://github.com/Norbyte/ositools",
+    "license": {
+        "identifier": "MIT",
+        "url": "https://github.com/Norbyte/ositools/blob/HEAD/LICENSE"
+    },
+    "notes": [
+        "Close the game before installing, updating or removing ositools. One writable Steam or GOG Definitive Edition installation is required.",
+        "The game loads DefEd\\bin\\dxgi.dll and downloads the extender on launch. Scoop tracks the updater only.",
+        "Settings and %LOCALAPPDATA%\\DOS2ScriptExtender remain outside Scoop."
+    ],
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/Norbyte/ositools/releases/download/updater_v5/ScriptExtender-Updater-v5.zip",
+            "hash": "4fc709ff3474e28349d0696f9524fa59c203531364ff14c42b205694e365223f"
+        }
+    },
+    "pre_install": [
+        "$roots = @()",
+        "$steam = @()",
+        "foreach ($key in @('HKCU:\\Software\\Valve\\Steam', 'HKLM:\\SOFTWARE\\WOW6432Node\\Valve\\Steam', 'HKLM:\\SOFTWARE\\Valve\\Steam')) {",
+        "  $entry = Get-ItemProperty -LiteralPath $key -ErrorAction SilentlyContinue",
+        "  $steam += @($entry.SteamPath, $entry.InstallPath)",
+        "}",
+        "foreach ($base in @($steam | Where-Object { $_ } | Sort-Object -Unique)) {",
+        "  $libraries = @($base)",
+        "  $vdf = Join-Path $base 'steamapps\\libraryfolders.vdf'",
+        "  if (Test-Path -LiteralPath $vdf) {",
+        "    foreach ($line in Get-Content -LiteralPath $vdf -Encoding UTF8) {",
+        "      if ($line -match '^\\s*\"path\"\\s+\"([^\"]+)\"') { $libraries += $Matches[1].Replace('\\\\', '\\') }",
+        "    }",
+        "  }",
+        "  foreach ($lib in $libraries) {",
+        "    $acf = Join-Path $lib 'steamapps\\appmanifest_435150.acf'",
+        "    if (Test-Path -LiteralPath $acf) {",
+        "      foreach ($line in Get-Content -LiteralPath $acf -Encoding UTF8) {",
+        "        if ($line -match '^\\s*\"installdir\"\\s+\"([^\"\\\\/:]+)\"' -and $Matches[1] -notin @('.', '..')) {",
+        "          $roots += Join-Path $lib ('steamapps\\common\\' + $Matches[1])",
+        "        }",
+        "      }",
+        "    }",
+        "  }",
+        "}",
+        "foreach ($hive in @('HKLM:\\SOFTWARE', 'HKLM:\\SOFTWARE\\WOW6432Node', 'HKCU:\\SOFTWARE')) {",
+        "  $entries = Get-ItemProperty -Path \"$hive\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*\" -ErrorAction SilentlyContinue",
+        "  foreach ($entry in $entries) {",
+        "    if ($entry.PSChildName -eq 'Steam App 435150' -or $entry.DisplayName -match '^Divinity\\W+Original Sin 2\\b') { $roots += $entry.InstallLocation }",
+        "  }",
+        "  foreach ($game in Get-ItemProperty -Path \"$hive\\GOG.com\\Games\\*\" -ErrorAction SilentlyContinue) {",
+        "    if ($game.gameName -match '^Divinity\\W+Original Sin 2\\b') { $roots += $game.path }",
+        "  }",
+        "}",
+        "$bins = @($roots | Where-Object { $_ } | ForEach-Object {",
+        "  $folder = Join-Path $_ 'DefEd\\bin'",
+        "  if (Test-Path -LiteralPath (Join-Path $folder 'EoCApp.exe') -PathType Leaf) { (Get-Item -LiteralPath $folder).FullName }",
+        "} | Sort-Object -Unique)",
+        "$retry = 'The extracted version and cache remain. Retry scoop install gesu/ositools after resolving the conflict or run scoop uninstall ositools.'",
+        "if ($bins.Count -ne 1) { error \"Expected one registered Steam or GOG Definitive Edition install, found $($bins.Count). $retry\"; break }",
+        "if (Get-Process -Name EoCApp -ErrorAction SilentlyContinue) { error \"Close Divinity before installing. $retry\"; break }",
+        "$target = Join-Path $bins[0] 'dxgi.dll'",
+        "if (Test-Path -LiteralPath $target) { error \"Back up and move the existing DefEd\\bin\\dxgi.dll first. $retry\"; break }",
+        "$lines = @('@ECHO OFF', 'ECHO Divinity Script Extender updater', 'TYPE \"%~dp0target.txt\"', 'ECHO.', 'PAUSE', '')",
+        "[IO.File]::WriteAllLines((Join-Path $dir 'ositools.cmd'), $lines, [Text.Encoding]::ASCII)",
+        "$source = Join-Path $dir 'dxgi.dll'",
+        "if (Test-Path -LiteralPath (Join-Path $dir 'target.txt')) { error \"Unexpected deployment record. $retry\"; break }",
+        "[IO.File]::Copy($source, $target, $false)",
+        "[IO.File]::WriteAllText((Join-Path $dir 'target.txt'), $target)"
+    ],
+    "pre_uninstall": [
+        "$record = Join-Path $dir 'target.txt'",
+        "if (Test-Path -LiteralPath $record -PathType Leaf) {",
+        "  $destination = [IO.File]::ReadAllText($record)",
+        "  if ($destination -match '[\\\\/]DefEd[\\\\/]bin[\\\\/]dxgi\\.dll$' -and (Test-Path -LiteralPath $destination -PathType Leaf)) {",
+        "    $source = Join-Path $dir 'dxgi.dll'",
+        "    if ((Get-Item -LiteralPath $destination).Attributes -band [IO.FileAttributes]::ReparsePoint -or (Get-FileHash -LiteralPath $destination -ErrorAction Stop).Hash -ne (Get-FileHash -LiteralPath $source -ErrorAction Stop).Hash) {",
+        "      warn 'The game DLL was changed or linked. Leaving it in place.'",
+        "    } else {",
+        "      if (Get-Process -Name EoCApp -ErrorAction SilentlyContinue) { error 'Close Divinity and retry.'; break }",
+        "      Remove-Item -LiteralPath $destination -ErrorAction Stop",
+        "    }",
+        "  }",
+        "}"
+    ],
+    "shortcuts": [
+        [
+            "ositools.cmd",
+            "Divinity Script Extender Updater"
+        ]
+    ],
+    "checkver": {
+        "url": "https://github.com/Norbyte/ositools/releases/latest",
+        "regex": "/releases/tag/updater_v(\\d+)\""
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/Norbyte/ositools/releases/download/updater_v$version/ScriptExtender-Updater-v$version.zip"
+            }
+        }
+    }
+}

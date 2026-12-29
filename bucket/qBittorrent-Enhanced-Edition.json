@@ -1,0 +1,70 @@
+{
+    "version": "5.3.2.10",
+    "description": "BitTorrent client with additional peer filtering and automatic tracker updates.",
+    "homepage": "https://github.com/c0re100/qBittorrent-Enhanced-Edition",
+    "license": {
+        "identifier": "GPL-3.0-or-later",
+        "url": "https://github.com/c0re100/qBittorrent-Enhanced-Edition/blob/HEAD/COPYING"
+    },
+    "notes": [
+        "Default user install: portable settings and transfer state are kept in %USERPROFILE%\\scoop\\persist\\qBittorrent-Enhanced-Edition\\profile. No AppData files are imported.",
+        "Close both editions and run 'scoop update qBittorrent-Enhanced-Edition' when prompted to update."
+    ],
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/c0re100/qBittorrent-Enhanced-Edition/releases/download/release-5.3.2.10/qbittorrent_enhanced_5.3.2.10_x64_setup.exe#/dl.7z",
+            "hash": "6e407ee288f9c7b5060336e8ac8bef2124ca513a0316b9493e1e8a589b2e6cc3"
+        }
+    },
+    "pre_install": [
+        "if ($cmd -eq 'install') {",
+        "  $busyCheck = Join-Path (Find-BucketDirectory -Name $bucket -Root) 'scripts\\common\\Test-AppBusy.ps1'",
+        "  if (!(Test-Path -LiteralPath $busyCheck)) { error \"Cannot check whether $app is in use: '$($busyCheck -replace [regex]::Escape($env:USERPROFILE), '%USERPROFILE%')' is missing.\"; break }",
+        "  $busy = @(& $busyCheck -ProcessName 'qbittorrent' -Path \"$persist_dir\\profile\")",
+        "  if ($busy) { error \"$app is in use. Close it (and anything holding its files open) and try again:`n  $($busy -join \"`n  \")\"; break }",
+        "  $finder = Join-Path (Find-BucketDirectory -Name $bucket -Root) 'scripts\\common\\Find-CommandConflict.ps1'",
+        "  if (!(Test-Path -LiteralPath $finder)) { error \"Restore the bucket's command conflict helper and retry.\"; break }",
+        "  $found = @(& $finder -App $app -Command 'qbittorrent-enhanced' -ShimDir \"$scoopdir\\shims\", \"$globaldir\\shims\")",
+        "  $owners = @($found | Where-Object Kind -eq 'Scoop' | ForEach-Object Owner | Select-Object -Unique)",
+        "  if ($owners) { error \"The qbittorrent-enhanced command belongs to $($owners -join ', '). Back up its profile and remove the conflicting package first.\"; break }",
+        "  if ($found.Kind -contains 'Outside') { warn 'Another qbittorrent-enhanced is on PATH. Check command precedence before launching.' }",
+        "  if (@($scoopdir, $globaldir) | Where-Object { $_ -and (Test-Path -LiteralPath \"$_\\apps\\qbittorrent-enhanced\\current\\qbittorrent.exe\") }) {",
+        "    error 'extras/qbittorrent-enhanced uses the same shortcut or command. Back up its profile and uninstall it first.'; break",
+        "  }",
+        "  if (Test-Path 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\qBittorrent') { warn 'A standalone qBittorrent installation exists. Its profile and file associations will be left in place.' }",
+        "}",
+        "Remove-Item -LiteralPath (Join-Path $dir '$PLUGINSDIR') -Force -Recurse -ErrorAction SilentlyContinue",
+        "if (!(Test-Path -LiteralPath \"$dir\\qbittorrent.exe\" -PathType Leaf)) { error 'Missing qbittorrent.exe in the extracted installer.'; break }"
+    ],
+    "pre_uninstall": [
+        "$busyCheck = Join-Path (Find-BucketDirectory -Name $bucket -Root) 'scripts\\common\\Test-AppBusy.ps1'",
+        "if (!(Test-Path -LiteralPath $busyCheck)) { warn \"Cannot check whether $app is in use: '$($busyCheck -replace [regex]::Escape($env:USERPROFILE), '%USERPROFILE%')' is missing.\"; return }",
+        "$busy = @(& $busyCheck -ProcessName 'qbittorrent' -Path \"$dir\\profile\")",
+        "if ($busy) { error \"$app is in use. Close it (and anything holding its files open) and try again:`n  $($busy -join \"`n  \")\"; break }"
+    ],
+    "bin": [
+        [
+            "qbittorrent.exe",
+            "qbittorrent-enhanced"
+        ]
+    ],
+    "shortcuts": [
+        [
+            "qbittorrent.exe",
+            "qBittorrent Enhanced Edition"
+        ]
+    ],
+    "persist": "profile",
+    "checkver": {
+        "github": "https://github.com/c0re100/qBittorrent-Enhanced-Edition",
+        "jsonpath": "$.tag_name",
+        "regex": "^release-(\\d+(?:\\.\\d+){3})$"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/c0re100/qBittorrent-Enhanced-Edition/releases/download/release-$version/qbittorrent_enhanced_$version_x64_setup.exe#/dl.7z"
+            }
+        }
+    }
+}
