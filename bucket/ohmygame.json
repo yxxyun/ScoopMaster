@@ -1,39 +1,23 @@
 {
-    "##": "Upstream ships an unsigned electron-builder NSIS installer. We extract its inner app-64.7z instead of running the installer: no registry writes, no vendor Start Menu entries, no elevation prompt.",
     "version": "0.0.0-beta.5.14",
-    "description": "Open-source local-first studio for making games with AI",
+    "description": "Open-source local-first studio for creating games with AI",
     "homepage": "https://github.com/WhiteTowerAI/ohmygame",
     "license": "Apache-2.0",
-    "notes": [
-        "First launch requires connecting a model provider or a coding agent (Bring Your Own Key).",
-        "The built-in updater and Sentry crash reporting are disabled at install time so Scoop owns version management.",
-        "User data lives under the user profile, not the install directory, so no persist entry is needed."
-    ],
-    "architecture": {
-        "64bit": {
-            "url": "https://github.com/WhiteTowerAI/ohmygame/releases/download/v0.0.0-beta.5.14/OhMyGame-0.0.0-beta.5.14-x64.exe#dl.7z",
-            "hash": "3a72389d37e1a3f2f730d2e91604fd433647476313cbfda766f3bfca58e214e0",
-            "installer": {
-                "script": [
-                    "Expand-7zipArchive \"$dir\\`$PLUGINSDIR\\app-64.7z\" \"$dir\"",
-                    "Remove-Item \"$dir\\`$PLUGINSDIR\", \"$dir\\`$R0\", \"$dir\\Uninstall*\" -Force -Recurse -ErrorAction SilentlyContinue"
-                ]
-            }
-        }
+    "notes": "First launch requires connecting a model provider or coding agent.",
+    "url": "https://github.com/WhiteTowerAI/ohmygame/releases/download/v0.0.0-beta.5.14/OhMyGame-0.0.0-beta.5.14-x64.exe#/dl.7z",
+    "hash": "3a72389d37e1a3f2f730d2e91604fd433647476313cbfda766f3bfca58e214e0",
+    "installer": {
+        "script": "7z x $original_dir/`$PLUGINSDIR/app-64.7z -o\"$original_dir\""
     },
-    "post_install": [
-        "# Disable electron-updater so it cannot rewrite Scoop's versioned install directory",
-        "$yaml = \"$dir\\resources\\app-update.yml\"",
-        "$lines = Get-Content $yaml",
-        "for ($i = 0; $i -lt $lines.Count; $i++) { if ($lines[$i] -match '^url:') { $lines[$i] = '# ' + $lines[$i] + ' # Disabled by Scoop' } }",
-        "Set-Content $yaml -Value $lines -Encoding ascii",
-        "# Disable Sentry crash reporting: the packaged config ships a public DSN",
-        "$cfg = \"$dir\\resources\\desktop-config.json\"",
-        "$text = Get-Content -Raw $cfg",
-        "$text = $text -replace '\"sentryDsn\"\\s*:\\s*\"[^\"]*\"', '\"sentryDsn\": \"\"'",
-        "Set-Content $cfg -Value $text -Encoding ascii -NoNewline"
+    "extract_dir": "$PLUGINSDIR",
+    "extract_to": "PLUGINSDIR",
+    "post_install": "Remove-Item -RECURSE $original_dir/`$PLUGINSDIR",
+    "bin": [
+        [
+            "OhMyGame.exe",
+            "ohmygame"
+        ]
     ],
-    "bin": "OhMyGame.exe",
     "shortcuts": [
         [
             "OhMyGame.exe",
@@ -41,14 +25,10 @@
         ]
     ],
     "checkver": {
-        "url": "https://api.github.com/repos/WhiteTowerAI/ohmygame/releases?per_page=1",
-        "regex": "\"tag_name\"\\s*:\\s*\"v(?<version>[\\d.]+(?:-[\\w.]+)?)\""
+        "url": "https://api.github.com/repos/WhiteTowerAI/ohmygame/releases?per_page=10",
+        "regex": "\"tag_name\"\\s*:\\s*\"v(\\d+(?:\\.\\d+)*(?:-[\\w.]+)?)\""
     },
     "autoupdate": {
-        "architecture": {
-            "64bit": {
-                "url": "https://github.com/WhiteTowerAI/ohmygame/releases/download/v$version/OhMyGame-$version-x64.exe#dl.7z"
-            }
-        }
+        "url": "https://github.com/WhiteTowerAI/ohmygame/releases/download/v$version/OhMyGame-$version-x64.exe#/dl.7z"
     }
 }
