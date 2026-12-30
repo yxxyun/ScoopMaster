@@ -1,0 +1,57 @@
+{
+    "version": "0.1.19",
+    "description": "运行在你自己电脑上的 AI 工作伙伴：一句话说出目标，一个角色就能从头做到尾、交付成品；活儿大了自动组建临时团队分工完成。支持定时任务、自带浏览器、飞书/Telegram 手机远程对话。",
+    "homepage": "https://deva.chat/",
+    "license": "MIT",
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/sqfcyily/deva/releases/download/v0.1.19/Deva-0.1.19-portable.zip",
+            "hash": "6bc3004b6464ceccf21094a23befccb484bf435992b8da76d9489f9343b1a407"
+        }
+    },
+    "extract_dir": "Deva",
+    "shortcuts": [
+        [
+            "Deva.exe",
+            "Deva"
+        ]
+    ],
+    "env_set": {
+        "DEVA_HOME": "$persist_dir"
+    },
+    "post_install": [
+        "$ErrorActionPreference = 'Stop'",
+        "$legacyHome = Join-Path $env:USERPROFILE '.deva'",
+        "$legacyFiles = Join-Path $env:USERPROFILE 'Deva'",
+        "if (-not (Test-Path -LiteralPath $persist_dir)) { New-Item -ItemType Directory -Force -Path $persist_dir | Out-Null }",
+        "# 幂等：仅当 persist 目录为空时从旧位置拷贝一次（copy 而非 move，源保留）",
+        "if (-not (Get-ChildItem -LiteralPath $persist_dir -Force -ErrorAction SilentlyContinue)) {",
+        "    if (Test-Path -LiteralPath $legacyHome) {",
+        "        Get-ChildItem -LiteralPath $legacyHome -Force | Copy-Item -Destination $persist_dir -Recurse -Force",
+        "        info \"Copied existing Deva data from $legacyHome to $persist_dir (source kept)\"",
+        "    }",
+        "    if (Test-Path -LiteralPath $legacyFiles) {",
+        "        $destFiles = Join-Path $persist_dir 'Deva'",
+        "        New-Item -ItemType Directory -Force -Path $destFiles | Out-Null",
+        "        Get-ChildItem -LiteralPath $legacyFiles -Force | Copy-Item -Destination $destFiles -Recurse -Force",
+        "        info \"Copied existing Deva workspace files from $legacyFiles to $destFiles (source kept)\"",
+        "    }",
+        "}"
+    ],
+    "notes": [
+        "数据目录：安装时设置用户环境变量 DEVA_HOME = persist\\deva（并广播环境变更，已打开的终端需重开）。config.json、secrets.json、data\\（对话/媒体/子代理/检查点）、personas、memory.json、skills、mcp.json、tasks.json、uploads、projects 以及工作区文件 persist\\deva\\Deva 都在这里；升级与 scoop uninstall（不带 -p）都不会丢。",
+        "若此前用过官方安装版或便携版，旧数据位于 %USERPROFILE%\\.deva（应用数据）与 %USERPROFILE%\\Deva（工作区文件）；post_install 会在 persist 目录为空时拷贝一次（源目录保留）。",
+        "应用内更新：便携版检测到新版本只会打开 GitHub 下载页，不会自动覆盖安装；升级请用 scoop update deva。",
+        "内置浏览器的登录态与 Electron 运行时缓存位于 %APPDATA%\\@deva\\desktop（不受 DEVA_HOME 控制），升级不丢，但不会被 scoop uninstall -p 清理。"
+    ],
+    "checkver": {
+        "github": "https://github.com/sqfcyily/deva"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/sqfcyily/deva/releases/download/v$version/Deva-$version-portable.zip"
+            }
+        }
+    }
+}
