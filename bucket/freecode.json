@@ -1,0 +1,66 @@
+{
+    "version": "0.1.0-rc.2045",
+    "description": "Free AI coding agent desktop app for building websites, apps and software in local folders, with no API key, subscription or credit card required.",
+    "homepage": "https://freecode.sh/",
+    "license": {
+        "identifier": "Proprietary",
+        "url": "https://freecode.sh/terms"
+    },
+    "notes": [
+        "官方 Windows x64 便携 ZIP（无安装器、不需要管理员权限）。安装时设置用户环境变量 FREECODE_HOME = persist\\freecode\\home，应用内置自动更新在该模式下停用，升级由 Scoop 管理。",
+        "数据目录：Electron userData（home\\electron）、native 运行时、scratch、worktrees 均在 FREECODE_HOME 下，升级与 scoop uninstall（不带 -p）都会保留；登录会话位于 %LOCALAPPDATA%\\freecode\\session.json，同样不受升级影响。",
+        "首次安装且 persist 为空时，post_install 会把已有的 %APPDATA%\\freecode-desktop 与 %USERPROFILE%\\.freecode\\native\\desktop 拷贝到 persist 一次（源目录保留）。",
+        "本地项目文件夹由你在应用内选择，不在应用数据目录内。"
+    ],
+    "architecture": {
+        "64bit": {
+            "url": "https://releases.freecode.sh/native/desktop/releases/v0.1.0-rc.2045/freecode-desktop-0.1.0-rc.2045-windows-x64.zip",
+            "hash": "323557ce65050b28bd3b22f3064560fe7a450e5e16042685ee1e9ffbf0295eb2"
+        }
+    },
+    "bin": "freecode.exe",
+    "shortcuts": [
+        [
+            "freecode.exe",
+            "freecode"
+        ]
+    ],
+    "persist": "home",
+    "env_set": {
+        "FREECODE_HOME": "$persist_dir\\home"
+    },
+    "post_install": [
+        "$ErrorActionPreference = 'Stop'",
+        "$homeDir = Join-Path $persist_dir 'home'",
+        "if (-not (Test-Path -LiteralPath (Join-Path $homeDir 'electron'))) {",
+        "    $legacyUserData = Join-Path $env:APPDATA 'freecode-desktop'",
+        "    if (Test-Path -LiteralPath $legacyUserData) {",
+        "        Copy-Item -LiteralPath $legacyUserData -Destination (Join-Path $homeDir 'electron') -Recurse -Force",
+        "        info \"Copied existing freecode user data from $legacyUserData\"",
+        "    }",
+        "    $legacyNative = Join-Path $env:USERPROFILE '.freecode\\native\\desktop'",
+        "    if (Test-Path -LiteralPath $legacyNative) {",
+        "        New-Item -ItemType Directory -Path $homeDir -Force | Out-Null",
+        "        Copy-Item -Path (Join-Path $legacyNative '*') -Destination $homeDir -Recurse -Force",
+        "        info \"Copied existing freecode native data from $legacyNative\"",
+        "    }",
+        "}"
+    ],
+    "checkver": {
+        "script": [
+            "$channel = Invoke-RestMethod -Uri 'https://releases.freecode.sh/native/desktop/channels/rc.json' -UseBasicParsing",
+            "[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($channel.manifest))"
+        ],
+        "regex": "\"version\":\\s*\"([^\"]+)\""
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://releases.freecode.sh/native/desktop/releases/v$version/freecode-desktop-$version-windows-x64.zip"
+            }
+        },
+        "hash": {
+            "url": "https://releases.freecode.sh/native/desktop/releases/v$version/SHA256SUMS"
+        }
+    }
+}

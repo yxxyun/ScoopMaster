@@ -1,71 +1,33 @@
 {
     "version": "1.2.0.693",
-    "description": "Legacy Windows IP blocklist filter with a kernel driver. Last stable release from 2014.",
-    "homepage": "https://code.google.com/archive/p/peerblock/",
-    "license": {
-        "identifier": "Zlib",
-        "url": "https://github.com/PeerBlock/peerblock/blob/HEAD/license.txt"
-    },
-    "notes": [
-        "Install and remove globally from an elevated shell. Launch PeerBlock as administrator and exit from the tray before removal.",
-        "Windows may block this legacy driver. Keep Windows security protections enabled. Built-in list URLs use HTTP.",
-        "Lists and archives persist under %ProgramData%\\scoop\\persist\\PeerBlock. Settings and history are copied to its state folder on removal."
-    ],
+    "description": "An IP filter for Windows 7/10, forked from PeerGuardian 2",
+    "homepage": "https://forums.peerblock.com/",
+    "license": "zlib-acknowledgement",
+    "url": "https://s3.amazonaws.com/hn62xeffkz4xd8g3qnq8/software/PeerBlock-Setup_v1.2_r693.exe",
+    "hash": "5f42d76212e6f0dc625e0e19dd532651daa1afb9f3a0ef428d3a6121eb97f16f",
+    "innosetup": true,
     "architecture": {
-        "32bit": {
-            "url": "https://storage.googleapis.com/google-code-archive-downloads/v2/code.google.com/peerblock/PeerBlock_r693__Win32_Release_(Vista).zip",
-            "hash": "069f03e363cbd798d29c431ce63593a650559cebc56c138ece5214e90f388fa4"
-        },
         "64bit": {
-            "url": "https://storage.googleapis.com/google-code-archive-downloads/v2/code.google.com/peerblock/PeerBlock_r693__x64_Release_(Vista).zip",
-            "hash": "a9c9f9e8b6c71770a2ae0f3183448215114f3bfeb51f2c9a1e9deb8420c8677d"
+            "installer": {
+                "script": [
+                    "Rename-Item \"$dir\\pbfilter,4.sys\" \"$dir\\pbfilter.sys\"",
+                    "Remove-Item \"$dir\\pbfilter,*.sys\"",
+                    "Rename-Item \"$dir\\peerblock,4.exe\" \"$dir\\peerblock.exe\"",
+                    "Remove-Item \"$dir\\peerblock,*.exe\""
+                ]
+            }
+        },
+        "32bit": {
+            "installer": {
+                "script": [
+                    "Rename-Item \"$dir\\pbfilter,3.sys\" \"$dir\\pbfilter.sys\"",
+                    "Remove-Item \"$dir\\pbfilter,*.sys\"",
+                    "Rename-Item \"$dir\\peerblock,3.exe\" \"$dir\\peerblock.exe\"",
+                    "Remove-Item \"$dir\\peerblock,*.exe\""
+                ]
+            }
         }
     },
-    "pre_install": [
-        "if (!$global -or !(is_admin)) { error 'PeerBlock requires an elevated shell and global scope (-g).'; break }",
-        "if (Get-Process -Name peerblock -ErrorAction SilentlyContinue) { error 'Exit PeerBlock from the tray so it can save settings and unload its driver, then retry.'; break }",
-        "if (Test-Path -LiteralPath 'HKLM:\\SYSTEM\\CurrentControlSet\\Services\\pbfilter' -ErrorAction Stop) { error 'The pbfilter driver is still registered. Resolve the existing driver before retrying. Scoop will not replace or remove it.'; break }",
-        "if ($cmd -eq 'install') {",
-        "  $keys = 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*', 'HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*', 'HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*'",
-        "  $installed = Get-ItemProperty -Path $keys -Name DisplayName -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -like 'PeerBlock*' }",
-        "  $copies = @($env:ProgramFiles, ${env:ProgramFiles(x86)}, $env:ProgramW6432, $scoopdir) | Where-Object { $_ -and ((Test-Path -LiteralPath \"$_\\PeerBlock\\peerblock.exe\") -or (Test-Path -LiteralPath \"$_\\apps\\peerblock\\current\\peerblock.exe\")) }",
-        "  if ($installed -or $copies) { error 'Back up your data and uninstall the other PeerBlock copy first. Retry the install to clean up the unpacked files.'; break }",
-        "  $finder = Join-Path (Find-BucketDirectory -Name $bucket -Root) 'scripts\\common\\Find-OtherFirewall.ps1'",
-        "  if (Test-Path -LiteralPath $finder) {",
-        "    foreach ($line in & $finder -Except 'PeerBlock') { warn \"$line A second firewall can block connections allowed by the first.\" }",
-        "  }",
-        "}",
-        "if (!(Test-Path -LiteralPath $persist_dir)) { New-Item -ItemType Directory -Path $persist_dir -ErrorAction Stop | Out-Null }",
-        "foreach ($folder in @((Split-Path -Parent $dir), $persist_dir)) {",
-        "  if ((Get-Item -LiteralPath $folder -Force -ErrorAction Stop).Attributes -band [IO.FileAttributes]::ReparsePoint) { error 'PeerBlock requires local app and persist folders without redirection.'; break }",
-        "  & \"$env:SystemRoot\\System32\\icacls.exe\" $folder /inheritance:r /grant:r '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-18:(OI)(CI)F' /Q | Out-Null",
-        "  if ($LASTEXITCODE -ne 0) { error 'Cannot protect the PeerBlock driver or profile directory.'; break }",
-        "}",
-        "$patterns = 'peerblock.conf', 'peerblock.conf.bak', 'peerblock.conf.failed', 'history.db', 'history.db-*', 'cache.p2b', 'peerblock*.log', 'peerblock.dmp'",
-        "$state = Join-Path $persist_dir 'state'",
-        "# Configuration saves replace the file, which breaks a persistent hard link.",
-        "if (Test-Path -LiteralPath $state -PathType Container) {",
-        "  foreach ($pattern in $patterns) {",
-        "    Get-ChildItem -LiteralPath $state -Filter $pattern -File -Force -ErrorAction Stop | Copy-Item -Destination $dir -Force -ErrorAction Stop",
-        "  }",
-        "}"
-    ],
-    "pre_uninstall": [
-        "if (!$global -or !(is_admin)) { error 'PeerBlock requires an elevated shell and global scope (-g).'; break }",
-        "if (Get-Process -Name peerblock -ErrorAction SilentlyContinue) { error 'Exit PeerBlock from the tray so it can save settings and unload its driver, then retry.'; break }",
-        "if (Test-Path -LiteralPath 'HKLM:\\SYSTEM\\CurrentControlSet\\Services\\pbfilter' -ErrorAction Stop) { error 'The pbfilter driver is still registered. Resolve the existing driver before retrying. Scoop will not replace or remove it.'; break }",
-        "$patterns = 'peerblock.conf', 'peerblock.conf.bak', 'peerblock.conf.failed', 'history.db', 'history.db-*', 'cache.p2b', 'peerblock*.log', 'peerblock.dmp'",
-        "$state = Join-Path $persist_dir 'state'",
-        "if (!(Test-Path -LiteralPath $state)) { New-Item -Path $state -ItemType Directory -ErrorAction Stop | Out-Null }",
-        "foreach ($pattern in $patterns) {",
-        "  Get-ChildItem -LiteralPath $dir -Filter $pattern -File -Force -ErrorAction Stop | Copy-Item -Destination $state -Force -ErrorAction Stop",
-        "}",
-        "foreach ($pattern in $patterns) {",
-        "  foreach ($old in Get-ChildItem -LiteralPath $state -Filter $pattern -File -Force -ErrorAction Stop) {",
-        "    if (!(Test-Path -LiteralPath (Join-Path $dir $old.Name) -ErrorAction Stop)) { Remove-Item -LiteralPath $old.FullName -Force -ErrorAction Stop }",
-        "  }",
-        "}"
-    ],
     "shortcuts": [
         [
             "peerblock.exe",
@@ -74,6 +36,22 @@
     ],
     "persist": [
         "lists",
-        "archives"
+        "cache.p2b",
+        "peerblock.conf",
+        "peerblock.conf.bak",
+        "peerblock.conf.failed"
+    ],
+    "pre_install": [
+        "   #Create placeholder files",
+        "function CreateFile([String] $file, [String] $content = $null) {",
+        "    if(!(Test-Path \"$persist_dir\\$file\")) {",
+        "        Write-Host \"Create placeholder for peerblock: $file\"",
+        "        New-Item -Force -Path \"$persist_dir\\$file\" -ItemType file -Value $content | Out-Null",
+        "    }",
+        "}",
+        "CreateFile 'cache.p2b'",
+        "CreateFile 'peerblock.conf'",
+        "CreateFile 'peerblock.conf.bak'",
+        "CreateFile 'peerblock.conf.failed'"
     ]
 }
