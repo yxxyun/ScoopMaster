@@ -1,0 +1,49 @@
+{
+  "version": "0.0.213",
+  "description": "Freebuff 桌面客户端；官方安装包解包成绿色版，数据持久化，禁止更新",
+  "homepage": "https://freebuff.com/",
+  "license": "Proprietary",
+  "url": "https://github.com/CodebuffAI/codebuff-community/releases/download/freebuff-desktop-v0.0.213/Freebuff-0.0.213-win-x64.exe",
+  "hash": "208041e7a27a2f3d39d34820536f32f5eb81c3c5475c69a7bd2961691e09c014",
+  "pre_install": [
+    "if (Get-Process -Name 'Freebuff' -ErrorAction SilentlyContinue) { throw '检测到 Freebuff 正在运行，请先完全退出（含系统托盘图标）后重试' }",
+    "$pkg = Get-ChildItem -LiteralPath $dir -File | Sort-Object Length -Descending | Select-Object -First 1; if (!$pkg -or $pkg.Length -lt 100MB) { throw \"未找到有效安装包（下载可能被服务端拒绝或为 0 字节）。请先执行 scoop cache rm freebuff 清掉坏缓存后重试；若仍失败，执行 scoop config aria2-enabled false 换普通下载再装。目录: $dir\" }",
+    "7z x -y \"-o$dir\\_s\" $pkg.FullName 2>&1 | Out-Null",
+    "$a = Join-Path $dir '_s\\$PLUGINSDIR\\app-64.7z'; if (!(Test-Path -LiteralPath $a)) { throw '安装包布局已变：未找到 $PLUGINSDIR\\app-64.7z' }",
+    "7z x -y \"-o$dir\\_app\" $a 2>&1 | Out-Null",
+    "Get-ChildItem -LiteralPath (Join-Path $dir '_app') -Force | Move-Item -Destination \"$dir\\\" -Force",
+    "Remove-Item -LiteralPath (Join-Path $dir '_s'),(Join-Path $dir '_app'),$pkg.FullName -Recurse -Force -ErrorAction SilentlyContinue",
+    "if (Test-Path -LiteralPath (Join-Path $dir '_s')) { Start-Sleep -Milliseconds 800; Remove-Item -LiteralPath (Join-Path $dir '_s') -Recurse -Force -ErrorAction SilentlyContinue }",
+    "if (!(Test-Path -LiteralPath (Join-Path $dir 'Freebuff.exe'))) { throw '解包失败：未找到 Freebuff.exe' }",
+    "$yml = Join-Path $dir 'resources\\app-update.yml'; if (Test-Path -LiteralPath $yml) { Rename-Item -LiteralPath $yml -NewName 'app-update.yml.disabled' -Force }",
+    "$pairs = @(@((Join-Path $env:APPDATA 'Freebuff'), (Join-Path $persist_dir 'data\\appdata-Freebuff')), @((Join-Path $env:USERPROFILE '.config\\freebuff-desktop'), (Join-Path $persist_dir 'data\\userprofile-.config-freebuff-desktop'))); foreach ($p in $pairs) { $link = $p[0]; $target = $p[1]; if (!(Test-Path -LiteralPath $target)) { New-Item -ItemType Directory -Path $target -Force | Out-Null }; $cur = Get-Item -LiteralPath $link -Force -ErrorAction SilentlyContinue; if ($cur) { if ($cur.LinkType) { if ((@($cur.Target) -join '') -ne $target) { $cur.Delete() } } else { robocopy $link $target /E /COPY:DAT /R:1 /W:1 /MT:16 /NFL /NDL /NJH /NJS /NP | Out-Null; if ($LASTEXITCODE -ge 8) { throw \"迁移旧用户数据失败（robocopy 退出码 $LASTEXITCODE），原目录未改动: $link\" }; Remove-Item -LiteralPath $link -Recurse -Force -ErrorAction Stop } }; if (!(Test-Path -LiteralPath $link)) { New-Item -ItemType Junction -Path $link -Target $target -ErrorAction Stop | Out-Null } }"
+  ],
+  "shortcuts": [
+    [
+      "Freebuff.exe",
+      "Freebuff"
+    ]
+  ],
+  "post_install": [
+    "[Environment]::SetEnvironmentVariable('FREEBUFF_DISABLE_UPDATE_CHECK', '1', 'User')"
+  ],
+  "pre_uninstall": [
+    "if (Get-Process -Name 'Freebuff' -ErrorAction SilentlyContinue) { throw '检测到 Freebuff 正在运行，请先完全退出（含系统托盘图标）后再升级/卸载' }"
+  ],
+  "uninstaller": {
+    "script": [
+      "try { [Environment]::SetEnvironmentVariable('FREEBUFF_DISABLE_UPDATE_CHECK', $null, 'User') } catch { }",
+      "$pairs = @(@((Join-Path $env:APPDATA 'Freebuff'), (Join-Path $persist_dir 'data\\appdata-Freebuff')), @((Join-Path $env:USERPROFILE '.config\\freebuff-desktop'), (Join-Path $persist_dir 'data\\userprofile-.config-freebuff-desktop'))); foreach ($p in $pairs) { $cur = Get-Item -LiteralPath $p[0] -Force -ErrorAction SilentlyContinue; if ($cur -and $cur.LinkType -and ((@($cur.Target) -join '') -eq $p[1])) { $cur.Delete() } }"
+    ]
+  },
+  "notes": [
+    "官方 NSIS 安装包解包成绿色版；用户数据 %APPDATA%\\Freebuff 与 %USERPROFILE%\\.config\\freebuff-desktop 指向 persist，升级/重装不丢。",
+    "安装或升级前请完全退出 Freebuff（含托盘图标）。",
+    "已禁用自动更新（app-update.yml 改名并设置 FREEBUFF_DISABLE_UPDATE_CHECK），升级请执行 scoop update freebuff。"
+  ],
+  "checkver": {
+    "url": "https://freebuff.com/api/desktop/download/windows",
+    "regex": "Freebuff-(?<version>[\\d.]+)-win-x64\\.exe",
+    "redirect": true
+  }
+}

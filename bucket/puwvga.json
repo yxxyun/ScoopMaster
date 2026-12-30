@@ -1,0 +1,77 @@
+{
+    "version": "1.0.8",
+    "description": "One control panel for Intel, NVIDIA and AMD.",
+    "homepage": "https://github.com/erikpuw/puwvga",
+    "license": "Apache-2.0",
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/erikpuw/puwvga/releases/download/v1.0.8/puwvga-setup-v1.0.8-x64.exe",
+            "hash": "cc499722fd351864365a8850dba83a41bca9444f5a8cd8f4c48a179066bf0a73"
+        }
+    },
+    "installer": {
+        "script": [
+            "$setupPath = Join-Path $dir $fname",
+            "if (-not (Test-Path -LiteralPath $setupPath -PathType Leaf)) { throw 'The official puwvga setup asset is missing.' }",
+            "$bytes = [System.IO.File]::ReadAllBytes($setupPath)",
+            "$extractedExe = $null",
+            "$offset = 0",
+            "while ($offset -lt $bytes.Length) {",
+            "    $offset = [Array]::IndexOf($bytes, [byte]0x1F, $offset)",
+            "    if ($offset -lt 0) { break }",
+            "    if (($offset + 2) -lt $bytes.Length -and $bytes[$offset + 1] -eq 0x8B -and $bytes[$offset + 2] -eq 0x08) {",
+            "        $inputStream = [System.IO.MemoryStream]::new($bytes, $offset, ($bytes.Length - $offset), $false)",
+            "        $gzipStream = $null",
+            "        $outputStream = [System.IO.MemoryStream]::new()",
+            "        try {",
+            "            $gzipStream = [System.IO.Compression.GZipStream]::new($inputStream, [System.IO.Compression.CompressionMode]::Decompress)",
+            "            $gzipStream.CopyTo($outputStream)",
+            "            $candidate = $outputStream.ToArray()",
+            "            if ($candidate.Length -ge 512 -and $candidate[0] -eq 0x4D -and $candidate[1] -eq 0x5A) {",
+            "                $peOffset = [BitConverter]::ToInt32($candidate, 0x3C)",
+            "                if ($peOffset -ge 0x40 -and ($peOffset + 6) -lt $candidate.Length -and $candidate[$peOffset] -eq 0x50 -and $candidate[$peOffset + 1] -eq 0x45 -and $candidate[$peOffset + 2] -eq 0 -and $candidate[$peOffset + 3] -eq 0) {",
+            "                    $machine = [BitConverter]::ToUInt16($candidate, $peOffset + 4)",
+            "                    if ($machine -eq 0x8664) { $extractedExe = $candidate; break }",
+            "                }",
+            "            }",
+            "        } catch {",
+            "            # Try the next embedded GZip stream.",
+            "        } finally {",
+            "            if ($null -ne $gzipStream) { $gzipStream.Dispose() }",
+            "            $outputStream.Dispose()",
+            "            $inputStream.Dispose()",
+            "        }",
+            "    }",
+            "    $offset++",
+            "}",
+            "if ($null -eq $extractedExe) { throw 'Could not find a valid x64 puwvga.exe GZip payload in the official setup asset.' }",
+            "$appExe = Join-Path $dir 'puwvga.exe'",
+            "[System.IO.File]::WriteAllBytes($appExe, $extractedExe)",
+            "Remove-Item -LiteralPath $setupPath -Force -ErrorAction Stop",
+            "Write-Host \"Extracted x64 puwvga.exe ($($extractedExe.Length) bytes) directly into the Scoop app directory.\""
+        ]
+    },
+    "shortcuts": [
+        [
+            "puwvga.exe",
+            "puwvga"
+        ]
+    ],
+    "checkver": {
+        "url": "https://api.github.com/repos/erikpuw/puwvga/releases/latest",
+        "jsonpath": "$.tag_name",
+        "regex": "^v(?<version>[\\d.]+)$"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/erikpuw/puwvga/releases/download/v$version/puwvga-setup-v$version-x64.exe",
+                "hash": {
+                    "url": "https://api.github.com/repos/erikpuw/puwvga/releases/latest",
+                    "jsonpath": "$.assets[?(@.name == 'puwvga-setup-v$version-x64.exe')].digest",
+                    "regex": "^sha256:([a-fA-F0-9]{64})$"
+                }
+            }
+        }
+    }
+}

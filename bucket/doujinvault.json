@@ -1,19 +1,31 @@
 {
-    "version": "1.1.0",
+    "version": "1.2.0",
     "description": "Free, offline local doujinshi and manga library manager and reader for Windows built with Rust and Slint",
     "homepage": "https://github.com/D9521/DoujinVault",
     "license": "GPL-3.0-only",
     "notes": [
-        "Portable mode is enabled by default; library database, settings, and thumbnail cache are persisted in '$persist_dir\\data'.",
+        "Data directory defaults to '%LOCALAPPDATA%\\DoujinVault' and survives Scoop updates cleanly.",
+        "To store your library database and thumbnails on another drive, choose a custom directory in Settings -> Library & Scan (saved in '%LOCALAPPDATA%\\DoujinVault\\data_dir.conf').",
         "For optional PDF comic support, place Windows x64 'pdfium.dll' alongside 'doujinvault.exe'."
     ],
     "architecture": {
         "64bit": {
-            "url": "https://github.com/D9521/DoujinVault/releases/download/v1.1.0/DoujinVault-v1.1.0-windows-x64.zip",
-            "hash": "6ac8153b305333766b6b3a00e8ff42729f5169898c16410ee19648a593bddd76"
+            "url": "https://github.com/D9521/DoujinVault/releases/download/v1.2.0/DoujinVault-v1.2.0-windows-x64.zip",
+            "hash": "a0d65db7d19c54ce52e6e2908e9f2b0c2fad4186ffbfd3946a189d8e8fc1f40c"
         }
     },
-    "pre_install": "if (!(Test-Path \"$dir\\portable\")) { New-Item -ItemType File -Path \"$dir\\portable\" -Force | Out-Null }",
+    "post_install": [
+        "$legacyData = Join-Path $persist_dir 'data'",
+        "$legacyDb = Join-Path $legacyData 'doujinvault.sqlite'",
+        "$confDir = Join-Path $env:LOCALAPPDATA 'DoujinVault'",
+        "$confFile = Join-Path $confDir 'data_dir.conf'",
+        "$defaultDb = Join-Path $confDir 'doujinvault.sqlite'",
+        "if ((Test-Path -LiteralPath $legacyDb) -and -not (Test-Path -LiteralPath $confFile) -and -not (Test-Path -LiteralPath $defaultDb)) {",
+        "    New-Item -ItemType Directory -Path $confDir -Force | Out-Null",
+        "    [System.IO.File]::WriteAllText($confFile, \"$legacyData`n\", [System.Text.UTF8Encoding]::new($false))",
+        "    Write-Host \"Migrated legacy Scoop data directory pointer to '$legacyData' via '$confFile'.\" -ForegroundColor Yellow",
+        "}"
+    ],
     "bin": "doujinvault.exe",
     "shortcuts": [
         [
@@ -21,7 +33,6 @@
             "DoujinVault"
         ]
     ],
-    "persist": "data",
     "checkver": "github",
     "autoupdate": {
         "architecture": {
