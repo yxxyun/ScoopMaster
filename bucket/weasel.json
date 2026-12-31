@@ -1,79 +1,46 @@
 {
-    "version": "0.18.0",
-    "description": "基於 中州韻輸入法引擎／Rime Input Method Engine 等開源技術",
     "homepage": "https://rime.im/",
+    "description": "【小狼毫】Rime for Windows",
+    "version": "0.18.0",
     "license": "GPL-3.0-only",
-    "notes": "更新或卸载前请先退出 Weasel (托盘菜单 - 退出), 否则文件被占用会导致操作失败。",
-    "architecture": {
-        "64bit": {
-            "url": "https://github.com/rime/weasel/releases/download/0.18.0/weasel-0.18.0.0-installer.exe#/dl.7z",
-            "hash": "f2eebdc008df4516a3392fb581885974a1af4a66aef8609bbdc9f7910b9943a8"
-        }
-    },
-    "persist": "data",
+    "url": "https://github.com/rime/weasel/releases/download/0.18.0/weasel-0.18.0.0-installer.exe#/dl.7z",
+    "hash": "f2eebdc008df4516a3392fb581885974a1af4a66aef8609bbdc9f7910b9943a8",
+    "post_install": [
+        "Remove-Item \"$dir\\`$PLUGINSDIR\" -Force -Recurse",
+        "Add-Content -Path \"$dir\\rime-install-config.bat\" -Value \"
+
+set rime_dir=$persist_dir\""
+    ],
     "installer": {
         "script": [
-            "$REG_PATH='HKCU:\\Software\\Rime\\Weasel'",
-            "if (!(Test-Path \"$REG_PATH\\Updates\")) { New-Item -Path \"$REG_PATH\\Updates\" -Force | Out-Null }",
-            "Set-ItemProperty -Path \"$REG_PATH\\Updates\" -Name 'CheckForUpdates' -Value 0 -Type String -Force",
-            "Set-ItemProperty -Path \"$REG_PATH\" -Name 'RimeUserDir' -Value \"$persist_dir\" -Type String -Force",
-            "$LOCALE=(Get-WinSystemLocale).Name",
-            "$LANG_OPT=$(if ($LOCALE -eq 'zh-CN') { '/s' } elseif ($LOCALE -like 'zh-*') { '/t' } else { '/i' })",
-            "Start-Process \"$dir\\WeaselSetup.exe\" -ArgumentList $LANG_OPT -Wait"
+            "New-Item -Path \"HKCU:\\Software\\Rime\" | Out-Null",
+            "New-Item -Path \"HKCU:\\Software\\Rime\\Weasel\" | Out-Null",
+            "New-ItemProperty -Path \"HKCU:\\Software\\Rime\\Weasel\" -Name RimeUserDir -Value \"$persist_dir\" | Out-Null",
+            "New-Item -Path \"HKCU:\\Software\\Rime\\Weasel\\Updates\" | Out-Null",
+            "New-ItemProperty -Path \"HKCU:\\Software\\Rime\\Weasel\\Updates\" -Name CheckForUpdates -Value \"0\" | Out-Null",
+            "Start-Process -Wait \"$dir\\WeaselSetup.exe\" \"/s\"",
+            "New-ItemProperty -Path \"HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run\" -Name WeaselServer -Value \"$dir\\WeaselServer.exe\" | Out-Null",
+            "Start-Process \"$dir\\WeaselServer.exe\""
         ]
     },
-    "post_install": [
-        "Remove-InstallerResidue",
-        "Restore-AppRegistry -Map @{ 'weasel.reg' = 'HKCU\\Software\\Rime\\Weasel' }",
-        "$REG_PATH='HKCU:\\Software\\Rime\\Weasel'",
-        "if (!(Test-Path \"$REG_PATH\\Updates\")) { New-Item -Path \"$REG_PATH\\Updates\" -Force | Out-Null }",
-        "Set-ItemProperty -Path \"$REG_PATH\\Updates\" -Name 'CheckForUpdates' -Value 0 -Type String -Force",
-        "Set-ItemProperty -Path \"$REG_PATH\" -Name 'RimeUserDir' -Value \"$persist_dir\" -Type String -Force",
-        "Start-Process \"$dir\\WeaselDeployer.exe\" -ArgumentList '/deploy' -Wait"
-    ],
-    "bin": [
-        [
-            "WeaselSetup.exe",
-            "WeaselSetup"
-        ],
-        [
-            "WeaselServer.exe",
-            "WeaselServer"
-        ],
-        [
-            "WeaselDeployer.exe",
-            "WeaselDeployer"
-        ]
-    ],
-    "shortcuts": [
-        [
-            "WeaselSetup.exe",
-            "WeaselSetup"
-        ],
-        [
-            "WeaselServer.exe",
-            "WeaselServer"
-        ],
-        [
-            "WeaselDeployer.exe",
-            "WeaselDeployer"
-        ]
-    ],
     "uninstaller": {
         "script": [
-            "Save-AppRegistry -Map @{ 'weasel.reg' = 'HKCU\\Software\\Rime\\Weasel' }",
-            "Start-Process \"$dir\\WeaselSetup.exe\" -ArgumentList '/u' -Wait",
-            "Remove-Item -Path 'HKCU:\\Software\\Rime\\Weasel' -Force -Recurse | Out-Null"
+            "Start-Process -Wait \"$dir\\WeaselServer.exe\"  \"/quit\"",
+            "Start-Process -Wait \"$dir\\WeaselSetup.exe\" \"/u\"",
+            "Remove-ItemProperty -Path \"HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run\" -Name WeaselServer",
+            "Remove-Item -Path \"HKCU:\\Software\\Rime\" -Recurse"
         ]
     },
+    "shortcuts": [
+        [
+            "WeaselServer.exe",
+            "小狼毫算法服務"
+        ]
+    ],
     "checkver": {
         "github": "https://github.com/rime/weasel"
     },
     "autoupdate": {
-        "architecture": {
-            "64bit": {
-                "url": "https://github.com/rime/weasel/releases/download/$version/weasel-$version.0-installer.exe#/dl.7z"
-            }
-        }
+        "url": "https://github.com/rime/weasel/releases/download/$version/weasel-$version.0-installer.exe#/dl.7z"
     }
 }

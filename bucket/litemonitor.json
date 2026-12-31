@@ -1,102 +1,27 @@
 {
-    "##": "LiteMonitor saves settings.json, TrafficHistory.json, and HardwareHistory.json atomically via *.tmp + File.Move, which severs Scoop file hard links; pre_uninstall syncs live files back to $persist_dir before upgrades, and post_install refreshes built-in resources\\plugins and resources\\themes from *.original so upstream additions/fixes are not shadowed by persisted directories.",
     "version": "1.3.6",
-    "description": "Lightweight and customizable desktop hardware monitoring tool",
+    "description": "一款轻量、可定制的开源桌面硬件监控软件 — 实时监测 CPU、GPU、内存、磁盘、网络等系统性能。",
     "homepage": "https://github.com/Diorser/LiteMonitor",
     "license": "MIT",
-    "notes": [
-        "LiteMonitor 的配置（settings.json）、网络流量历史（TrafficHistory.json）、硬件监控历史（HardwareHistory.json）以及自定义插件和主题（resources\\plugins、resources\\themes）均保存在持久化目录（$persist_dir），更新时会保留，同时新版内置插件与主题也会自动同步。",
-        "执行 'scoop update litemonitor' 或 'scoop uninstall litemonitor' 前请先完全退出 LiteMonitor，并建议在设置中关闭自动检查更新，统一使用 Scoop 管理更新。"
-    ],
     "architecture": {
         "64bit": {
             "url": "https://github.com/Diorser/LiteMonitor/releases/download/v1.3.6/LiteMonitor_v1.3.6-win-x64.zip",
-            "hash": "966c60e0e327d995f8f6edf59c630331a24fdc7aeb4c5765ab539cbf6a6471d7",
-            "extract_dir": "LiteMonitor_v1.3.6-win-x64"
+            "extract_dir": "LiteMonitor_v1.3.6-win-x64",
+            "hash": "966c60e0e327d995f8f6edf59c630331a24fdc7aeb4c5765ab539cbf6a6471d7"
         }
     },
-    "pre_install": [
-        "$defaults = [ordered]@{",
-        "    'settings.json' = '{\"AutoCheckUpdate\":false}'",
-        "    'TrafficHistory.json' = '{}'",
-        "    'HardwareHistory.json' = '{}'",
-        "}",
-        "foreach ($name in $defaults.Keys) {",
-        "    $persisted = Join-Path $persist_dir $name",
-        "    $target = Join-Path $dir $name",
-        "    if ((Test-Path -LiteralPath $persisted -PathType Container) -and -not (Get-ChildItem -LiteralPath $persisted -Force | Select-Object -First 1)) {",
-        "        Remove-Item -LiteralPath $persisted -Force",
-        "    }",
-        "    if (-not (Test-Path -LiteralPath $persisted -PathType Container)) {",
-        "        if ((Test-Path -LiteralPath $persisted -PathType Leaf) -and (Get-Item -LiteralPath $persisted).Length -eq 0) {",
-        "            Remove-Item -LiteralPath $persisted -Force",
-        "        }",
-        "        if (-not (Test-Path -LiteralPath $persisted -PathType Leaf) -and (-not (Test-Path -LiteralPath $target -PathType Leaf) -or (Get-Item -LiteralPath $target).Length -eq 0)) {",
-        "            [System.IO.File]::WriteAllText($target, $defaults[$name], [System.Text.UTF8Encoding]::new($false))",
-        "        }",
-        "    }",
-        "}"
-    ],
-    "post_install": [
-        "foreach ($rel in 'resources\\plugins', 'resources\\themes') {",
-        "    $orig = Join-Path $dir \"$rel.original\"",
-        "    $dest = Join-Path $persist_dir $rel",
-        "    if (Test-Path -LiteralPath $orig -PathType Container) {",
-        "        if (-not (Test-Path -LiteralPath $dest -PathType Container)) {",
-        "            New-Item -Path $dest -ItemType Directory -Force | Out-Null",
-        "        }",
-        "        Get-ChildItem -LiteralPath $orig -Force | Copy-Item -Destination $dest -Recurse -Force",
-        "        Remove-Item -LiteralPath $orig -Recurse -Force",
-        "    }",
-        "}"
-    ],
     "shortcuts": [
         [
             "LiteMonitor.exe",
             "LiteMonitor"
         ]
     ],
+    "pre_install": "if (!(Test-Path \"$persist_dir\\settings.json\")) { Set-Content -Encoding ASCII -Path \"$dir\\settings.json\" -Value $null };if (!(Test-Path \"$persist_dir\\TrafficHistory.json\")) { Set-Content -Encoding ASCII -Path \"$dir\\TrafficHistory.json\" -Value $null }",
     "persist": [
         "settings.json",
         "TrafficHistory.json",
-        "HardwareHistory.json",
         "resources\\plugins",
         "resources\\themes"
-    ],
-    "pre_uninstall": [
-        "if (-not $purge) {",
-        "    if (-not (Test-Path -LiteralPath $persist_dir -PathType Container)) {",
-        "        New-Item -ItemType Directory -Path $persist_dir -Force | Out-Null",
-        "    }",
-        "    foreach ($name in 'settings.json', 'TrafficHistory.json', 'HardwareHistory.json') {",
-        "        $source = Join-Path $dir $name",
-        "        if (Test-Path -LiteralPath $source -PathType Leaf) {",
-        "            $dest = Join-Path $persist_dir $name",
-        "            $tmp = \"$dest.tmp\"",
-        "            try {",
-        "                [System.IO.File]::Copy($source, $tmp, $true)",
-        "                Move-Item -LiteralPath $tmp -Destination $dest -Force",
-        "            } finally {",
-        "                if (Test-Path -LiteralPath $tmp -PathType Leaf) {",
-        "                    Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue",
-        "                }",
-        "            }",
-        "        }",
-        "    }",
-        "}"
-    ],
-    "post_uninstall": [
-        "if ($cmd -eq 'uninstall') {",
-        "    $appRoot = \"*$([WildcardPattern]::Escape((Split-Path $dir)))\\*\"",
-        "    $taskXml = & schtasks.exe /Query /TN 'LiteMonitor_AutoStart' /XML 2>$null",
-        "    if ($LASTEXITCODE -eq 0 -and ($taskXml -join \"`n\") -like $appRoot) {",
-        "        if (is_admin) {",
-        "            & schtasks.exe /Delete /TN 'LiteMonitor_AutoStart' /F *>$null",
-        "        } else {",
-        "            Invoke-ExternalCommand 'schtasks.exe' -ArgumentList @('/Delete', '/TN', 'LiteMonitor_AutoStart', '/F') -RunAs -Quiet | Out-Null",
-        "        }",
-        "    }",
-        "}"
     ],
     "checkver": "github",
     "autoupdate": {

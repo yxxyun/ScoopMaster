@@ -1,0 +1,63 @@
+{
+    "version": "1.20.49",
+    "description": "Windows taskbar replacement with a dynamic-island notch, dock and desktop widgets",
+    "homepage": "https://github.com/fruyorsan/Kiro",
+    "license": "GPL-3.0-only",
+    "url": "https://github.com/fruyorsan/Kiro/releases/download/v1.20.49/kiro-1.20.49-portable-windows-x64.zip",
+    "hash": "d7e22325fe9dd1fdf371fa9bd2b469b961361dd04ef265b9ee2648883d30d16c",
+    "bin": [
+        [
+            "kiro.exe",
+            "kiro-taskbar"
+        ]
+    ],
+    "shortcuts": [
+        [
+            "kiro.exe",
+            "Kiro Taskbar"
+        ]
+    ],
+    "post_install": [
+        "$configDirectory = Join-Path $env:APPDATA 'com.fruyorsan.kiro'",
+        "$persistDirectory = Join-Path $persist_dir 'config'",
+        "New-Item -ItemType Directory -Path $persistDirectory -Force | Out-Null",
+        "if (Test-Path -LiteralPath $configDirectory) {",
+        "  $configItem = Get-Item -LiteralPath $configDirectory -Force",
+        "  if (($configItem.Attributes -band [IO.FileAttributes]::ReparsePoint) -eq 0) {",
+        "    Get-ChildItem -LiteralPath $configDirectory -Force | ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $persistDirectory $_.Name) -Recurse -Force }",
+        "    Remove-Item -LiteralPath $configDirectory -Recurse -Force",
+        "  }",
+        "}",
+        "if (-not (Test-Path -LiteralPath $configDirectory)) { New-Item -ItemType Junction -Path $configDirectory -Target $persistDirectory | Out-Null }",
+        "$settingsPath = Join-Path $configDirectory 'settings.json'",
+        "if (Test-Path -LiteralPath $settingsPath) {",
+        "  $settings = Get-Content -LiteralPath $settingsPath -Raw | ConvertFrom-Json -ErrorAction Stop",
+        "  if ($settings.PSObject.Properties['kiro-auto-update']) {",
+        "    $settings.'kiro-auto-update' = 'false'",
+        "  } else {",
+        "    $settings | Add-Member -MemberType NoteProperty -Name 'kiro-auto-update' -Value 'false'",
+        "  }",
+        "  $settings | ConvertTo-Json -Depth 32 | Set-Content -LiteralPath $settingsPath -Encoding UTF8",
+        "} else { Set-Content -LiteralPath $settingsPath -Value '{\"kiro-auto-update\":\"false\"}' -Encoding UTF8 }"
+    ],
+    "checkver": {
+        "github": "https://github.com/fruyorsan/Kiro",
+        "regex": "^v(?<version>[\\d.]+)$"
+    },
+    "autoupdate": {
+        "url": "https://github.com/fruyorsan/Kiro/releases/download/v$version/kiro-$version-portable-windows-x64.zip",
+        "hash": {
+            "mode": "json",
+            "url": "https://api.github.com/repos/fruyorsan/Kiro/releases/tags/v$version",
+            "jsonpath": "$.assets[?(@.name == '$basename')].digest",
+            "regex": "^sha256:([a-fA-F0-9]{64})$"
+        }
+    },
+    "pre_uninstall": [
+        "$configDirectory = Join-Path $env:APPDATA 'com.fruyorsan.kiro'",
+        "if (Test-Path -LiteralPath $configDirectory) {",
+        "  $configItem = Get-Item -LiteralPath $configDirectory -Force",
+        "  if (($configItem.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) { Remove-Item -LiteralPath $configDirectory -Force }",
+        "}"
+    ]
+}

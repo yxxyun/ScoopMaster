@@ -1,0 +1,45 @@
+{
+    "version": "0.1.0",
+    "description": "Local codebase specification and project memory CLI",
+    "homepage": "https://github.com/uniqueopensource/Keel",
+    "license": "Apache-2.0",
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/uniqueopensource/Keel/releases/download/v0.1.0/Keel-portable-0.1.0.tar.gz",
+            "hash": "33aeda9fef1a7b0eab1b44fc9a4abb8017d7a81bbb566142746922915f21ce78",
+            "extract_dir": "Keel"
+        },
+        "arm64": {
+            "url": "https://github.com/uniqueopensource/Keel/releases/download/v0.1.0/Keel-portable-0.1.0.tar.gz",
+            "hash": "33aeda9fef1a7b0eab1b44fc9a4abb8017d7a81bbb566142746922915f21ce78",
+            "extract_dir": "Keel"
+        }
+    },
+    "depends": "versions/nodejs24",
+    "pre_install": [
+        "$node = Get-AppFilePath -App 'nodejs24' -File 'node.exe'",
+        "if (-not $node -or -not (Test-Path -LiteralPath $node -PathType Leaf)) { throw 'Missing Scoop nodejs24 dependency; install from the Versions bucket.' }",
+        "$launcher = @'",
+        "@echo off",
+        "setlocal DisableDelayedExpansion",
+        "set \"KEEL_NODE=%~dp0..\\..\\nodejs24\\current\\node.exe\"",
+        "if exist \"%KEEL_NODE%\" goto keel_runtime",
+        "if defined SCOOP_GLOBAL set \"KEEL_NODE=%SCOOP_GLOBAL%\\apps\\nodejs24\\current\\node.exe\"",
+        "if exist \"%KEEL_NODE%\" goto keel_runtime",
+        "set \"KEEL_NODE=%ProgramData%\\scoop\\apps\\nodejs24\\current\\node.exe\"",
+        "if exist \"%KEEL_NODE%\" goto keel_runtime",
+        "echo Keel requires the Scoop versions/nodejs24 runtime in the same Scoop root or the standard global root. 1>&2",
+        "exit /b 1",
+        ":keel_runtime",
+        "\"%KEEL_NODE%\" -e \"const [major,minor]=process.versions.node.split('.').map(Number);process.exit(major===24 && minor>=24 && process.platform==='win32' && ['x64','arm64'].includes(process.arch)?0:1)\"",
+        "if errorlevel 1 goto keel_bad_runtime",
+        "\"%KEEL_NODE%\" \"%~dp0bin\\keel.mjs\" %*",
+        "exit /b %ERRORLEVEL%",
+        ":keel_bad_runtime",
+        "echo Keel requires Node.js 24.24 or later in the 24.x line. 1>&2",
+        "exit /b 1",
+        "'@",
+        "$launcher | Set-Content -LiteralPath (Join-Path $dir 'keel.cmd') -Encoding ASCII"
+    ],
+    "bin": "keel.cmd"
+}

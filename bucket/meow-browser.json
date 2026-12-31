@@ -1,0 +1,83 @@
+{
+    "version": "0.16.1",
+    "description": "Lightweight Windows browser using WebView2 with a separate native rendering engine",
+    "homepage": "https://github.com/daniladev13/meow-browser",
+    "license": "GPL-3.0-only",
+    "url": "https://github.com/daniladev13/meow-browser/releases/download/v0.16.1/setup.exe#/setup.exe",
+    "hash": "f16c9c18d624081301c9584567f60c89248be6b76725938995e87204b630be30",
+    "bin": [
+        [
+            "MeowBrowser.exe",
+            "meow-browser"
+        ]
+    ],
+    "shortcuts": [
+        [
+            "MeowBrowser.exe",
+            "Meow Browser"
+        ]
+    ],
+    "post_install": [
+        "$persistProfile = Join-Path $persist_dir 'MeowBrowser'",
+        "$appDataProfile = Join-Path $env:LOCALAPPDATA 'MeowBrowser'",
+        "New-Item -ItemType Directory -Path $persistProfile -Force | Out-Null",
+        "if (Test-Path -LiteralPath $appDataProfile) {",
+        "  $profileItem = Get-Item -LiteralPath $appDataProfile -Force",
+        "  if (($profileItem.Attributes -band [IO.FileAttributes]::ReparsePoint) -eq 0) {",
+        "    Get-ChildItem -LiteralPath $appDataProfile -Force | ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $persistProfile $_.Name) -Recurse -Force }",
+        "    Remove-Item -LiteralPath $appDataProfile -Recurse -Force",
+        "  }",
+        "}",
+        "if (-not (Test-Path -LiteralPath $appDataProfile)) { New-Item -ItemType Junction -Path $appDataProfile -Target $persistProfile | Out-Null }"
+    ],
+    "checkver": {
+        "github": "https://github.com/daniladev13/meow-browser",
+        "regex": "^v(?<version>[\\d.]+)$"
+    },
+    "autoupdate": {
+        "url": "https://github.com/daniladev13/meow-browser/releases/download/v$version/setup.exe#/setup.exe",
+        "hash": {
+            "mode": "json",
+            "url": "https://api.github.com/repos/daniladev13/meow-browser/releases/tags/v$version",
+            "jsonpath": "$.assets[?(@.name == '$basename')].digest",
+            "regex": "^sha256:([a-fA-F0-9]{64})$"
+        }
+    },
+    "pre_install": [
+        "$setupPath = Join-Path $dir 'setup.exe'",
+        "$extractorPath = Join-Path $dir 'extract-meow-resources.ps1'",
+        "$extractor = @'",
+        "param([Parameter(Mandatory=$true)][string]$SetupPath, [Parameter(Mandatory=$true)][string]$OutputPath)",
+        "$ErrorActionPreference = 'Stop'",
+        "$assembly = [System.Reflection.Assembly]::LoadFrom($SetupPath)",
+        "$required = @('MeowBrowser.exe', 'MeowEngine.exe', 'MeowJsWorker.exe', 'meow.png', 'MeowBrowser.ico', 'License.txt', 'ThirdPartyNotices.txt')",
+        "$available = @($assembly.GetManifestResourceNames())",
+        "foreach ($name in $required) {",
+        "  if ($available -notcontains $name) { throw \"Embedded installer resource not found: $name\" }",
+        "  $stream = $assembly.GetManifestResourceStream($name)",
+        "  if ($null -eq $stream) { throw \"Could not open embedded installer resource: $name\" }",
+        "  try {",
+        "    $target = Join-Path $OutputPath $name",
+        "    $output = [IO.File]::Open($target, [IO.FileMode]::Create, [IO.FileAccess]::Write, [IO.FileShare]::None)",
+        "    try { $stream.CopyTo($output) } finally { $output.Dispose() }",
+        "  } finally { $stream.Dispose() }",
+        "}",
+        "'@",
+        "Set-Content -LiteralPath $extractorPath -Value $extractor -Encoding UTF8",
+        "$windowsPowerShell = Join-Path $env:WINDIR 'System32\\WindowsPowerShell\\v1.0\\powershell.exe'",
+        "& $windowsPowerShell -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $extractorPath -SetupPath $setupPath -OutputPath $dir",
+        "if ($LASTEXITCODE -ne 0) { throw 'Meow Browser embedded-resource extraction failed.' }",
+        "Remove-Item -LiteralPath $setupPath, $extractorPath -Force",
+        "foreach ($name in @('MeowBrowser.exe', 'MeowEngine.exe', 'MeowJsWorker.exe')) { if (-not (Test-Path -LiteralPath (Join-Path $dir $name) -PathType Leaf)) { throw \"Required Meow Browser executable was not extracted: $name\" } }"
+    ],
+    "pre_uninstall": [
+        "$appDataProfile = Join-Path $env:LOCALAPPDATA 'MeowBrowser'",
+        "if (Test-Path -LiteralPath $appDataProfile) {",
+        "  $profileItem = Get-Item -LiteralPath $appDataProfile -Force",
+        "  if (($profileItem.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) { Remove-Item -LiteralPath $appDataProfile -Force }",
+        "}"
+    ],
+    "notes": [
+        "Requires the Microsoft Edge WebView2 Evergreen Runtime. It is not bundled or installed by this manifest; upstream lists it as preinstalled on Windows 11 and current Windows 10."
+    ]
+}

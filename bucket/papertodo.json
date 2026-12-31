@@ -1,20 +1,8 @@
 {
-    "##": "Single-file portable exe. The app writes all its data next to the exe (AppContext.BaseDirectory), so the exe itself is placed inside a persisted junction 'app'; post_install refreshes the exe on every upgrade. See notes.",
     "version": "3.40",
-    "description": "Minimalist Windows desktop sticky-note app with quiet, unobtrusive sheets of paper",
+    "description": "极简 Windows 桌面便签工具。让桌面上有几张安静、可用、不会打扰人的纸。",
     "homepage": "https://github.com/snownico0722/PaperTodo",
-    "license": {
-        "identifier": "Freeware",
-        "url": "https://github.com/snownico0722/PaperTodo/blob/master/LICENSE.md"
-    },
-    "notes": [
-        "All data lives beside the exe in ~/scoop/persist/papertodo/app (data.json, note-assets.lmdb, plugins/, PaperTodo-backups/, workspaces, etc.). This satisfies the upstream requirement of a writable dedicated directory.",
-        "Put optional PaperTodo.ico (custom tray icon), papertodo.ttf/otf (custom font) and papertodo.wav (reminder sound) in that same 'app' directory. Double-click the tray icon to bring back off-screen papers.",
-        "'scoop uninstall papertodo' keeps the data; add -p to purge it. Back up the 'app' directory before major upgrades.",
-        "Exit PaperTodo from the tray icon before 'scoop update papertodo' so the running exe can be replaced; do not replace the exe by hand.",
-        "Custom non-commercial license: free for individuals, no selling, and ordinary companies need a commercial license for centralized deployment. Read the linked LICENSE.md.",
-        "Uses the self-contained build (no .NET runtime needed); WebView2 Runtime is required by the app's WebView2 controls."
-    ],
+    "license": "MIT",
     "architecture": {
         "64bit": {
             "url": "https://github.com/snownico0722/PaperTodo/releases/download/v3.40/PaperTodo-v3.40-win-x64-self-contained.exe#/PaperTodo.exe",
@@ -22,30 +10,22 @@
         }
     },
     "pre_install": [
-        "New-Item -ItemType Directory -Force -Path \"$dir\\app\" | Out-Null",
-        "Copy-Item \"$dir\\PaperTodo.exe\" \"$dir\\app\\PaperTodo.exe\" -Force"
+        "foreach ($f in @('data.json','data.backup.json')) {",
+        "    if (Test-Path \"$persist_dir\\$f\") { Copy-Item \"$persist_dir\\$f\" \"$dir\\$f\" -Force }",
+        "}"
     ],
-    "post_install": [
-        "Copy-Item \"$dir\\PaperTodo.exe\" \"$dir\\app\\PaperTodo.exe\" -Force",
-        "if (Test-Path \"$dir\\app.original\") { Remove-Item \"$dir\\app.original\" -Recurse -Force }"
-    ],
-    "bin": [
-        [
-            "app\\PaperTodo.exe",
-            "papertodo"
-        ]
+    "pre_uninstall": [
+        "foreach ($f in @('data.json','data.backup.json')) {",
+        "    if (Test-Path \"$dir\\$f\") { Copy-Item \"$dir\\$f\" \"$persist_dir\\$f\" -Force }",
+        "}"
     ],
     "shortcuts": [
         [
-            "app\\PaperTodo.exe",
+            "PaperTodo.exe",
             "PaperTodo"
         ]
     ],
-    "persist": "app",
-    "checkver": {
-        "github": "https://github.com/snownico0722/PaperTodo",
-        "regex": "^v(?<version>[\\d.]+)$"
-    },
+    "checkver": "github",
     "autoupdate": {
         "architecture": {
             "64bit": {
