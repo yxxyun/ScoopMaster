@@ -1,0 +1,72 @@
+{
+    "version": "1.1.1-beta",
+    "description": "SCMD Workshop Downloader 2 downloads Steam Workshop items and collections through SteamCMD and generates batch scripts.",
+    "homepage": "https://github.com/BerdyAlexei/SCMD-Workshop-Downloader-2",
+    "license": {
+        "identifier": "MIT",
+        "url": "https://github.com/BerdyAlexei/SCMD-Workshop-Downloader-2/blob/HEAD/LICENSE"
+    },
+    "notes": [
+        "Use anonymous login where supported. Passwords and Steam Guard codes can appear in plain text in download.json, command lines and generated scripts even with Remember disabled.",
+        "Settings, download lists and generated scripts persist under %USERPROFILE%\\scoop\\persist\\SCMD-Workshop-Downloader. SteamCMD manages the downloaded content."
+    ],
+    "depends": "gesu/SteamCMD",
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/BerdyAlexei/SCMD-Workshop-Downloader-2/releases/download/SCMDWorkshopDownloader2v1.1.1-beta/SCMD.Workshop.Downloader.2.v1.1.1.zip",
+            "hash": "cd1eb174430f8ed2edea5236d7b42c03b1ba0908d7058878398d40b3b63aee47",
+            "extract_dir": "SCMD Workshop Downloader 2 v1.1.1"
+        }
+    },
+    "pre_install": [
+        "if (Get-Process -Name 'SCMD Workshop Downloader 2', 'SCMD List Manager' -ErrorAction SilentlyContinue) {",
+        "  error 'Close SCMD Workshop Downloader 2 and SCMD List Manager before retrying. Reinstalling cleans up a failed install.'",
+        "  break",
+        "}",
+        "# Seed only a new profile. The GUI expects forward slashes.",
+        "if (!(Test-Path -LiteralPath (Join-Path $persist_dir 'data'))) {",
+        "  $client = Join-Path (appdir 'SteamCMD' $global) 'current\\steamcmd.exe'",
+        "  if (!(Test-Path -LiteralPath $client -PathType Leaf)) {",
+        "    $client = Join-Path (appdir 'SteamCMD' (!$global)) 'current\\steamcmd.exe'",
+        "  }",
+        "  if (!(Test-Path -LiteralPath $client -PathType Leaf)) {",
+        "    error 'Repair gesu/SteamCMD and retry the install to clean up the unpacked files.'",
+        "    break",
+        "  }",
+        "  $config = Join-Path $dir 'data\\data.json'",
+        "  $settings = Get-Content -LiteralPath $config -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop",
+        "  $settings.steamcmd = $client.Replace('\\', '/')",
+        "  $json = $settings | ConvertTo-Json -Depth 10 -Compress",
+        "  [IO.File]::WriteAllText($config, $json, [Text.UTF8Encoding]::new($false))",
+        "}"
+    ],
+    "pre_uninstall": [
+        "if (Get-Process -Name 'SCMD Workshop Downloader 2', 'SCMD List Manager' -ErrorAction SilentlyContinue) {",
+        "  error 'Close SCMD Workshop Downloader 2 and SCMD List Manager before retrying. Reinstalling cleans up a failed install.'",
+        "  break",
+        "}"
+    ],
+    "shortcuts": [
+        [
+            "SCMD Workshop Downloader 2.exe",
+            "SCMD Workshop Downloader 2"
+        ]
+    ],
+    "persist": [
+        "data",
+        "download lists",
+        "generated scripts"
+    ],
+    "checkver": {
+        "url": "https://github.com/BerdyAlexei/SCMD-Workshop-Downloader-2/releases/latest",
+        "regex": "/releases/tag/SCMDWorkshopDownloader2v((?<base>[\\d.]+)-beta)"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/BerdyAlexei/SCMD-Workshop-Downloader-2/releases/download/SCMDWorkshopDownloader2v$version/SCMD.Workshop.Downloader.2.v$matchBase.zip",
+                "extract_dir": "SCMD Workshop Downloader 2 v$matchBase"
+            }
+        }
+    }
+}

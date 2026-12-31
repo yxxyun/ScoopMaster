@@ -1,25 +1,93 @@
 {
-  "version": "2.16",
-  "description": "ASIO4ALL",
-  "homepage": "https://www.asio4all.org/",
-  "license": [
-    {
-      "identifier": "Proprietary"
+    "version": "2.22",
+    "description": "Universal ASIO driver for Windows WDM audio devices.",
+    "homepage": "https://asio4all.org/",
+    "license": {
+        "identifier": "LicenseRef-ASIO4ALL",
+        "url": "https://github.com/ges4/bucket/blob/HEAD/licenses/ASIO4ALL.txt"
+    },
+    "notes": [
+        "Run globally (-g) from an elevated shell. The vendor installer registers ASIO4ALL system-wide.",
+        "Close audio hosts and the settings panel before updating or removing the driver.",
+        "Select ASIO4ALL v2 in your audio application. Per-user registry settings are outside Scoop persist."
+    ],
+    "url": "https://asio4all.org/downloads/ASIO4ALL_2_22.exe",
+    "hash": "0d4f0c63bf5df077e4c74f18372f72b8e875a9abea499fea78aaa9f56022ac7e",
+    "pre_install": [
+        "if (!$global -or !(is_admin)) { error 'ASIO4ALL requires -g and an elevated shell.'; break }",
+        "$keys = 'HKLM:\\SOFTWARE', 'HKLM:\\SOFTWARE\\WOW6432Node'",
+        "$entries = foreach ($key in $keys) {",
+        "    Get-ItemProperty -LiteralPath \"$key\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\ASIO4ALL\" -ErrorAction SilentlyContinue",
+        "}",
+        "$conflict = (installed 'asio4all-np') -or $entries",
+        "foreach ($key in $keys) {",
+        "    if (Test-Path -LiteralPath \"$key\\ASIO\\ASIO4ALL v2\") { $conflict = $true }",
+        "}",
+        "foreach ($root in @($env:ProgramFiles, ${env:ProgramFiles(x86)}, $env:ProgramW6432)) {",
+        "    if ($root -and (Test-Path -LiteralPath \"$root\\ASIO4ALL v2\")) { $conflict = $true }",
+        "}",
+        "if ($conflict) {",
+        "    error 'Existing ASIO4ALL registration or files found. Remove asio4all-np or the standalone copy and check leftovers. Retry to clean the failed Scoop directory or run scoop uninstall -g ASIO4ALL. The download stays cached.'",
+        "    break",
+        "}"
+    ],
+    "installer": {
+        "args": [
+            "/S",
+            "/D=$dir\\driver"
+        ],
+        "script": [
+            "$keys = 'HKLM:\\SOFTWARE', 'HKLM:\\SOFTWARE\\WOW6432Node'",
+            "$entries = foreach ($key in $keys) {",
+            "    Get-ItemProperty -LiteralPath \"$key\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\ASIO4ALL\" -ErrorAction SilentlyContinue",
+            "}",
+            "if (@($entries).Count -ne 1 -or $entries.UninstallString -ne \"$dir\\driver\\uninstall.exe\" -or $entries.DisplayVersion -ne $manifest.version) {",
+            "    error 'ASIO4ALL registration does not match this Scoop installation. Check Installed apps before continuing.'",
+            "    break",
+            "}",
+            "foreach ($file in 'asio4all.dll', 'a4apanel.exe', 'uninstall.exe') {",
+            "    if (!(Test-Path -LiteralPath \"$dir\\driver\\$file\" -PathType Leaf)) { throw \"ASIO4ALL setup did not install $file.\" }",
+            "}",
+            "$registered = foreach ($key in $keys) { if (Test-Path -LiteralPath \"$key\\ASIO\\ASIO4ALL v2\") { $key } }",
+            "if (!$registered) { error 'ASIO4ALL driver registration missing.'; break }"
+        ]
+    },
+    "shortcuts": [
+        [
+            "driver\\a4apanel.exe",
+            "ASIO4ALL v2 Settings"
+        ]
+    ],
+    "pre_uninstall": [
+        "if (!$global -or !(is_admin)) { error 'ASIO4ALL requires -g and an elevated shell.'; break }",
+        "$keys = 'HKLM:\\SOFTWARE', 'HKLM:\\SOFTWARE\\WOW6432Node'",
+        "$entries = foreach ($key in $keys) {",
+        "    Get-ItemProperty -LiteralPath \"$key\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\ASIO4ALL\" -ErrorAction SilentlyContinue",
+        "}",
+        "if (@($entries).Count -ne 1 -or $entries.UninstallString -ne \"$dir\\driver\\uninstall.exe\" -or $entries.DisplayVersion -ne $manifest.version) {",
+        "    error 'ASIO4ALL registration does not match this Scoop installation. Check Installed apps before continuing.'",
+        "    break",
+        "}",
+        "foreach ($file in Get-ChildItem -LiteralPath \"$dir\\driver\" -File -ErrorAction Stop) {",
+        "    try { [IO.File]::Open($file.FullName, 'Open', 'Read', 'None').Dispose() }",
+        "    catch { throw 'Close audio applications and the ASIO4ALL panel before updating or uninstalling.' }",
+        "}"
+    ],
+    "uninstaller": {
+        "script": [
+            "$proc = Start-Process -FilePath \"$dir\\driver\\uninstall.exe\" -ArgumentList \"/S _?=$dir\\driver\" -PassThru -Wait -ErrorAction Stop",
+            "if ($proc.ExitCode -ne 0) { error \"ASIO4ALL removal failed ($($proc.ExitCode)).\"; break }",
+            "foreach ($key in 'HKLM:\\SOFTWARE', 'HKLM:\\SOFTWARE\\WOW6432Node') {",
+            "    if (Test-Path -LiteralPath \"$key\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\ASIO4ALL\") { throw 'ASIO4ALL remains registered.' }",
+            "    if (Test-Path -LiteralPath \"$key\\ASIO\\ASIO4ALL v2\") { throw 'ASIO4ALL driver registration remains.' }",
+            "}"
+        ]
+    },
+    "checkver": {
+        "url": "https://asio4all.org/about/download-asio4all/",
+        "regex": ">ASIO4ALL (\\d+(?:\\.\\d+)+) (?:&#8211;|&ndash;)"
+    },
+    "autoupdate": {
+        "url": "https://asio4all.org/downloads/ASIO4ALL_$underscoreVersion.exe"
     }
-  ],
-  "url": "https://asio4all.org/downloads/ASIO4ALL_2_16.exe",
-  "hash": "c6b2f621a53584c581a9f5ce288d6d88562a062e2859de787c5e5d9453b75c50",
-  "installer": {
-    "script": [
-      "Start-Process -Wait -Verb runAs -FilePath \"${dir}\\ASIO4ALL_2_16.exe\""
-    ]
-  },
-  "uninstaller": {
-    "script": [
-      "$regkey=\"ASIO4ALL\"",
-      "$uninstaller=(Get-ItemProperty -Path \"Registry::HKEY_LOCAL_MACHINE\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\${regkey}\" | Select-Object -ExpandProperty UninstallString)",
-      "Start-Process -Wait -Verb runAs -FilePath \"${uninstaller}\""
-    ]
-  },
-  "checkver": "Version ([\\d\\.]+)"
 }

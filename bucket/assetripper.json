@@ -1,28 +1,75 @@
 {
     "version": "2.1.0",
-    "description": "AssetRipper is a tool for extracting assets from Unity serialized files (CAB-*, *.assets, *.sharedAssets, etc.) and asset bundles (*.unity3d, *.bundle, etc.) and converting them into the native Unity engine format.",
-    "homepage": "https://assetripper.github.io/AssetRipper/",
-    "license": "GPL-3.0-only",
+    "description": "Analyze Unity game files and export assets to Unity projects.",
+    "homepage": "https://github.com/AssetRipper/AssetRipper",
+    "license": {
+        "identifier": "GPL-3.0-only",
+        "url": "https://github.com/AssetRipper/AssetRipper/blob/HEAD/LICENSE.md"
+    },
+    "notes": [
+        "Open AssetRipper from Scoop Apps. Close the console before updating.",
+        "Scoop keeps Ripped, saved settings and logs under %USERPROFILE%\\scoop\\persist\\AssetRipper."
+    ],
     "architecture": {
         "64bit": {
             "url": "https://github.com/AssetRipper/AssetRipper/releases/download/2.1.0/AssetRipper_win_x64.zip",
             "hash": "a564709cf6f18ab649958c9d3673ff43bc90cd38d69380d8900598d98fc5040d"
+        },
+        "arm64": {
+            "url": "https://github.com/AssetRipper/AssetRipper/releases/download/2.1.0/AssetRipper_win_arm64.zip",
+            "hash": "5ea7e2d835bb1be3b10832f7ba3954bf1d167d66bbb86ede8fc302cda16c04bd"
         }
     },
+    "pre_install": [
+        "if ($cmd -eq 'install') {",
+        "  $busyCheck = Join-Path (Find-BucketDirectory -Name $bucket -Root) 'scripts\\common\\Test-AppBusy.ps1'",
+        "  if (!(Test-Path -LiteralPath $busyCheck)) { error \"Cannot check whether $app is in use: '$($busyCheck -replace [regex]::Escape($env:USERPROFILE), '%USERPROFILE%')' is missing.\"; break }",
+        "  $busy = @(& $busyCheck -ProcessName 'AssetRipper.GUI.Free' -Path $persist_dir)",
+        "  if ($busy) { error \"$app is in use. Close it (and anything holding its files open) and try again:`n  $($busy -join \"`n  \")\"; break }",
+        "}",
+        "$saved = Join-Path $persist_dir 'State'",
+        "if (Test-Path -LiteralPath $saved) {",
+        "  Get-ChildItem -LiteralPath $saved -File | Where-Object { $_.Name -eq 'AssetRipper.Settings.json' -or $_.Name -match '^AssetRipper_\\d{8}_\\d{6}\\.log$' } | Copy-Item -Destination $dir -Force -ErrorAction Stop",
+        "}"
+    ],
+    "pre_uninstall": [
+        "$busyCheck = Join-Path (Find-BucketDirectory -Name $bucket -Root) 'scripts\\common\\Test-AppBusy.ps1'",
+        "if (Test-Path -LiteralPath $busyCheck) {",
+        "  $busy = @(& $busyCheck -ProcessName 'AssetRipper.GUI.Free' -Path $persist_dir)",
+        "  if ($busy) { error \"$app is in use. Close it (and anything holding its files open) and try again:`n  $($busy -join \"`n  \")\"; break }",
+        "} else { warn \"Missing busy check for $app. Close AssetRipper before continuing.\" }",
+        "# AssetRipper deletes the settings file when saving is disabled, breaking a persistent hard link.",
+        "$saved = Join-Path $persist_dir 'State'",
+        "$null = New-Item -ItemType Directory -Path $saved -Force -ErrorAction Stop",
+        "foreach ($root in @($dir, $saved)) {",
+        "  Get-ChildItem -LiteralPath $root -File -ErrorAction Stop | Where-Object { $_.Name -eq 'AssetRipper.Settings.json' -or $_.Name -match '^AssetRipper_\\d{8}_\\d{6}\\.log$' } | ForEach-Object {",
+        "    if ($root -eq $dir) {",
+        "      Copy-Item -LiteralPath $_.FullName -Destination $saved -Force -ErrorAction Stop",
+        "    } elseif (!(Test-Path -LiteralPath (Join-Path $dir $_.Name))) {",
+        "      Remove-Item -LiteralPath $_.FullName -ErrorAction Stop",
+        "    }",
+        "  }",
+        "}"
+    ],
     "shortcuts": [
         [
             "AssetRipper.GUI.Free.exe",
             "AssetRipper"
         ]
     ],
-    "checkver": {
-        "github": "https://github.com/AssetRipper/AssetRipper"
-    },
+    "persist": "Ripped",
+    "checkver": "github",
     "autoupdate": {
         "architecture": {
             "64bit": {
                 "url": "https://github.com/AssetRipper/AssetRipper/releases/download/$version/AssetRipper_win_x64.zip"
+            },
+            "arm64": {
+                "url": "https://github.com/AssetRipper/AssetRipper/releases/download/$version/AssetRipper_win_arm64.zip"
             }
+        },
+        "hash": {
+            "mode": "github"
         }
     }
 }
