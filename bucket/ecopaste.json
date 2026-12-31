@@ -1,12 +1,17 @@
 {
     "version": "2.4.2",
-    "description": "A powerful open-source clipboard manager.",
+    "description": "Clipboard manager that remembers what you copy — text, images, files and folders",
     "homepage": "https://github.com/ayangweb/EcoPaste",
     "license": "Apache-2.0",
+    "notes": "EcoPaste keeps clipboard history and settings in %LOCALAPPDATA%\\com.ayangweb.eco-paste; uninstalling does not remove them.",
     "architecture": {
         "64bit": {
-            "url": "https://github.com/ayangweb/EcoPaste/releases/download/v2.4.2/ecopaste-2.4.2-windows-x64-setup.exe#/dl.7z",
-            "hash": "bdacb51769c96d5f27cffd99ba1e0b185b0e1189f517b7cff54f8674e2a40c02"
+            "url": "https://github.com/ayangweb/EcoPaste/releases/download/v2.4.2/ecopaste-2.4.2-windows-x64.exe#/EcoPaste.exe",
+            "hash": "2f4cd1eed996516ae0e89fdc4178a3ffb857fe36183ba1a3ccb47a017e3e2327"
+        },
+        "arm64": {
+            "url": "https://github.com/ayangweb/EcoPaste/releases/download/v2.4.2/ecopaste-2.4.2-windows-arm64.exe#/EcoPaste.exe",
+            "hash": "29613ef2d9788d16a753c6a18aaae6aab9b57039bb0dc2a12f4b0b2b04cc768b"
         }
     },
     "shortcuts": [
@@ -15,14 +20,33 @@
             "EcoPaste"
         ]
     ],
-    "post_install": "Remove-Item \"$dir\\`$*\", \"$dir\\uninstall*\" -Force -Recurse -ErrorAction SilentlyContinue",
-    "notes": "EcoPaste is NOT portable.",
-    "checkver": "github",
+    "pre_uninstall": [
+        "if ($cmd -eq 'uninstall') {",
+        "    Get-Process -Name 'EcoPaste' -ErrorAction SilentlyContinue | Where-Object { $_.Path -like \"$scoopdir\\apps\\ecopaste\\*\" } | Stop-Process -Force -ErrorAction SilentlyContinue",
+        "    $runKey = 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run'",
+        "    $runName = 'com.ayangweb.eco-paste'",
+        "    $run = Get-ItemProperty -Path $runKey -Name $runName -ErrorAction SilentlyContinue",
+        "    if ($run -and $run.$runName -like \"*$scoopdir\\apps\\ecopaste\\*\") {",
+        "        Remove-ItemProperty -Path $runKey -Name $runName -ErrorAction SilentlyContinue",
+        "        Remove-ItemProperty -Path 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\Run' -Name $runName -ErrorAction SilentlyContinue",
+        "    }",
+        "    Get-ScheduledTask -TaskName 'EcoPasteAdmin-*' -ErrorAction SilentlyContinue | Where-Object { $_.Actions.Execute -like \"$scoopdir\\apps\\ecopaste\\*\" } | Unregister-ScheduledTask -Confirm:$false -ErrorAction SilentlyContinue",
+        "}"
+    ],
+    "checkver": {
+        "github": "https://github.com/ayangweb/EcoPaste"
+    },
     "autoupdate": {
         "architecture": {
             "64bit": {
-                "url": "https://github.com/ayangweb/EcoPaste/releases/download/v$version/ecopaste-$version-windows-x64-setup.exe#/dl.7z"
+                "url": "https://github.com/ayangweb/EcoPaste/releases/download/v$version/ecopaste-$version-windows-x64.exe#/EcoPaste.exe"
+            },
+            "arm64": {
+                "url": "https://github.com/ayangweb/EcoPaste/releases/download/v$version/ecopaste-$version-windows-arm64.exe#/EcoPaste.exe"
             }
+        },
+        "hash": {
+            "url": "$url.sha256"
         }
     }
 }

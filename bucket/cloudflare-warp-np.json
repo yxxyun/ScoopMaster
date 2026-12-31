@@ -1,41 +1,50 @@
 {
-    "version": "2025.1.861.0",
-    "homepage": "https://developers.cloudflare.com/cloudflare-one/connections/connect-devices/warp/",
-    "description": "An app that allows you to replace the connection between your device and the Internet with a modern, optimized, protocol.",
+    "##": "This package is non-portable because the app requires installing drivers/services to work.",
+    "version": "2026.8.2115.0",
+    "description": "Cloudflare WARP client, with GUI and warp-cli",
+    "homepage": "https://one.one.one.one/",
     "license": {
         "identifier": "Freeware",
-        "url": "https://www.cloudflare.com/en-ca/application/terms/"
+        "url": "https://www.cloudflare.com/application/terms/"
     },
     "architecture": {
         "64bit": {
-            "url": "https://1111-releases.cloudflareclient.com/windows/Cloudflare_WARP_Release-x64.msi#/setup.msi_",
-            "hash": "5d3d2fcca081de37a4ccfd8b29d7420cef852b6171973c4f047c96731e1dd566"
+            "url": "https://downloads.cloudflareclient.com/v1/download/windows/version/2026.8.2115.0#/setup.msi_",
+            "hash": "ab3138dbebdf132af076b5ebcb25b42345d29258acb76267c3bd1f8cfea57a53"
         }
     },
-    "post_install": [
-        "if (!(is_admin)) { error \"$app requires admin rights to $cmd\"; break }",
-        "Start-Process 'msiexec' -Wait -Verb 'RunAs' -WindowStyle 'Hidden' -Args @('/i', \"$dir\\setup.msi_\", '/qn')",
-        "Stop-Process -Name 'Cloudflare WARP' -ErrorAction 'SilentlyContinue' -Force; Stop-Service -Name 'CloudflareWARP' -ErrorAction 'SilentlyContinue' -Force"
-    ],
-    "uninstaller": {
+    "installer": {
         "script": [
             "if (!(is_admin)) { error \"$app requires admin rights to $cmd\"; break }",
-            "Stop-Process -Name 'Cloudflare WARP' -ErrorAction 'SilentlyContinue' -Force; Stop-Service -Name 'CloudflareWARP' -ErrorAction 'SilentlyContinue' -Force",
-            "Start-Process 'msiexec' -Wait -Verb 'RunAs' -WindowStyle 'Hidden' -ArgumentList @('/x', \"$dir\\setup.msi_\", '/qn')"
+            "$install_args = @('/i', \"`\"$dir\\$fname`\"\", '/qn', '/norestart')",
+            "$succ = Invoke-ExternalCommand msiexec -ArgumentList $install_args -RunAs",
+            "if (-not $succ) { abort \"`nInstallation Failed: msiexec returned an error.\" }",
+            "Remove-Item \"$dir\\$fname\""
+        ]
+    },
+    "pre_uninstall": "if (-not (is_admin)) { abort \"`n[ERROR] $app requires admin rights to $cmd\" }",
+    "uninstaller": {
+        "script": [
+            "if ($cmd -eq 'uninstall') {",
+            "    $registry_path = 'HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*'",
+            "    $product_id = Get-ItemProperty -Path $registry_path | Where-Object { $_.DisplayName -eq 'Cloudflare One Client' } |",
+            "        Select-Object -ExpandProperty PSChildName -First 1",
+            "    if (-not $product_id) { abort \"`nUninstallation Failed: Could not locate the product identity for Cloudflare One Client.\" }",
+            "    $uninstall_args = @('/x', $product_id, '/qn', '/norestart')",
+            "    $removal_status = Invoke-ExternalCommand -FilePath 'msiexec.exe' -ArgumentList $uninstall_args -LogPath \"$dir\\uninstall.log\"",
+            "    if (-not $removal_status) { abort \"`nUninstallation Failed: Process did not complete.`nReference Log: '$dir\\uninstall.log'.\" }",
+            "    Remove-Item -Path \"$dir\\*.log\" -Force -ErrorAction SilentlyContinue",
+            "}"
         ]
     },
     "checkver": {
-        "url": "https://install.appcenter.ms/api/v0.1/apps/cloudflare/1.1.1.1-windows-1/distribution_groups/release/public_releases?scope=tester&top=10000",
-        "regex": "id\"\\:(?<ID>[\\d]+).*?version\"\\:\"([\\d.]+)"
+        "script": "[System.Net.HttpWebRequest]::Create('https://downloads.cloudflareclient.com/v1/download/windows/ga').GetResponse().ResponseUri.AbsoluteUri",
+        "regex": "/version/([\\d.]+)"
     },
     "autoupdate": {
         "architecture": {
             "64bit": {
-                "url": "https://1111-releases.cloudflareclient.com/windows/Cloudflare_WARP_Release-x64.msi#/setup.msi_",
-                "hash": {
-                    "url": "https://install.appcenter.ms/api/v0.1/apps/cloudflare/1.1.1.1-windows-1/distribution_groups/release/releases/$matchId?is_install_page=true",
-                    "jsonpath": "$.fingerprint"
-                }
+                "url": "https://downloads.cloudflareclient.com/v1/download/windows/version/$version#/setup.msi_"
             }
         }
     }

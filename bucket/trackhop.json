@@ -1,21 +1,55 @@
 {
-    "version": "2.5.1",
-    "description": "Keeps playlists in sync between music services (Spotify, YouTube, TIDAL, Navidrome, Jellyfin, Plex...). Beta.",
-    "homepage": "https://xlollx.github.io/Trackhop/",
+    "version": "2.6.1",
+    "description": "Keeps playlists in sync between music services (Spotify, YouTube, TIDAL, Navidrome, Jellyfin, Plex...).",
+    "homepage": "https://trackhop.org/",
     "license": "AGPL-3.0-only",
     "notes": [
         "Trackhop keeps its data (syncs, sign-ins, log) in %APPDATA%\\Trackhop, outside Scoop's folders:",
         "updating or uninstalling with Scoop leaves it in place. Its pages: http://127.0.0.1:8642",
-        "The command line is `trackhop` (Trackhop must be running): https://xlollx.github.io/Trackhop/guide/cli",
-        "Guide: https://xlollx.github.io/Trackhop/guide/desktop"
+        "The command line is `trackhop` (Trackhop must be running): https://trackhop.org/guide/cli",
+        "Guide: https://trackhop.org/guide/desktop"
     ],
     "architecture": {
         "64bit": {
-            "url": "https://github.com/xlollx/Trackhop/releases/download/server-v2.5.1/Trackhop-Desktop-v2.5.1-windows.zip",
-            "hash": "3cce585e6aaa7798dc228609fad6cc7e0a8c4077904be776f826bb0ccc554479"
+            "url": "https://github.com/xlollx/Trackhop/releases/download/server-v2.6.1/Trackhop-Desktop-v2.6.1-windows.zip",
+            "hash": "e181fe2d15a783922bc8aa88ac2a127b096a094e2c9daf957abd496453bcee7e"
         }
     },
     "extract_dir": "Trackhop",
+    "pre_install": [
+        "# A Trackhop running in the tray holds its files: asked to quit first, and stopped if it stays (nothing running: nothing to do).",
+        "# Scoop itself does not update a program that runs, unless it is set to ignore that (ignore_running_processes): then this counts.",
+        "function Test-TrackhopSyncing([string]$Cli) {",
+        "  try {",
+        "    $info = New-Object System.Diagnostics.ProcessStartInfo -ArgumentList $Cli, 'status'",
+        "    $info.UseShellExecute = $false; $info.CreateNoWindow = $true; $info.RedirectStandardOutput = $true",
+        "    $ask = [System.Diagnostics.Process]::Start($info)",
+        "    $said = $ask.StandardOutput.ReadToEndAsync()",
+        "    if (-not $ask.WaitForExit(20000)) { $ask.Kill(); return $false }",
+        "    return $said.Result -match ', [1-9]\\d* running,'",
+        "  } catch { return $false }",
+        "}",
+        "function Stop-Trackhop([string]$Root, [int]$CloseSeconds = 15, [int]$SyncSeconds = 600) {",
+        "  $under = $Root.TrimEnd('\\', '/') + [IO.Path]::DirectorySeparatorChar",
+        "  $find = { @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($under, 'OrdinalIgnoreCase') -and (Split-Path -Leaf $_.Path) -eq 'Trackhop.exe' }) }",
+        "  $start = Get-Date",
+        "  while (($left = & $find).Count -and ((Get-Date) - $start).TotalSeconds -lt $CloseSeconds) { Start-Sleep -Milliseconds 500 }",
+        "  if (-not $left.Count) { return }",
+        "  $cli = Join-Path (Split-Path $left[0].Path) 'trackhop-cli.exe'",
+        "  $said = $false",
+        "  while (((Get-Date) - $start).TotalSeconds -lt $SyncSeconds -and (Test-TrackhopSyncing $cli)) {",
+        "    if (-not $said) { Write-Host \"Trackhop is syncing: waiting for it to end, $([math]::Ceiling($SyncSeconds / 60)) minutes at most.\"; $said = $true }",
+        "    Start-Sleep -Seconds 5",
+        "  }",
+        "  $left = & $find",
+        "  if (-not $left.Count) { return }",
+        "  Write-Host 'Trackhop did not close when asked: stopping it. Its syncs and sign-ins stay.'",
+        "  $left | Stop-Process -Force -ErrorAction SilentlyContinue",
+        "  $left | Wait-Process -Timeout 15 -ErrorAction SilentlyContinue",
+        "}",
+        "try { Invoke-WebRequest -UseBasicParsing -Method Post -Uri 'http://127.0.0.1:8642/quit' -Headers @{ Origin = 'http://127.0.0.1:8642' } -TimeoutSec 5 | Out-Null } catch { }",
+        "Stop-Trackhop -Root (Split-Path $dir)"
+    ],
     "bin": [
         [
             "trackhop-cli.exe",
