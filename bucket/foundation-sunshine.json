@@ -1,39 +1,65 @@
 {
     "version": "2026.1202.61647",
-    "description": "A Sunshine fork for low-latency game and desktop streaming to Moonlight clients.",
+    "description": "Game stream host for Moonlight with HDR, virtual display and a control panel (Foundation Sunshine fork)",
     "homepage": "https://github.com/AlkaidLab/foundation-sunshine",
     "license": "GPL-3.0-only",
-    "notes": [
-        "Check the '$dir\\scripts' folder to set up optional drivers, the service and firewall rules as administrator.",
-        "Sunshine can be configured at https://localhost:47990/ by default."
-    ],
     "architecture": {
         "64bit": {
             "url": "https://github.com/AlkaidLab/foundation-sunshine/releases/download/v2026.1202.61647.%E6%9D%82%E9%B1%BC/Sunshine.v2026.1202.Portable-x64.zip",
-            "hash": "3213241ffac0404e175babf41fca24ad18be1120c9998a44a24f242cc08e3c88"
+            "hash": "3213241ffac0404e175babf41fca24ad18be1120c9998a44a24f242cc08e3c88",
+            "extract_dir": "Sunshine"
         }
     },
-    "extract_dir": "Sunshine",
+    "notes": [
+        "The host has to run as the \"SunshineService\" Windows service: the virtual display driver's control interface is administrator-only, so a user-level sunshine.exe reports the VDD as unreachable and streaming fails with VDD_DRIVER_UNREACHABLE.",
+        "post_install registers SunshineService and enables automatic start, asking for administrator rights (UAC) when Scoop is not elevated. Control it with \"net start SunshineService\" / \"net stop SunshineService\".",
+        "The virtual display driver is installed by post_install the same way. Firewall rules and the gamepad driver stay manual: run \"scripts\\add-firewall-rule.bat\" and \"scripts\\install-gamepad.bat\" as administrator.",
+        "\"Sunshine Panel\" opens the Foundation Panel desktop app, which attaches to the running service. Config, apps.json and pairing state live in \"$persist_dir\\config\".",
+        "The \"sunshine\" shim changes into the install directory before starting, because the host resolves its assets relative to the working directory. Do not run it while the service is running."
+    ],
+    "pre_install": [
+        "$bat = '@echo off', 'pushd \"%~dp0\"', 'sunshine.exe %*', 'set \"_rc=%ERRORLEVEL%\"', 'popd', 'exit /b %_rc%'",
+        "Set-Content -LiteralPath \"$dir\\sunshine.bat\" -Value $bat -Encoding ascii",
+        "& \"$bucketsdir\\$bucket\\lib\\redirect.ps1\" -Setup -Paths \"$env:LOCALAPPDATA\\Sunshine => AppData\\Local\\Sunshine\""
+    ],
+    "post_install": [
+        "$isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)",
+        "$elevated = { param([string]$cmd) try { Start-Process cmd.exe -Verb RunAs -Wait -ArgumentList '/s', '/c', ('\"' + $cmd + '\"') } catch { Write-Host \"Skipped: administrator rights declined.\" -ForegroundColor Yellow } }",
+        "if (Test-Path 'HKLM:\\SOFTWARE\\ZakoTech\\ZakoDisplayAdapter') { Write-Host 'Virtual display driver already installed.' }",
+        "elseif ($isAdmin) { Write-Host 'Installing the virtual display driver...'; & \"$dir\\scripts\\install-vdd.bat\" }",
+        "else { Write-Host 'Installing the virtual display driver (needs administrator rights)...'; & $elevated \"`\"$dir\\scripts\\install-vdd.bat`\"\" }",
+        "$svc = Get-Service SunshineService -ErrorAction SilentlyContinue",
+        "if ($svc -and $svc.Status -eq 'Running') { Write-Host 'SunshineService is running.' }",
+        "elseif ($svc) { Write-Host 'Starting SunshineService...'; if ($isAdmin) { Start-Service SunshineService } else { & $elevated 'net start SunshineService' } }",
+        "else { Write-Host 'Registering SunshineService...'; if ($isAdmin) { & \"$dir\\scripts\\install-service.bat\"; if ($LASTEXITCODE -eq 0) { & \"$dir\\scripts\\autostart-service.bat\" } } else { & $elevated \"`\"$dir\\scripts\\install-service.bat`\" && `\"$dir\\scripts\\autostart-service.bat`\"\" } }"
+    ],
+    "pre_uninstall": [
+        "$isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)",
+        "if (Get-Service SunshineService -ErrorAction SilentlyContinue) { if ($isAdmin) { & \"$dir\\scripts\\uninstall-service.bat\" } else { $elevated = { param([string]$cmd) try { Start-Process cmd.exe -Verb RunAs -Wait -ArgumentList '/s', '/c', ('\"' + $cmd + '\"') } catch { Write-Host 'Skipped: administrator rights declined.' -ForegroundColor Yellow } }; Write-Host 'Removing SunshineService (needs administrator rights)...'; & $elevated \"`\"$dir\\scripts\\uninstall-service.bat`\"\" } }",
+        "Get-Process sunshine, sunshine-gui -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue",
+        "& \"$bucketsdir\\$bucket\\lib\\redirect.ps1\" -Teardown"
+    ],
+    "bin": [
+        [
+            "sunshine.bat",
+            "sunshine"
+        ]
+    ],
     "shortcuts": [
         [
-            "sunshine.exe",
-            "Foundation Sunshine"
+            "assets\\gui\\sunshine-gui.exe",
+            "Sunshine Panel"
         ]
     ],
     "persist": "config",
     "checkver": {
-        "url": "https://api.github.com/repos/AlkaidLab/foundation-sunshine/releases/latest",
-        "jsonpath": "$.assets[?(@.name =~ /Portable-x64[.]zip$/)].browser_download_url",
-        "regex": "download/(?<tag>v([\\d.]+)\\.[^/]+)/(?<file>[^/]+)",
-        "replace": "${1}"
+        "github": "https://github.com/AlkaidLab/foundation-sunshine",
+        "regex": "v(\\d+\\.\\d+\\.\\d+)\\."
     },
     "autoupdate": {
         "architecture": {
             "64bit": {
-                "url": "https://github.com/AlkaidLab/foundation-sunshine/releases/download/$matchTag/$matchFile",
-                "hash": {
-                    "url": "https://github.com/AlkaidLab/foundation-sunshine/releases/download/$matchTag/SHA256SUMS.txt"
-                }
+                "url": "https://github.com/AlkaidLab/foundation-sunshine/releases/download/v$version.%E6%9D%82%E9%B1%BC/Sunshine.v$majorVersion.$minorVersion.Portable-x64.zip"
             }
         }
     }

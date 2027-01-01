@@ -1,8 +1,16 @@
 {
     "version": "5.7.0",
-    "description": "Serial utility for flashing, provisioning, and interacting with Espressif SoCs",
+    "description": "Serial utility for flashing, provisioning and interacting with Espressif SoCs. Official standalone Windows build.",
     "homepage": "https://github.com/espressif/esptool",
-    "license": "GPL-2.0-or-later",
+    "license": {
+        "identifier": "GPL-2.0-or-later",
+        "url": "https://github.com/espressif/esptool/blob/HEAD/LICENSE"
+    },
+    "notes": [
+        "Commands: esptool, espefuse, espsecure, esp_rfc2217_server. The Scoop Apps shortcut shows esptool help.",
+        "Python is not required. This package does not install USB drivers or flash any connected hardware.",
+        "Optional configuration: %LOCALAPPDATA%\\esptool\\esptool.cfg, outside the Scoop folder."
+    ],
     "architecture": {
         "64bit": {
             "url": "https://github.com/espressif/esptool/releases/download/v5.7.0/esptool-v5.7.0-windows-amd64.zip",
@@ -10,13 +18,58 @@
             "extract_dir": "esptool-windows-amd64"
         }
     },
-    "env_add_path": ".",
+    "pre_install": [
+        "# Warn about standalone copies on the PATH; another Scoop app must not own the shim.",
+        "if ($cmd -eq 'install') {",
+        "  $bucketDir = if ($bucket) { Find-BucketDirectory -Name $bucket -Root } else { $null }",
+        "  $finder = if ($bucketDir) { Join-Path $bucketDir 'scripts\\common\\Find-CommandConflict.ps1' } else { $null }",
+        "  if ($finder -and (Test-Path -LiteralPath $finder)) {",
+        "    $found = @(& $finder -App $app -Command 'esptool', 'espefuse', 'espsecure', 'esp_rfc2217_server' -ShimDir \"$scoopdir\\shims\", \"$globaldir\\shims\")",
+        "    $owners = @($found | Where-Object Kind -eq 'Scoop' | ForEach-Object Owner | Select-Object -Unique)",
+        "    if ($owners) {",
+        "      $list = $owners -join ', '",
+        "      error \"$app conflicts with $list, which owns one or more esptool suite shims. Uninstall the other package first. Scoop has already downloaded and unpacked ${app}: run 'scoop uninstall $app' or install again, which cleans that up.\"",
+        "      break",
+        "    }",
+        "    foreach ($copy in @($found | Where-Object Kind -eq 'Outside')) {",
+        "      $where = $copy.Path -replace [regex]::Escape($env:USERPROFILE), '%USERPROFILE%'",
+        "      warn \"Another $($copy.Command) is on the PATH: $where. Both copies can remain; the first on the PATH answers.\"",
+        "    }",
+        "  }",
+        "}",
+        "# Write a usage launcher before Scoop creates its shortcut.",
+        "$lines = @(",
+        "  '@ECHO OFF',",
+        "  'ECHO esptool - Espressif serial firmware utility.',",
+        "  'ECHO Commands: esptool, espefuse, espsecure, esp_rfc2217_server.',",
+        "  'CALL \"%~dp0esptool.exe\" --help',",
+        "  'ECHO.',",
+        "  'PAUSE',",
+        "  ''",
+        ")",
+        "[IO.File]::WriteAllText(\"$dir\\esptool-help.cmd\", ($lines -join \"`r`n\") + \"`r`n\", [Text.Encoding]::ASCII)"
+    ],
+    "bin": [
+        "esptool.exe",
+        "espefuse.exe",
+        "espsecure.exe",
+        "esp_rfc2217_server.exe"
+    ],
+    "shortcuts": [
+        [
+            "esptool-help.cmd",
+            "esptool"
+        ]
+    ],
     "checkver": "github",
     "autoupdate": {
         "architecture": {
             "64bit": {
                 "url": "https://github.com/espressif/esptool/releases/download/v$version/esptool-v$version-windows-amd64.zip"
             }
+        },
+        "hash": {
+            "mode": "github"
         }
     }
 }

@@ -6,6 +6,7 @@
         "identifier": "MIT",
         "url": "https://github.com/halideworks/gloam/blob/main/LICENSE.txt"
     },
+    "notes": "Settings and calibration profiles live in Scoop's persist folder. %APPDATA%\\Gloam and %LOCALAPPDATA%\\Gloam link to it, except for global installs.",
     "architecture": {
         "64bit": {
             "url": "https://github.com/halideworks/gloam/releases/download/v1.10.0/GloamApp-win-Portable.zip",
@@ -18,6 +19,63 @@
             "Gloam"
         ]
     ],
+    "persist": [
+        "local",
+        "roaming"
+    ],
+    "post_install": [
+        "# Gloam always keeps its data in AppData, so link those folders to persist. Global installs skip this, as their persist folder is shared between users",
+        "$links = @{ \"$env:APPDATA\\Gloam\" = \"$persist_dir\\roaming\"; \"$env:LOCALAPPDATA\\Gloam\" = \"$persist_dir\\local\" }",
+        "foreach ($link in $links.Keys) {",
+        "    $store = $links[$link]",
+        "    $item = Get-Item -LiteralPath $link -Force -ErrorAction SilentlyContinue",
+        "    $hasData = [bool](Get-ChildItem -LiteralPath $link -Force -ErrorAction SilentlyContinue)",
+        "    if ($global) {",
+        "        warn \"Global install: Gloam's data stays in $link.\"",
+        "    } elseif (!$item -and (Test-Path \"$(Split-Path $link)\\HDRGammaController\")) {",
+        "        warn \"Open Gloam once to migrate its old HDRGammaController data. Scoop links $link on the next update.\"",
+        "    } elseif ($item.LinkType) {",
+        "        if ($item.Target -notcontains $store) {",
+        "            warn \"$link already links somewhere else, so Scoop left it alone.\"",
+        "        }",
+        "    } elseif ($hasData -and (Get-ChildItem -LiteralPath $store -Force)) {",
+        "        warn \"Both $link and $store contain data, so Scoop left them alone. Gloam will use $link.\"",
+        "    } else {",
+        "        $moved = $false",
+        "        try {",
+        "            if ($hasData) {",
+        "                [IO.Directory]::Delete($store)",
+        "                [IO.Directory]::Move($link, $store)",
+        "                $moved = $true",
+        "            } elseif ($item) {",
+        "                [IO.Directory]::Delete($link)",
+        "            }",
+        "            New-Item -ItemType Directory -Path (Split-Path $link) -Force -ErrorAction Stop | Out-Null",
+        "            New-Item -ItemType Junction -Path $link -Target $store -ErrorAction Stop | Out-Null",
+        "        } catch {",
+        "            if ($moved) {",
+        "                [IO.Directory]::Move($store, $link)",
+        "            }",
+        "            ensure $store | Out-Null",
+        "            warn \"Couldn't link $link to persist, so Gloam's data stays there: $_\"",
+        "        }",
+        "    }",
+        "}"
+    ],
+    "uninstaller": {
+        "script": [
+            "# Only on scoop uninstall, not on updates. Remove the links to persist, never the data behind them",
+            "if ($cmd -eq 'uninstall') {",
+            "    $links = @{ \"$env:APPDATA\\Gloam\" = \"$persist_dir\\roaming\"; \"$env:LOCALAPPDATA\\Gloam\" = \"$persist_dir\\local\" }",
+            "    foreach ($path in $links.Keys) {",
+            "        $link = Get-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue",
+            "        if ($link.LinkType -and ($link.Target -contains $links[$path])) {",
+            "            [IO.Directory]::Delete($link.FullName)",
+            "        }",
+            "    }",
+            "}"
+        ]
+    },
     "checkver": {
         "github": "https://github.com/halideworks/gloam"
     },

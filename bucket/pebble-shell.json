@@ -1,0 +1,61 @@
+{
+    "$schema": "https://raw.githubusercontent.com/ScoopInstaller/Scoop/master/schema.json",
+    "version": "1.0.4",
+    "description": "Windows 11 desktop shell with a top bar, workspaces, window manager, and unified themes.",
+    "homepage": "https://github.com/anlyetim/pebble-shell",
+    "license": "GPL-3.0-only",
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/anlyetim/pebble-shell/releases/download/v1.0.4/PebbleShellAppSetup.exe",
+            "hash": "8d3c627f518900c25fdcbfad2ad50383caea978edcdde7ef80e2ba602a1246cd"
+        }
+    },
+    "pre_install": [
+        "$setup = Join-Path $dir 'PebbleShellAppSetup.exe'",
+        "if (-not (Test-Path -LiteralPath $setup -PathType Leaf)) { throw 'The official Pebble Shell setup executable is missing.' }",
+        "$runKey = 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run'",
+        "$runProperties = Get-ItemProperty -LiteralPath $runKey -ErrorAction SilentlyContinue",
+        "$autoStart = if ($runProperties) { $runProperties.PSObject.Properties['PebbleShell'].Value } else { $null }",
+        "$setupArgs = @('--install', \"--dir=$dir\", '--no-launch', '--no-look', '--lang=en')",
+        "if ($autoStart) { $setupArgs += '--autostart' }",
+        "& $setup @setupArgs",
+        "$setupSucceeded = $?",
+        "$setupExitCode = $LASTEXITCODE",
+        "if (-not $setupSucceeded -or ($null -ne $setupExitCode -and $setupExitCode -ne 0)) { throw \"Pebble Shell setup failed with exit code $setupExitCode.\" }"
+    ],
+    "pre_uninstall": [
+        "$isScoopUpgrade = $false",
+        "if ($null -ne $version -and $null -ne $Manifest.version) { $isScoopUpgrade = ([string]$version -ne [string]$Manifest.version) -or [bool]$force }",
+        "if ($isScoopUpgrade) {",
+        "    Write-Host 'Scoop upgrade detected; keeping Pebble Shell settings and user data.'",
+        "} else {",
+        "    $setup = Join-Path $dir 'PebbleShellAppSetup.exe'",
+        "    if (-not (Test-Path -LiteralPath $setup -PathType Leaf)) { throw 'The official Pebble Shell setup executable is missing; refusing an incomplete uninstall.' }",
+        "    & $setup --remove --no-look",
+        "    $removeSucceeded = $?",
+        "    $removeExitCode = $LASTEXITCODE",
+        "    if (-not $removeSucceeded -or ($null -ne $removeExitCode -and $removeExitCode -ne 0)) { throw \"Pebble Shell removal failed with exit code $removeExitCode.\" }",
+        "}"
+    ],
+    "notes": [
+        "Nonportable: the official setup installs the five application files under Scoop, creates a Start Menu shortcut and per-user uninstall registration, and grants AppContainer access to the app/data folders.",
+        "Settings and data are stored in %LOCALAPPDATA%\\PebbleShell. Scoop upgrades preserve them and any enabled Start with Windows setting; first install leaves autostart off. Scoop uninstall removes the app and its data."
+    ],
+    "checkver": {
+        "url": "https://github.com/anlyetim/pebble-shell/releases/latest",
+        "regex": "releases/tag/v([\\d.]+)"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/anlyetim/pebble-shell/releases/download/v$version/PebbleShellAppSetup.exe",
+                "hash": {
+                    "mode": "json",
+                    "url": "https://api.github.com/repos/anlyetim/pebble-shell/releases/tags/v$version",
+                    "jsonpath": "$.assets[?(@.name == 'PebbleShellAppSetup.exe')].digest",
+                    "regex": "^sha256:([a-fA-F0-9]{64})$"
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,102 @@
+{
+    "version": "0.4.1",
+    "description": "Unofficial Cloudflare WARP MASQUE client with system VPN, proxy chaining, and per-app routing.",
+    "homepage": "https://github.com/GeorgeXie2333/usque-app",
+    "license": "MIT",
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/GeorgeXie2333/usque-app/releases/download/v0.4.1/usque-v0.4.1-windows-x64-v2.msi#/usque.msi_",
+            "hash": "8179a4f6947a387bd3cbdb9ed185d87087ef280f1ceaf549333276bddf04d2a6"
+        },
+        "arm64": {
+            "url": "https://github.com/GeorgeXie2333/usque-app/releases/download/v0.4.1/usque-v0.4.1-windows-arm64.msi#/usque.msi_",
+            "hash": "42ff429790daefa85250958131c7f13693bab6b32d9cd7699998696d4bd84217"
+        }
+    },
+    "pre_install": [
+        "if (!(is_admin)) { error \"$app requires administrator rights to $cmd\"; break }",
+        "$uninstallKey = 'HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Usque'",
+        "$markerKey = 'HKLM:\\Software\\KiroBucket\\UsqueScoop'",
+        "if ($env:SCOOP -and (Test-Path -LiteralPath (Join-Path $env:SCOOP 'apps\\usque\\current'))) { throw 'This package was renamed from usque to usque-np. Run scoop uninstall usque before installing usque-np.' }",
+        "if ((Test-Path -LiteralPath $uninstallKey) -and -not (Test-Path -LiteralPath $markerKey)) { throw 'Usque is already installed outside this Scoop manifest. Uninstall it through Windows Settings before installing this MSI-only package. Do not install over the interactive EXE bundle.' }"
+    ],
+    "installer": {
+        "script": [
+            "$msi = Join-Path $dir 'usque.msi_'",
+            "if (-not (Test-Path -LiteralPath $msi -PathType Leaf)) { throw \"Usque MSI was not found: $msi\" }",
+            "$log = Join-Path $dir 'usque-msi-install.log'",
+            "$process = Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\\msiexec.exe') -ArgumentList @('/i', \"`\"$msi`\"\", '/qn', '/norestart', 'REBOOT=ReallySuppress', '/L*V', \"`\"$log`\"\") -Wait -PassThru -ErrorAction Stop",
+            "if ($process.ExitCode -notin @(0, 3010)) { throw \"Usque MSI installation failed with exit code $($process.ExitCode). Log: $log\" }",
+            "$uninstallKey = 'HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Usque'",
+            "$entry = Get-ItemProperty -LiteralPath $uninstallKey -ErrorAction Stop",
+            "if ([string]$entry.DisplayVersion -ne [string]$version) { throw \"Installed Usque version '$($entry.DisplayVersion)' does not match manifest version '$version'. Log: $log\" }",
+            "$expectedRoot = [System.IO.Path]::GetFullPath((Join-Path $env:ProgramFiles 'Usque')).TrimEnd('\\')",
+            "$actualRoot = [System.IO.Path]::GetFullPath([string]$entry.InstallLocation).TrimEnd('\\')",
+            "if (-not [string]::Equals($actualRoot, $expectedRoot, [System.StringComparison]::OrdinalIgnoreCase)) { throw \"Usque must remain under protected Program Files. Expected '$expectedRoot', found '$actualRoot'.\" }",
+            "foreach ($name in @('usque.exe', 'usque-engine.exe', 'usque-agent.exe', 'usque-uninstall.exe')) { $path = Join-Path $actualRoot $name; if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw \"Usque installation is incomplete; missing '$path'. MSI log: $log\" } }",
+            "$service = Get-CimInstance -ClassName Win32_Service -Filter \"Name='UsqueAgent'\"",
+            "if (-not $service) { throw \"UsqueAgent service was not registered. MSI log: $log\" }",
+            "$agentPath = Join-Path $actualRoot 'usque-agent.exe'",
+            "if ($service.PathName -notmatch [regex]::Escape($agentPath)) { throw \"UsqueAgent does not run from the protected Usque install directory: $($service.PathName)\" }",
+            "$markerKey = 'HKLM:\\Software\\KiroBucket\\UsqueScoop'",
+            "New-Item -Path $markerKey -Force | Out-Null",
+            "New-ItemProperty -LiteralPath $markerKey -Name 'InstalledVersion' -Value ([string]$version) -PropertyType String -Force | Out-Null",
+            "New-ItemProperty -LiteralPath $markerKey -Name 'InstallLocation' -Value $actualRoot -PropertyType String -Force | Out-Null"
+        ]
+    },
+    "pre_uninstall": "if (!(is_admin)) { error \"$app requires administrator rights to $cmd\"; break }",
+    "uninstaller": {
+        "script": [
+            "$markerKey = 'HKLM:\\Software\\KiroBucket\\UsqueScoop'",
+            "if (-not (Test-Path -LiteralPath $markerKey)) { throw 'The KiroBucket ownership marker is missing. Refusing to uninstall an installation that may not be managed by this Scoop manifest.' }",
+            "$marker = Get-ItemProperty -LiteralPath $markerKey -ErrorAction Stop",
+            "$uninstallKey = 'HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Usque'",
+            "if (-not (Test-Path -LiteralPath $uninstallKey)) { Remove-Item -LiteralPath $markerKey -Recurse -Force; return }",
+            "$entry = Get-ItemProperty -LiteralPath $uninstallKey -ErrorAction Stop",
+            "$expectedRoot = [System.IO.Path]::GetFullPath((Join-Path $env:ProgramFiles 'Usque')).TrimEnd('\\')",
+            "$actualRoot = [System.IO.Path]::GetFullPath([string]$entry.InstallLocation).TrimEnd('\\')",
+            "if (-not [string]::Equals($actualRoot, $expectedRoot, [System.StringComparison]::OrdinalIgnoreCase) -or -not [string]::Equals([string]$marker.InstallLocation, $actualRoot, [System.StringComparison]::OrdinalIgnoreCase)) { throw \"Usque install location changed. Expected '$expectedRoot', found '$actualRoot'. Refusing to uninstall.\" }",
+            "$command = [string]$entry.QuietUninstallString",
+            "if ([string]::IsNullOrWhiteSpace($command)) { throw 'Usque QuietUninstallString is missing. Refusing to remove Scoop files while the Windows installation may remain.' }",
+            "$match = [regex]::Match($command, '^\\s*(?:\"(?<quotedExe>[^\"]+\\.exe)\"|(?<plainExe>.+?\\.exe))\\s*(?<args>.*)$', [System.Text.RegularExpressions.RegexOptions]::IgnoreCase)",
+            "if (-not $match.Success) { throw \"Could not parse the registered Usque quiet-uninstall command: $command\" }",
+            "$quietExe = if ($match.Groups['quotedExe'].Success) { $match.Groups['quotedExe'].Value } else { $match.Groups['plainExe'].Value }",
+            "$quietArgs = $match.Groups['args'].Value",
+            "if (-not (Test-Path -LiteralPath $quietExe -PathType Leaf)) { throw \"Registered Usque quiet-uninstall host was not found: $quietExe\" }",
+            "$process = Start-Process -FilePath $quietExe -ArgumentList $quietArgs -Wait -PassThru -ErrorAction Stop",
+            "if ($process.ExitCode -notin @(0, 3010)) { throw \"Usque quiet uninstallation failed with exit code $($process.ExitCode).\" }",
+            "for ($attempt = 0; $attempt -lt 30; $attempt++) { if (-not (Get-Service -Name 'UsqueAgent' -ErrorAction SilentlyContinue)) { break }; Start-Sleep -Seconds 1 }",
+            "if (Get-Service -Name 'UsqueAgent' -ErrorAction SilentlyContinue) { throw 'UsqueAgent service remains registered after the official quiet-uninstall command.' }",
+            "if (Test-Path -LiteralPath $uninstallKey) { throw 'Usque remains registered after the official quiet-uninstall command.' }",
+            "Remove-Item -LiteralPath $markerKey -Recurse -Force"
+        ]
+    },
+    "checkver": {
+        "url": "https://api.github.com/repos/GeorgeXie2333/usque-app/releases/latest",
+        "jsonpath": "$.tag_name",
+        "regex": "^v(?<version>[\\d.]+)$"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/GeorgeXie2333/usque-app/releases/download/v$version/usque-v$version-windows-x64-v2.msi#/usque.msi_",
+                "hash": {
+                    "mode": "json",
+                    "url": "https://api.github.com/repos/GeorgeXie2333/usque-app/releases/tags/v$version",
+                    "jsonpath": "$.assets[?(@.name == 'usque-v$version-windows-x64-v2.msi')].digest",
+                    "regex": "^sha256:([a-fA-F0-9]{64})$"
+                }
+            },
+            "arm64": {
+                "url": "https://github.com/GeorgeXie2333/usque-app/releases/download/v$version/usque-v$version-windows-arm64.msi#/usque.msi_",
+                "hash": {
+                    "mode": "json",
+                    "url": "https://api.github.com/repos/GeorgeXie2333/usque-app/releases/tags/v$version",
+                    "jsonpath": "$.assets[?(@.name == 'usque-v$version-windows-arm64.msi')].digest",
+                    "regex": "^sha256:([a-fA-F0-9]{64})$"
+                }
+            }
+        }
+    },
+    "notes": "Nonportable, administrator-only MSI deployment. The official EXE setup is interactive; this manifest uses the upstream MSI-only deployment path and keeps the UsqueAgent service binaries under protected Program Files. Do not install over an existing Usque EXE-bundle or externally managed MSI installation; uninstall it through Windows Settings first. Windows x64 uses the upstream x64-v2 build. This manifest was renamed from usque to usque-np; existing users must run 'scoop uninstall usque' before installing 'usque-np'."
+}

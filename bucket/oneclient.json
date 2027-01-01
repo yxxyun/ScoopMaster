@@ -1,24 +1,30 @@
 {
     "version": "2.16.1",
-    "description": "An open-source Minecraft client with one-click modpacks and pre-configured mods.",
+    "description": "Open source Minecraft launcher and client from Polyfrost with curated performance and quality-of-life mods.",
     "homepage": "https://polyfrost.org/projects/oneclient",
-    "license": "GPL-3.0-only",
-    "suggest": {
-        "JDK": "java/microsoft-jdk"
+    "license": {
+        "identifier": "GPL-3.0-only",
+        "url": "https://github.com/Polyfrost/OneLauncher/blob/main/LICENSE"
     },
+    "notes": [
+        "Settings, accounts and game data live in Scoop's persist folder. %APPDATA%\\Polyfrost\\OneClient links to it, except for global installs.",
+        "'scoop uninstall -p oneclient' deletes that folder too, including your worlds and logins.",
+        "OneClient's own updater is turned off (via ONECLIENT_DISABLE_AUTOUPDATE). Update with 'scoop update oneclient'."
+    ],
     "architecture": {
         "64bit": {
-            "url": "https://github.com/Polyfrost/OneLauncher/releases/download/oneclient-2.16.1/OneClient_2.16.1_windows_x86_64.exe#/dl.7z_",
+            "url": "https://github.com/Polyfrost/OneLauncher/releases/download/oneclient-2.16.1/OneClient_2.16.1_windows_x86_64.exe#/dl.7z",
             "hash": "4a4a8f0e17f3eb9774a83a0c512f8d2e1bc02466b2f2605886bc7a62aa40335b"
         },
         "arm64": {
-            "url": "https://github.com/Polyfrost/OneLauncher/releases/download/oneclient-2.16.1/OneClient_2.16.1_windows_aarch64.exe#/dl.7z_",
+            "url": "https://github.com/Polyfrost/OneLauncher/releases/download/oneclient-2.16.1/OneClient_2.16.1_windows_aarch64.exe#/dl.7z",
             "hash": "2a89edc16f59bbf2a653c68a4ef16f419d9834f5b24d6b639f5f58de5bd0b7e7"
         }
     },
-    "pre_install": "Expand-7zipArchive \"$dir\\dl.7z_\" -Switches '-x!$* -x!uninstall.exe.nsis' -Removal",
+    "bin": "oneclient_app.exe",
     "env_set": {
-        "ONECLIENT_DISABLE_AUTOUPDATE": "1"
+        "ONECLIENT_DISABLE_AUTOUPDATE": "1",
+        "ONECLIENT_LAUNCHER_EXE": "$dir\\oneclient_app.exe"
     },
     "shortcuts": [
         [
@@ -26,17 +32,72 @@
             "OneClient"
         ]
     ],
+    "persist": "data",
+    "post_install": [
+        "Remove-Item -Path \"$dir\\`$PLUGINSDIR\", \"$dir\\uninstall.exe*\" -Recurse -Force -ErrorAction SilentlyContinue",
+        "# OneClient always keeps its settings in %APPDATA%, so link that folder to persist. Global installs skip this, as their persist folder is shared between users",
+        "$link = \"$env:APPDATA\\Polyfrost\\OneClient\"",
+        "$store = \"$persist_dir\\data\"",
+        "$item = Get-Item -LiteralPath $link -Force -ErrorAction SilentlyContinue",
+        "$hasData = [bool](Get-ChildItem -LiteralPath $link -Force -ErrorAction SilentlyContinue)",
+        "if ($global) {",
+        "    warn \"Global install: OneClient's data stays in $link.\"",
+        "} elseif ($item.LinkType) {",
+        "    if ($item.Target -notcontains $store) {",
+        "        warn \"$link already links somewhere else, so Scoop left it alone.\"",
+        "    }",
+        "} elseif ($hasData -and (Get-ChildItem -LiteralPath $store -Force)) {",
+        "    warn \"Both $link and $store contain data, so Scoop left them alone. OneClient will use $link.\"",
+        "} else {",
+        "    $moved = $false",
+        "    try {",
+        "        if ($hasData) {",
+        "            [IO.Directory]::Delete($store)",
+        "            [IO.Directory]::Move($link, $store)",
+        "            $moved = $true",
+        "        } elseif ($item) {",
+        "            [IO.Directory]::Delete($link)",
+        "        }",
+        "        New-Item -ItemType Directory -Path (Split-Path $link) -Force -ErrorAction Stop | Out-Null",
+        "        New-Item -ItemType Junction -Path $link -Target $store -ErrorAction Stop | Out-Null",
+        "    } catch {",
+        "        if ($moved) {",
+        "            [IO.Directory]::Move($store, $link)",
+        "        }",
+        "        ensure $store | Out-Null",
+        "        warn \"Couldn't link $link to persist, so OneClient's data stays there: $_\"",
+        "    }",
+        "}"
+    ],
+    "uninstaller": {
+        "script": [
+            "# Only on scoop uninstall, not on updates",
+            "if ($cmd -eq 'uninstall') {",
+            "    # Remove the link to persist, never the data behind it",
+            "    $link = Get-Item -LiteralPath \"$env:APPDATA\\Polyfrost\\OneClient\" -Force -ErrorAction SilentlyContinue",
+            "    if ($link.LinkType -and ($link.Target -contains \"$persist_dir\\data\")) {",
+            "        [IO.Directory]::Delete($link.FullName)",
+            "    }",
+            "    # OneClient registers oneclient:// links on launch, so drop that if it points at this install",
+            "    $key = 'HKCU:\\Software\\Classes\\oneclient'",
+            "    $command = (Get-ItemProperty -LiteralPath \"$key\\shell\\open\\command\" -ErrorAction SilentlyContinue).'(default)'",
+            "    if ($command -like \"*$(Split-Path $dir)\\*\") {",
+            "        Remove-Item -LiteralPath $key -Recurse -Force",
+            "    }",
+            "}"
+        ]
+    },
     "checkver": {
-        "github": "https://github.com/Polyfrost/OneLauncher",
-        "regex": "oneclient-([\\d.]+)"
+        "url": "https://github.com/Polyfrost/OneLauncher/releases/latest/download/latest.json",
+        "jsonpath": "$.version"
     },
     "autoupdate": {
         "architecture": {
             "64bit": {
-                "url": "https://github.com/Polyfrost/OneLauncher/releases/download/oneclient-$version/OneClient_$version_windows_x86_64.exe#/dl.7z_"
+                "url": "https://github.com/Polyfrost/OneLauncher/releases/download/oneclient-$version/OneClient_$version_windows_x86_64.exe#/dl.7z"
             },
             "arm64": {
-                "url": "https://github.com/Polyfrost/OneLauncher/releases/download/oneclient-$version/OneClient_$version_windows_aarch64.exe#/dl.7z_"
+                "url": "https://github.com/Polyfrost/OneLauncher/releases/download/oneclient-$version/OneClient_$version_windows_aarch64.exe#/dl.7z"
             }
         }
     }

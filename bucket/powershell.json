@@ -1,109 +1,38 @@
 {
-    "version": "7.7.1",
-    "description": "PowerShell 7: cross-platform shell and scripting language on .NET, side by side with Windows PowerShell 5.1. Command: pwsh.",
     "homepage": "https://github.com/PowerShell/PowerShell",
-    "license": {
-        "identifier": "MIT",
-        "url": "https://github.com/PowerShell/PowerShell/blob/HEAD/LICENSE.txt"
-    },
-    "notes": [
-        "Command: pwsh. Scoop Apps: PowerShell 7.",
-        "Windows Terminal gets a 'PowerShell 7 (Scoop)' profile (a settings fragment; removed on uninstall).",
-        "Scoop itself may run in pwsh: update this package from Windows PowerShell or cmd, with no pwsh window open:",
-        "  powershell.exe -NoProfile -Command \"scoop update PowerShell\"",
-        "",
-        "Your own profile ($PROFILE) is in Documents\\PowerShell and modules from Install-PSResource in Documents\\PowerShell\\Modules:",
-        "outside Scoop, they survive updates. The all-users profiles next to pwsh.exe (profile.ps1,",
-        "Microsoft.PowerShell_profile.ps1) are persisted."
-    ],
+    "description": "PowerShell, the cross-platform task automation and configuration management framework/tool.",
+    "version": "7.7.1",
+    "license": "MIT",
     "architecture": {
         "64bit": {
             "url": "https://github.com/PowerShell/PowerShell/releases/download/v7.7.1/PowerShell-7.7.1-win-x64.zip",
             "hash": "8f4c3878c8da9a5a599c23294fd585ab3c4269a4ec140cf18b7904cdca132a48"
-        },
-        "32bit": {
-            "url": "https://github.com/PowerShell/PowerShell/releases/download/v7.7.1/PowerShell-7.7.1-win-x86.zip",
-            "hash": "d97b3dec79b63bfb5f6bd31f6ee9cf03d4dd8fa5ad1ee352be4e4b8d8dc48cd7"
         },
         "arm64": {
             "url": "https://github.com/PowerShell/PowerShell/releases/download/v7.7.1/PowerShell-7.7.1-win-arm64.zip",
             "hash": "b0717912547d5ec7c1cf02ab61543fe1034ac6d1e91a4bba96d317cab5b9fe42"
         }
     },
-    "pre_install": [
-        "# A running pwsh from this package (also the one running Scoop now) locks its files: Scoop cannot replace them.",
-        "$running = Get-Process -Name pwsh -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith((Split-Path -Parent $dir) + '\\', [StringComparison]::OrdinalIgnoreCase) }",
-        "if ($running -and $cmd -eq 'update') { error \"Close every 'PowerShell 7' window from this package first (pid $(@($running.Id) -join ', ')); then update from Windows PowerShell or cmd: powershell.exe -NoProfile -Command `\"scoop update $app`\"\"; break }",
-        "# The all-users profiles are persisted; Scoop would create a folder for a missing one, so create empty files.",
-        "foreach ($file in 'profile.ps1', 'Microsoft.PowerShell_profile.ps1') {",
-        "  if (!(Test-Path -LiteralPath \"$persist_dir\\$file\")) { New-Item -Path \"$dir\\$file\" -ItemType File -Force | Out-Null }",
-        "}",
-        "# Other copies of the same commands (scripts/common/Find-CommandConflict.ps1): another Scoop app with the same shims",
-        "# stops a fresh install, since installing or removing either one breaks the other; a copy installed without",
-        "# Scoop only gets a warning: both work, and whichever comes first on the PATH answers.",
-        "if ($cmd -eq 'install') {",
-        "  $bucketDir = if ($bucket) { Find-BucketDirectory -Name $bucket -Root } else { $null }",
-        "  $finder = if ($bucketDir) { Join-Path $bucketDir 'scripts\\common\\Find-CommandConflict.ps1' } else { $null }",
-        "  if ($finder -and (Test-Path -LiteralPath $finder)) {",
-        "    $found = @(& $finder -App $app -Command 'pwsh' -ShimDir \"$scoopdir\\shims\", \"$globaldir\\shims\")",
-        "    $owners = @($found | Where-Object Kind -eq 'Scoop' | ForEach-Object Owner | Select-Object -Unique)",
-        "    if ($owners) {",
-        "      $list = $owners -join ', '",
-        "      error \"$app conflicts with $list, which is installed and owns the same commands (pwsh). Run 'scoop uninstall $list' first. Scoop has already downloaded and unpacked ${app}: run 'scoop uninstall $app' or simply install again, which cleans that up.\"",
-        "      break",
-        "    }",
-        "    foreach ($copy in @($found | Where-Object Kind -eq 'Outside')) {",
-        "      $where = $copy.Path -replace [regex]::Escape($env:USERPROFILE), '%USERPROFILE%'",
-        "      warn \"Another $($copy.Command) is on the PATH, installed without Scoop: $where. Both work; whichever comes first on the PATH answers '$($copy.Command)'. Remove that copy if you want this one to answer.\"",
-        "    }",
-        "  }",
-        "}",
-        "# Windows Terminal finds Scoop's pwsh only as %USERPROFILE%\\scoop\\shims\\pwsh.exe and often misses it (global installs,",
-        "# a custom SCOOP folder, an older profile for the same GUID). A fragment gives it a profile of its own, pointing at",
-        "# 'current' so it survives updates; uninstall removes it. Fragments are read by every Windows Terminal, portable ones too.",
-        "$fragmentRoot = if ($global) { $env:ProgramData } else { $env:LOCALAPPDATA }",
-        "$fragmentDir = Join-Path $fragmentRoot 'Microsoft\\Windows Terminal\\Fragments\\Scoop PowerShell'",
-        "$pwsh = (Split-Path -Parent $dir) + '\\current\\pwsh.exe'",
-        "$wtProfile = [ordered]@{ guid = '{3da70c61-f77f-5627-ace3-bdef50cbadd7}'; name = 'PowerShell 7 (Scoop)'; commandline = \"`\"$pwsh`\"\"; icon = 'ms-appx:///ProfileIcons/pwsh.png'; startingDirectory = '%USERPROFILE%' }",
-        "New-Item -Path $fragmentDir -ItemType Directory -Force | Out-Null",
-        "[IO.File]::WriteAllText((Join-Path $fragmentDir 'pwsh.json'), (@{ profiles = @($wtProfile) } | ConvertTo-Json -Depth 4), (New-Object Text.UTF8Encoding $false))"
-    ],
-    "uninstaller": {
-        "script": [
-            "if ($cmd -ne 'uninstall') { return }",
-            "$fragmentRoot = if ($global) { $env:ProgramData } else { $env:LOCALAPPDATA }",
-            "Remove-Item -LiteralPath (Join-Path $fragmentRoot 'Microsoft\\Windows Terminal\\Fragments\\Scoop PowerShell') -Recurse -Force -ErrorAction SilentlyContinue"
-        ]
-    },
     "bin": "pwsh.exe",
     "shortcuts": [
         [
             "pwsh.exe",
-            "PowerShell 7",
-            "-WorkingDirectory ~"
+            "PowerShell"
         ]
     ],
-    "persist": [
-        "profile.ps1",
-        "Microsoft.PowerShell_profile.ps1"
-    ],
-    "checkver": {
-        "github": "https://github.com/PowerShell/PowerShell"
-    },
+    "checkver": "github",
     "autoupdate": {
         "architecture": {
             "64bit": {
                 "url": "https://github.com/PowerShell/PowerShell/releases/download/v$version/PowerShell-$version-win-x64.zip"
-            },
-            "32bit": {
-                "url": "https://github.com/PowerShell/PowerShell/releases/download/v$version/PowerShell-$version-win-x86.zip"
             },
             "arm64": {
                 "url": "https://github.com/PowerShell/PowerShell/releases/download/v$version/PowerShell-$version-win-arm64.zip"
             }
         },
         "hash": {
-            "url": "$baseurl/hashes.sha256"
+            "url": "https://github.com/PowerShell/PowerShell/releases/tag/v$version/",
+            "find": "$basename\\s*<ul>\\s*<li>([A-Fa-f\\d]{64})"
         }
     }
 }

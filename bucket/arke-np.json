@@ -1,57 +1,52 @@
 {
-  "version": "0.15.2",
-  "description": "A fast file explorer for Windows (extracted from the official setup).",
-  "homepage": "https://github.com/Koimsurai/Arke",
-  "license": "AGPL-3.0-only",
-  "architecture": {
-    "64bit": {
-      "url": "https://github.com/Koimsurai/Arke/releases/download/v0.15.2/arke-0.15.2-setup.exe",
-      "hash": "af1708f226daebd5bdeb49d2461a3248c8469c949c87033ee49ff633c151c7d0"
-    },
-    "arm64": {
-      "url": "https://github.com/Koimsurai/Arke/releases/download/v0.15.2/arke-0.15.2-arm64-setup.exe",
-      "hash": "cacece690b2c03a92dc5ef9f841df7cab121b2602a642b56d1e45fc912f4ac1f"
-    }
-  },
-  "innosetup": true,
-  "bin": [
-    [
-      "arke.exe",
-      "arke"
-    ]
-  ],
-  "shortcuts": [
-    [
-      "arke.exe",
-      "Arke"
-    ]
-  ],
-  "pre_uninstall": [
-    "if ($cmd -eq 'uninstall') {",
-    "    $arkeArgs = @('--uninstall', '--quiet')",
-    "    $scope = if ($global) { ' --global' } else { '' }",
-    "    $retry = \"scoop uninstall arke-np$scope\"",
-    "    if ($purge) { $retry += ' --purge' } else { $arkeArgs += '--keep-settings' }",
-    "    $arke = Start-Process \"$dir\\arke.exe\" -ArgumentList $arkeArgs -Wait -PassThru",
-    "    if ($arke.ExitCode -ne 0) {",
-    "        warn 'Arke could not undo everything it set up (for example the search service, if its administrator prompt was declined).'",
-    "        warn \"To finish, run 'scoop install arke-np$scope', then '$retry' again.\"",
-    "    }",
-    "}"
-  ],
-  "notes": "Arke keeps settings in %APPDATA%\\Arke, shared with the portable package. Use either arke or arke-np.",
-  "checkver": "github",
-  "autoupdate": {
+    "version": "0.15.2",
+    "description": "GPU-rendered file explorer for Windows written in Rust.",
+    "homepage": "https://github.com/Koimsurai/Arke",
+    "license": "AGPL-3.0-only",
+    "notes": "Use -g for an all-users installation. Uninstall with -p to request removal of the current user's settings.",
     "architecture": {
-      "64bit": {
-        "url": "https://github.com/Koimsurai/Arke/releases/download/v$version/arke-$version-setup.exe"
-      },
-      "arm64": {
-        "url": "https://github.com/Koimsurai/Arke/releases/download/v$version/arke-$version-arm64-setup.exe"
-      }
+        "64bit": {
+            "url": "https://github.com/Koimsurai/Arke/releases/download/v0.15.2/arke-0.15.2-setup.exe",
+            "hash": "af1708f226daebd5bdeb49d2461a3248c8469c949c87033ee49ff633c151c7d0"
+        },
+        "arm64": {
+            "url": "https://github.com/Koimsurai/Arke/releases/download/v0.15.2/arke-0.15.2-arm64-setup.exe",
+            "hash": "cacece690b2c03a92dc5ef9f841df7cab121b2602a642b56d1e45fc912f4ac1f"
+        }
     },
-    "hash": {
-      "url": "$url.sha256"
+    "pre_install": [
+        "$scope = if ($global) { '/ALLUSERS' } else { '/CURRENTUSER' }",
+        "$manifest.installer.args += $scope"
+    ],
+    "installer": {
+        "args": [
+            "/VERYSILENT",
+            "/SUPPRESSMSGBOXES",
+            "/NORESTART"
+        ]
+    },
+    "uninstaller": {
+        "script": [
+            "if ($cmd -eq 'uninstall') {",
+            "    $root = if ($global) { 'HKLM:' } else { 'HKCU:' }",
+            "    $key = Join-Path $root 'Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\{3593FF9D-559F-4CAF-98F5-21A310C846D4}_is1'",
+            "    $uninstallExe = (Get-ItemProperty -LiteralPath $key -ErrorAction SilentlyContinue).UninstallString",
+            "    if ($uninstallExe) {",
+            "        $settings = if ($purge) { '/REMOVESETTINGS' } else { '/KEEPSETTINGS' }",
+            "        Start-Process -FilePath $uninstallExe.Trim('\"') -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', $settings -Wait",
+            "    }",
+            "}"
+        ]
+    },
+    "checkver": "github",
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/Koimsurai/Arke/releases/download/v$version/arke-$version-setup.exe"
+            },
+            "arm64": {
+                "url": "https://github.com/Koimsurai/Arke/releases/download/v$version/arke-$version-arm64-setup.exe"
+            }
+        }
     }
-  }
 }

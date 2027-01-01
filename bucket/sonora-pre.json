@@ -1,19 +1,20 @@
 {
-    "version": "0.55.2-nightly.20261231",
+    "version": "0.55.2-nightly.20270101",
     "description": "Native music streaming client for Spotify, Apple Music, YouTube Music, Tidal, Deezer, Subsonic and local files. Tracks the nightly pre-release.",
     "homepage": "https://sonorahq.org",
     "license": {
         "identifier": "GPL-3.0-or-later",
         "url": "https://github.com/sonorahq/sonora/blob/main/COPYING"
     },
+    "notes": "Settings, downloads and cache live in Scoop's persist folder. %APPDATA%\\sonora and %LOCALAPPDATA%\\sonora link to it, except for global installs.",
     "architecture": {
         "64bit": {
             "url": "https://github.com/sonorahq/sonora/releases/download/nightly-build/sonora-nightly-x86_64-pc-windows-msvc.exe#/sonora.exe",
-            "hash": "a809f6ca3ce71496ace672eb27c15aa9609c0697b24d7a6cb21afbc3a7b705a5"
+            "hash": "9c0844140f91cc591d1f6c1132207ae2a199e6f03f353596f88a905b169b1ce9"
         },
         "arm64": {
             "url": "https://github.com/sonorahq/sonora/releases/download/nightly-build/sonora-nightly-aarch64-pc-windows-msvc.exe#/sonora.exe",
-            "hash": "92bef4f3f1dd41b1757b1ecfdc038dea26351490d33cf1f2861705df1ea994c4"
+            "hash": "d6150eca67e251b92e42815a2ea45f5acfe74b412dc762f0eec803b7d460970b"
         }
     },
     "bin": "sonora.exe",
@@ -23,6 +24,61 @@
             "Sonora"
         ]
     ],
+    "persist": [
+        "local",
+        "roaming"
+    ],
+    "post_install": [
+        "# Sonora always keeps its data in AppData, so link those folders to persist. Global installs skip this, as their persist folder is shared between users",
+        "$links = @{ \"$env:APPDATA\\sonora\" = \"$persist_dir\\roaming\"; \"$env:LOCALAPPDATA\\sonora\" = \"$persist_dir\\local\" }",
+        "foreach ($link in $links.Keys) {",
+        "    $store = $links[$link]",
+        "    $item = Get-Item -LiteralPath $link -Force -ErrorAction SilentlyContinue",
+        "    $hasData = [bool](Get-ChildItem -LiteralPath $link -Force -ErrorAction SilentlyContinue)",
+        "    if ($global) {",
+        "        warn \"Global install: Sonora's data stays in $link.\"",
+        "    } elseif ($item.LinkType) {",
+        "        if ($item.Target -notcontains $store) {",
+        "            warn \"$link already links somewhere else, so Scoop left it alone.\"",
+        "        }",
+        "    } elseif ($hasData -and (Get-ChildItem -LiteralPath $store -Force)) {",
+        "        warn \"Both $link and $store contain data, so Scoop left them alone. Sonora will use $link.\"",
+        "    } else {",
+        "        $moved = $false",
+        "        try {",
+        "            if ($hasData) {",
+        "                [IO.Directory]::Delete($store)",
+        "                [IO.Directory]::Move($link, $store)",
+        "                $moved = $true",
+        "            } elseif ($item) {",
+        "                [IO.Directory]::Delete($link)",
+        "            }",
+        "            New-Item -ItemType Directory -Path (Split-Path $link) -Force -ErrorAction Stop | Out-Null",
+        "            New-Item -ItemType Junction -Path $link -Target $store -ErrorAction Stop | Out-Null",
+        "        } catch {",
+        "            if ($moved) {",
+        "                [IO.Directory]::Move($store, $link)",
+        "            }",
+        "            ensure $store | Out-Null",
+        "            warn \"Couldn't link $link to persist, so Sonora's data stays there: $_\"",
+        "        }",
+        "    }",
+        "}"
+    ],
+    "uninstaller": {
+        "script": [
+            "# Only on scoop uninstall, not on updates. Remove the links to persist, never the data behind them",
+            "if ($cmd -eq 'uninstall') {",
+            "    $links = @{ \"$env:APPDATA\\sonora\" = \"$persist_dir\\roaming\"; \"$env:LOCALAPPDATA\\sonora\" = \"$persist_dir\\local\" }",
+            "    foreach ($path in $links.Keys) {",
+            "        $link = Get-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue",
+            "        if ($link.LinkType -and ($link.Target -contains $links[$path])) {",
+            "            [IO.Directory]::Delete($link.FullName)",
+            "        }",
+            "    }",
+            "}"
+        ]
+    },
     "checkver": {
         "url": "https://api.github.com/repos/sonorahq/sonora/releases/tags/nightly-build",
         "jsonpath": "$.name",

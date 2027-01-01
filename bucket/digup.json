@@ -1,31 +1,47 @@
 {
+    "##": "Installer Type: NSIS; extracts the application payload without running the vendor installer.",
     "version": "0.7.0-beta.3",
-    "description": "DigUp —— 端侧多模态 AI 语义搜索（EmbeddingGemma 2，搜图/视频帧/录音/PDF/代码，MIT）",
+    "description": "Local semantic search for files by their contents, including documents, images, audio, video, and code.",
     "homepage": "https://github.com/ARahim3/DigUp",
-    "license": {
-        "identifier": "MIT",
-        "url": "https://github.com/ARahim3/DigUp/blob/main/LICENSE"
-    },
-    "notes": [
-        "Windows / Linux 版目前仅随 v0.7.0-beta 系列发布，最新正式版 v0.6.2 只有 macOS dmg",
-        "上游仅提供 WiX x64 setup.exe 安装器，本清单只下载并校验安装器，不自动执行；需用户手动运行安装",
-        "首次索引会在本机下载 EmbeddingGemma 2 模型"
-    ],
+    "license": "MIT",
     "architecture": {
         "64bit": {
-            "url": "https://github.com/ARahim3/DigUp/releases/download/v0.7.0-beta.3/DigUp_0.7.0-beta.3_x64-setup.exe",
-            "hash": "013ee9bdc08eb1256cb1b49b0ec11549ae7929f07536e18fbc14fe46d6059fe1"
+            "url": "https://github.com/ARahim3/DigUp/releases/download/v0.7.0-beta.3/DigUp_0.7.0-beta.3_x64-setup.exe#/dl.7z",
+            "hash": "013ee9bdc08eb1256cb1b49b0ec11549ae7929f07536e18fbc14fe46d6059fe1",
+            "pre_install": [
+                "$nestedArchive = Join-Path $dir '$PLUGINSDIR\\app-64.7z'",
+                "if (Test-Path -LiteralPath $nestedArchive -PathType Leaf) { Expand-7zipArchive $nestedArchive $dir }",
+                "if (!(Test-Path -LiteralPath (Join-Path $dir 'DigUp.exe') -PathType Leaf)) { throw 'DigUp.exe was not extracted into the Scoop version directory.' }",
+                "if (!(Test-Path -LiteralPath (Join-Path $dir 'helper\\digup.exe') -PathType Leaf)) { throw 'helper\\digup.exe was not extracted into the Scoop version directory.' }",
+                "Remove-Item -LiteralPath (Join-Path $dir '$PLUGINSDIR') -Force -Recurse -ErrorAction SilentlyContinue",
+                "Remove-Item -Path (Join-Path $dir 'Uninstall*'), (Join-Path $dir 'uninstall*') -Force -Recurse -ErrorAction SilentlyContinue"
+            ]
         }
     },
+    "shortcuts": [
+        [
+            "DigUp.exe",
+            "DigUp"
+        ]
+    ],
     "checkver": {
-        "url": "https://github.com/ARahim3/DigUp/releases.atom",
-        "regex": "releases/tag/v([\\d.]+(?:-beta\\.[\\d.]+)?)"
+        "url": "https://api.github.com/repos/ARahim3/DigUp/releases",
+        "jsonpath": "$[0].tag_name",
+        "regex": "^v(?<version>[0-9]+\\.[0-9]+\\.[0-9]+(?:-beta\\.[0-9]+)?)$"
     },
     "autoupdate": {
         "architecture": {
             "64bit": {
-                "url": "https://github.com/ARahim3/DigUp/releases/download/v$version/DigUp_$version_x64-setup.exe"
+                "url": "https://github.com/ARahim3/DigUp/releases/download/v$version/DigUp_$version_x64-setup.exe#/dl.7z",
+                "hash": {
+                    "url": "https://api.github.com/repos/ARahim3/DigUp/releases/tags/v$version",
+                    "jsonpath": "$.assets[?(@.name == '$basename')].digest"
+                }
             }
         }
-    }
+    },
+    "notes": [
+        "The Windows build is beta and the installer is unsigned.",
+        "The first launch downloads an approximately 865 MB model. The model and index are stored under %LOCALAPPDATA%\\DigUp, outside the Scoop version directory."
+    ]
 }

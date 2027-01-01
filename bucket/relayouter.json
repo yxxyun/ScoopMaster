@@ -1,0 +1,94 @@
+{
+    "version": "0.1.0",
+    "description": "基于 Magpie 的原生桌面客户端，集中管理 AI 模型、账号、用量与本地网关路由",
+    "homepage": "https://github.com/KHWLGH/Relayouter",
+    "license": "MIT",
+    "notes": [
+        "本包使用官方安装版更新归档，默认数据目录为 %APPDATA%\\Relayouter",
+        "默认独立数据目录已通过 Junction 持久化到 Scoop 的 persist\\relayouter\\data；首次启动若检测到 Magpie 数据，应用会要求选择数据目录",
+        "如手动改用共用 Magpie 目录或其它自定义目录，该部分数据不由本包持久化",
+        "主程序为 Relayouter.exe，已注册为命令 relayouter 并创建开始菜单快捷方式",
+        "更新请使用 scoop update relayouter；应用内自动安装默认关闭，请勿启用页面内自动安装或立即更新，以免绕过 Scoop 替换程序文件",
+        "插件网页按需使用 WebView2 Runtime；卸载前请先在应用内恢复已接入客户端的外部配置"
+    ],
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/KHWLGH/Relayouter/releases/download/v0.1.0/Relayouter-0.1.0-windows-amd64.tar.gz",
+            "hash": "eac4b3dca9c0f9f15a73d0f28d7a67ca56187818d233e2acce7fc23582199f89"
+        },
+        "arm64": {
+            "url": "https://github.com/KHWLGH/Relayouter/releases/download/v0.1.0/Relayouter-0.1.0-windows-arm64.tar.gz",
+            "hash": "702897acbc0cb664f0dd8238b401ede102684a5b2c8a7248c1645e440cd876b3"
+        }
+    },
+    "bin": [
+        [
+            "Relayouter.exe",
+            "relayouter"
+        ]
+    ],
+    "shortcuts": [
+        [
+            "Relayouter.exe",
+            "Relayouter"
+        ]
+    ],
+    "post_install": [
+        "$source = Join-Path $env:APPDATA 'Relayouter'",
+        "$target = Join-Path $persist_dir 'data'",
+        "ensure $target",
+        "",
+        "if (Test-Path $source) {",
+        "    $item = Get-Item -LiteralPath $source -Force",
+        "    if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) {",
+        "        Write-Host \"检测到已存在的联接点：$source，跳过创建\"",
+        "        return",
+        "    }",
+        "    if (-not $item.PSIsContainer) {",
+        "        throw \"配置路径已存在且不是目录：$source\"",
+        "    }",
+        "",
+        "    & robocopy $source $target /E /R:1 /W:1 /NFL /NDL /NJH /NJS /NP | Out-Null",
+        "    if ($LASTEXITCODE -gt 7) {",
+        "        Write-Host \"迁移失败，保留原目录：$source\"",
+        "        return",
+        "    }",
+        "",
+        "    $backup = \"$source.backup-$(Get-Date -Format 'yyyyMMdd-HHmmss')\"",
+        "    try {",
+        "        Move-Item -LiteralPath $source -Destination $backup -Force",
+        "        Write-Host \"已备份原配置目录：$backup\"",
+        "    } catch {",
+        "        Write-Host \"无法重命名原目录：$source\"",
+        "        return",
+        "    }",
+        "}",
+        "",
+        "New-Item -Path $source -ItemType Junction -Value $target | Out-Null"
+    ],
+    "post_uninstall": [
+        "$source = Join-Path $env:APPDATA 'Relayouter'",
+        "$target = Join-Path $persist_dir 'data'",
+        "if (Test-Path $source) {",
+        "    $item = Get-Item -LiteralPath $source -Force",
+        "    if (($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -and (@($item.Target) -contains $target)) {",
+        "        Remove-Item -LiteralPath $source -Force",
+        "    }",
+        "}"
+    ],
+    "persist": "data",
+    "checkver": "github",
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/KHWLGH/Relayouter/releases/download/v$version/Relayouter-$version-windows-amd64.tar.gz"
+            },
+            "arm64": {
+                "url": "https://github.com/KHWLGH/Relayouter/releases/download/v$version/Relayouter-$version-windows-arm64.tar.gz"
+            }
+        },
+        "hash": {
+            "mode": "download"
+        }
+    }
+}
