@@ -1,0 +1,45 @@
+{
+    "version": "1.003",
+    "##": "Pinned to a google/fonts commit (no upstream release tags in google/fonts; upstream productiontype/Newsreader also has no releases). Family name is 'Newsreader' via typographic family name ID 16.",
+    "description": "Newsreader - optical-size serif typeface by Production Type (variable fonts, upright and italic)",
+    "homepage": "https://github.com/productiontype/Newsreader",
+    "license": "OFL-1.1",
+    "url": [
+        "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/newsreader/Newsreader%5Bopsz%2Cwght%5D.ttf#/Newsreader-VF.ttf",
+        "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/newsreader/Newsreader-Italic%5Bopsz%2Cwght%5D.ttf#/Newsreader-Italic-VF.ttf"
+    ],
+    "hash": [
+        "8a08d13f8a6c0d51be379a60af84f945f65369a67e509ee3c3bdcc421254d7c1",
+        "796668611f80b64d5adf182fde3b6f29ed83b4e7cbec7b96937e84ac01364792"
+    ],
+    "notes": "Variable fonts covering weight 200-800 (including 450 used by pi preset) and optical size 6-72pt.",
+    "installer": {
+        "script": [
+            "$fontInstallDir = if ($global) { \"$env:windir\\Fonts\" } else { \"$env:LOCALAPPDATA\\Microsoft\\Windows\\Fonts\" }",
+            "New-Item $fontInstallDir -ItemType Directory -Force -ErrorAction SilentlyContinue | Out-Null",
+            "if (-not $global) {",
+            "    $acl = Get-Acl $fontInstallDir",
+            "    foreach ($sid in @('S-1-15-2-1', 'S-1-15-2-2')) {",
+            "        $acl.SetAccessRule((New-Object System.Security.AccessControl.FileSystemAccessRule([System.Security.Principal.SecurityIdentifier]::new($sid), 'ReadAndExecute', 'ContainerInherit,ObjectInherit', 'None', 'Allow')))",
+            "    }",
+            "    Set-Acl -Path $fontInstallDir -AclObject $acl",
+            "}",
+            "$registryKey = \"$(if ($global) { 'HKLM' } else { 'HKCU' }):\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Fonts\"",
+            "Get-ChildItem $dir -Filter '*.ttf' | ForEach-Object {",
+            "    $value = if ($global) { $_.Name } else { \"$fontInstallDir\\$($_.Name)\" }",
+            "    New-ItemProperty -Path $registryKey -Name $_.Name.Replace($_.Extension, ' (TrueType)') -Value $value -Force | Out-Null",
+            "    Copy-Item -LiteralPath $_.FullName -Destination $fontInstallDir -Force",
+            "}"
+        ]
+    },
+    "uninstaller": {
+        "script": [
+            "$fontInstallDir = if ($global) { \"$env:windir\\Fonts\" } else { \"$env:LOCALAPPDATA\\Microsoft\\Windows\\Fonts\" }",
+            "$registryKey = \"$(if ($global) { 'HKLM' } else { 'HKCU' }):\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Fonts\"",
+            "Get-ChildItem $dir -Filter '*.ttf' | ForEach-Object {",
+            "    Remove-ItemProperty -Path $registryKey -Name $_.Name.Replace($_.Extension, ' (TrueType)') -Force -ErrorAction SilentlyContinue",
+            "    Remove-Item \"$fontInstallDir\\$($_.Name)\" -Force -ErrorAction SilentlyContinue",
+            "}"
+        ]
+    }
+}

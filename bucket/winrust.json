@@ -1,19 +1,8 @@
 {
-    "##": "Upstream ships one self-contained Rust installer exe (plugin-launcher.exe) with no /DIR option; it installs system-wide components (taskbar/Explorer/Windows Search replacement, SYSTEM scheduled task WinRust-update), not into $dir. Scoop only downloads and exposes the exe; the user must explicitly run it elevated and choose components. Undo with 'WinRust.exe rollback --yes' before scoop uninstall.",
     "version": "0.9.1",
-    "description": "WinRust —— Rust 写的 Windows 外壳替换套件：任务栏、文件管理器、NTFS 秒搜、任务管理器与磁盘清理，单个自包含安装器",
+    "description": "Replace parts of Windows with small Rust programs: taskbar, search, file manager, Task Manager and more",
     "homepage": "https://github.com/HuhDept/WinRust",
-    "license": {
-        "identifier": "MIT",
-        "url": "https://github.com/HuhDept/WinRust/blob/main/LICENSE-MIT"
-    },
-    "notes": [
-        "上游只发单个 34.2MB 自包含安装器 WinRust.exe（内部名 plugin-launcher.exe），无便携版、无 /DIR 参数，不能装进 Scoop 版本目录，故本清单只下载并暴露命令，不自动执行安装",
-        "安装需在管理员终端运行 WinRust.exe install all --yes（默认组件；不含会不可逆删除系统应用的 purge），或先 WinRust.exe install all --dry-run --json 预览；不带参数打开图形界面选择组件",
-        "注意：部分组件会停用 Windows Search、隐藏系统任务栏甚至替换 explorer.exe 作为外壳，并注册以 SYSTEM 运行的 WinRust-update 计划任务；建议先在备用机或虚拟机试用（WinRust.exe try 15），本机未实装",
-        "撤销：管理员终端运行 WinRust.exe rollback --yes 恢复系统组件后再 scoop uninstall winrust；直接 scoop uninstall 只删安装器本体，不会撤销已装组件",
-        "上游另发 manifest.txt / manifest.sig 校验安装器 hash；autoupdate.hash 直接取自 manifest.txt"
-    ],
+    "license": "MIT|Apache-2.0",
     "architecture": {
         "64bit": {
             "url": "https://github.com/HuhDept/WinRust/releases/download/v0.9.1/WinRust.exe",
@@ -21,9 +10,76 @@
         }
     },
     "bin": "WinRust.exe",
+    "shortcuts": [
+        [
+            "winrust.cmd",
+            "WinRust",
+            "",
+            "WinRust.exe"
+        ]
+    ],
+    "notes": [
+        "Upstream ships a self-contained installer with no /DIR flag, so Scoop only downloads and exposes WinRust.exe.",
+        "Start WinRust from its Start Menu shortcut: it links your settings to the persist folder, then opens WinRust.",
+        "Before running 'scoop uninstall winrust', run 'WinRust.exe rollback --yes' as admin to restore Windows components."
+    ],
+    "pre_install": [
+        "$launcher = @'",
+        "@echo off",
+        "setlocal",
+        "for %%I in (\"%~dp0..\\..\\..\\persist\\winrust\") do set \"P=%%~fI\"",
+        "set \"SRC=%APPDATA%\\WinRust\"",
+        "if not exist \"%P%\\User\" mkdir \"%P%\\User\"",
+        "if not exist \"%P%\\Shared\" mkdir \"%P%\\Shared\"",
+        "",
+        "rem Link %APPDATA%\\WinRust to the persist folder, once per PC",
+        "dir /al /b \"%APPDATA%\" 2>nul | findstr /x /i \"WinRust\" >nul && goto sync",
+        "if not exist \"%SRC%\" goto link",
+        "dir /b /a \"%P%\\User\" | findstr . >nul || xcopy \"%SRC%\" \"%P%\\User\" /E /I /H /Y >nul",
+        "ren \"%SRC%\" \"WinRust.bak-%RANDOM%\" || goto fail",
+        ":link",
+        "mklink /J \"%SRC%\" \"%P%\\User\" >nul 2>&1 && goto sync",
+        "mklink /D \"%SRC%\" \"%P%\\User\" >nul 2>&1 && goto sync",
+        "net session >nul 2>&1 && goto fail",
+        "powershell -NoProfile -Command \"Start-Process -Verb RunAs -FilePath '%~f0'\"",
+        "exit /b",
+        "",
+        ":sync",
+        "rem Theme, bar and language files: the newer copy wins, the shared copy wins on first run",
+        "set \"PD=%ProgramData%\\WinRust\"",
+        "if not exist \"%PD%\" goto run",
+        "set \"F=style.txt colors.txt side.txt autohide.txt bar-size.txt icon-size.txt bar-opacity.txt align-left.txt start-left.txt floating.txt themes.txt lang.txt glass.txt glass-screens.txt dock-apps.txt oxid-welcome.txt icons.txt windows-looks.txt tray-all.txt alttab-monitor.txt ui-font.txt corners.txt\"",
+        "set \"OPT=/R:1 /W:1 /NJH /NJS /NFL /NDL /NP\"",
+        "if exist \"%LOCALAPPDATA%\\winrust-synced\" (",
+        "    robocopy \"%PD%\" \"%P%\\Shared\" %F% /XO %OPT% >nul",
+        "    robocopy \"%P%\\Shared\" \"%PD%\" %F% /XO %OPT% >nul",
+        ") else (",
+        "    robocopy \"%P%\\Shared\" \"%PD%\" %F% %OPT% >nul",
+        "    robocopy \"%PD%\" \"%P%\\Shared\" %F% /XO %OPT% >nul",
+        "    echo ok>\"%LOCALAPPDATA%\\winrust-synced\"",
+        ")",
+        "",
+        ":run",
+        "start \"\" \"%~dp0WinRust.exe\"",
+        "exit /b",
+        "",
+        ":fail",
+        "echo Could not link the WinRust settings. Close all WinRust programs and run the shortcut again.",
+        "pause",
+        "exit /b 1",
+        "'@",
+        "Set-Content -Path \"$dir\\winrust.cmd\" -Value $launcher -Encoding Ascii"
+    ],
+    "uninstaller": {
+        "script": [
+            "if ($cmd -eq 'uninstall') {",
+            "    $item = Get-Item -LiteralPath \"$env:APPDATA\\WinRust\" -Force -ErrorAction SilentlyContinue",
+            "    if ($item -and $item.LinkType) { $item.Delete() }",
+            "}"
+        ]
+    },
     "checkver": {
-        "url": "https://github.com/HuhDept/WinRust/releases.atom",
-        "regex": "releases/tag/v([\\d.]+)\""
+        "github": "https://github.com/HuhDept/WinRust"
     },
     "autoupdate": {
         "architecture": {
@@ -32,8 +88,8 @@
             }
         },
         "hash": {
-            "url": "https://github.com/HuhDept/WinRust/releases/download/v$version/manifest.txt",
-            "regex": "([0-9a-f]{64}) WinRust\\.exe"
+            "url": "$baseurl/manifest.txt",
+            "regex": "$sha256\\s+WinRust\\.exe"
         }
     }
 }

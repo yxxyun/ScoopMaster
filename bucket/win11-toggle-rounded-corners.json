@@ -1,13 +1,112 @@
 {
     "version": "1.4",
-    "description": "A simple utility to disable window rounded corners on Windows 11.",
-    "homepage": "https://github.com/oberrich/win11-toggle-rounded-corners",
-    "license": "MIT",
-    "url": "https://github.com/oberrich/win11-toggle-rounded-corners/releases/download/v1.4/win11-toggle-rounded-corners.exe",
+    "description": "Disables (or shrinks) rounded window corners on Windows 11 by patching dwm.exe in memory; re-applied at every logon by a scheduled task.",
+    "homepage": "https://github.com/rich-ayr/win11-toggle-rounded-corners",
+    "license": {
+        "identifier": "MIT",
+        "url": "https://github.com/rich-ayr/win11-toggle-rounded-corners/blob/HEAD/LICENSE"
+    },
+    "notes": [
+        "Windows 11 on x64 only. Some antivirus or EDR products block access to dwm.exe.",
+        "",
+        "The patch lives in the memory of dwm.exe and is lost when dwm.exe restarts (logoff, reboot, crash), so install",
+        "registers the scheduled task 'gesu Win11-Toggle-Rounded-Corners', which runs it with --disable (square corners)",
+        "at every logon of the user who installed it, and runs it once right away. Creating the task needs administrator",
+        "rights: without them, install shows one UAC prompt. Updates leave the task as it is.",
+        "",
+        "'win11-toggle-rounded-corners' or the shortcut in Scoop Apps toggles by hand (asks for admin rights itself);",
+        "--disable, --small and --enable set a mode. Square-Corners.cmd, Small-Corners.cmd and Round-Corners.cmd next to the exe",
+        "(%USERPROFILE%\\scoop\\apps\\Win11-Toggle-Rounded-Corners\\current) do the same with a double click.",
+        "Autostart-Square.cmd and Autostart-Small.cmd next to them set the logon task to that mode; Autostart-Off.cmd removes it",
+        "(corners stay as they are until the next logon).",
+        "",
+        "'scoop uninstall Win11-Toggle-Rounded-Corners' removes the task and brings rounded corners back at once (UAC prompt)."
+    ],
+    "url": "https://github.com/rich-ayr/win11-toggle-rounded-corners/releases/download/v1.4/win11-toggle-rounded-corners.exe",
     "hash": "b4ba4a245b0c3532dcc378b7d99a545f186f35873d62a57d18b82641521dc736",
-    "bin": "win11-toggle-rounded-corners.exe",
+    "pre_install": [
+        "# Mode launchers next to the exe (written here, not in post_install, so they exist before shortcuts are made).",
+        "$modes = [ordered]@{ 'Square-Corners' = '--disable'; 'Small-Corners' = '--small'; 'Round-Corners' = '--enable' }",
+        "foreach ($name in $modes.Keys) {",
+        "  $lines = @(",
+        "    '@ECHO OFF',",
+        "    \":: $name.cmd - runs win11-toggle-rounded-corners $($modes[$name]) (asks for admin rights itself)\",",
+        "    \"START `\"`\" `\"%~dp0win11-toggle-rounded-corners.exe`\" $($modes[$name])\",",
+        "    ''",
+        "  )",
+        "  Set-Content -Path \"$dir\\$name.cmd\" -Value ($lines -join \"`r`n\") -Encoding Ascii -NoNewline",
+        "}",
+        "# Autostart launchers: register the logon task in a mode, or remove it. They call a copy of Set-LogonTask.ps1",
+        "# kept next to the exe and point the task at 'current', so it survives updates.",
+        "Copy-Item (Join-Path (Find-BucketDirectory -Name $bucket -Root) 'scripts\\win11-toggle-rounded-corners\\Set-LogonTask.ps1') \"$dir\\Set-LogonTask.ps1\" -Force",
+        "$ps = 'powershell -NoProfile -ExecutionPolicy Bypass -File \"%~dp0Set-LogonTask.ps1\"'",
+        "$autostart = [ordered]@{",
+        "  'Autostart-Square' = '-Action Register -Exe \"%~dp0..\\current\\win11-toggle-rounded-corners.exe\" -Mode --disable'",
+        "  'Autostart-Small'  = '-Action Register -Exe \"%~dp0..\\current\\win11-toggle-rounded-corners.exe\" -Mode --small'",
+        "  'Autostart-Off'    = '-Action Unregister'",
+        "}",
+        "foreach ($name in $autostart.Keys) {",
+        "  $lines = @(",
+        "    '@ECHO OFF',",
+        "    \":: $name.cmd - sets the logon task of Win11-Toggle-Rounded-Corners (one UAC prompt)\",",
+        "    \"$ps $($autostart[$name])\",",
+        "    'IF ERRORLEVEL 1 PAUSE',",
+        "    ''",
+        "  )",
+        "  Set-Content -Path \"$dir\\$name.cmd\" -Value ($lines -join \"`r`n\") -Encoding Ascii -NoNewline",
+        "}",
+        "",
+        "# Stops if the upstream installer's copy is present: its own logon task would apply the patch too,",
+        "# and uninstalling it from Settings would not touch this package's task.",
+        "if ($env:GESU_ALLOW_EXISTING -ne '1') {",
+        "  $roots = 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall', 'HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall', 'HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall'",
+        "  $key = $roots | ForEach-Object { Join-Path $_ '{5B8824C9-B4BE-4B1C-AA9F-BA8362C44B96}_is1' } | Where-Object { Test-Path $_ } | Select-Object -First 1",
+        "  $task = Get-ScheduledTask -TaskName 'Run win11-toggle-rounded-corners as admin on logon' -ErrorAction SilentlyContinue",
+        "  if ($key -or $task) {",
+        "    $found = if ($key) { \"installed with its upstream installer ($((Get-ItemProperty $key).InstallLocation))\" } else { \"its upstream logon task 'Run win11-toggle-rounded-corners as admin on logon'\" }",
+        "    error \"Win11 Toggle Rounded Corners is already present: $found. Uninstall it first (Settings > Apps, or BCU), then install again. To keep both side by side, set `$env:GESU_ALLOW_EXISTING = '1'. This failed install is cleaned up by the next 'scoop install', or by 'scoop uninstall Win11-Toggle-Rounded-Corners'.\"",
+        "    break",
+        "  }",
+        "}"
+    ],
+    "post_install": [
+        "# Only on a fresh install: an update keeps the task as the Autostart-*.cmd launchers left it (it points to 'current').",
+        "if ($cmd -ne 'install') { return }",
+        "$exe = Join-Path (Split-Path $dir) 'current\\win11-toggle-rounded-corners.exe'",
+        "$script = Join-Path (Find-BucketDirectory -Name $bucket -Root) 'scripts\\win11-toggle-rounded-corners\\Set-LogonTask.ps1'",
+        "try {",
+        "  & $script -Action Register -Exe $exe",
+        "} catch {",
+        "  warn \"Could not create the logon task (UAC declined?): $($_.Exception.Message -replace [regex]::Escape($env:USERPROFILE), '%USERPROFILE%'). Run Autostart-Square.cmd next to the exe to try again.\"",
+        "}"
+    ],
+    "bin": [
+        [
+            "win11-toggle-rounded-corners.exe",
+            "win11-toggle-rounded-corners"
+        ]
+    ],
+    "shortcuts": [
+        [
+            "win11-toggle-rounded-corners.exe",
+            "Win11 Toggle Rounded Corners"
+        ]
+    ],
+    "pre_uninstall": [
+        "if ($cmd -ne 'uninstall') { return }",
+        "$script = Join-Path (Find-BucketDirectory -Name $bucket -Root) 'scripts\\win11-toggle-rounded-corners\\Set-LogonTask.ps1'",
+        "if (-not (Test-Path $script)) {",
+        "  warn \"Bucket script not found; remove the task by hand from an elevated prompt: schtasks /Delete /F /TN `\"gesu Win11-Toggle-Rounded-Corners`\"\"",
+        "  return",
+        "}",
+        "try {",
+        "  & $script -Action Unregister -Exe \"$dir\\win11-toggle-rounded-corners.exe\"",
+        "} catch {",
+        "  warn \"Could not remove the logon task (UAC declined?). From an elevated prompt: schtasks /Delete /F /TN `\"gesu Win11-Toggle-Rounded-Corners`\"\"",
+        "}"
+    ],
     "checkver": "github",
     "autoupdate": {
-        "url": "https://github.com/oberrich/win11-toggle-rounded-corners/releases/download/v$version/win11-toggle-rounded-corners.exe"
+        "url": "https://github.com/rich-ayr/win11-toggle-rounded-corners/releases/download/v$version/win11-toggle-rounded-corners.exe"
     }
 }

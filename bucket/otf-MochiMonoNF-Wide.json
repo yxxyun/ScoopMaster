@@ -1,0 +1,48 @@
+{
+    "version": "1.100",
+    "description": "Mochi Mono NF Wide - Mochi Mono NF with wider 0.6 em Latin advance width",
+    "homepage": "https://github.com/Euphrosina/mochi-mono",
+    "license": "OFL-1.1",
+    "url": [
+        "https://github.com/Euphrosina/mochi-mono/releases/download/v1.100/MochiMonoNF-Wide-Regular.otf",
+        "https://github.com/Euphrosina/mochi-mono/releases/download/v1.100/MochiMonoNF-Wide-Bold.otf"
+    ],
+    "hash": [
+        "df16905f1ba25c694a4a92ba25410969301077cd52b617341f4c85aeb621b7d2",
+        "f96a5698dbfb2866e6a92e39b926557b9f714d36803e67fe5fe0576eb3c24e44"
+    ],
+    "notes": "Upstream publishes Italic weights in a separate release branch; this package ships Regular and Bold only.",
+    "installer": {
+        "script": [
+            "$fontInstallDir = if ($global) { \"$env:windir\\Fonts\" } else { \"$env:LOCALAPPDATA\\Microsoft\\Windows\\Fonts\" }",
+            "New-Item $fontInstallDir -ItemType Directory -Force -ErrorAction SilentlyContinue | Out-Null",
+            "$registryKey = \"$(if ($global) { 'HKLM' } else { 'HKCU' }):\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Fonts\"",
+            "Get-ChildItem $dir -Filter '*.otf' | ForEach-Object {",
+            "    $value = if ($global) { $_.Name } else { \"$fontInstallDir\\$($_.Name)\" }",
+            "    New-ItemProperty -Path $registryKey -Name $_.Name.Replace($_.Extension, ' (OpenType)') -Value $value -Force | Out-Null",
+            "    Copy-Item -LiteralPath $_.FullName -Destination $fontInstallDir -Force",
+            "}"
+        ]
+    },
+    "uninstaller": {
+        "script": [
+            "$fontInstallDir = if ($global) { \"$env:windir\\Fonts\" } else { \"$env:LOCALAPPDATA\\Microsoft\\Windows\\Fonts\" }",
+            "$registryKey = \"$(if ($global) { 'HKLM' } else { 'HKCU' }):\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Fonts\"",
+            "Get-ChildItem $dir -Filter '*.otf' | ForEach-Object {",
+            "    Remove-ItemProperty -Path $registryKey -Name $_.Name.Replace($_.Extension, ' (OpenType)') -Force -ErrorAction SilentlyContinue",
+            "    Remove-Item \"$fontInstallDir\\$($_.Name)\" -Force -ErrorAction SilentlyContinue",
+            "}"
+        ]
+    },
+    "checkver": {
+        "github": "https://api.github.com/repos/Euphrosina/mochi-mono/releases?per_page=20",
+        "script": "($page | ConvertFrom-Json) | Where-Object { $_.tag_name -match \"^v?[0-9]+(\\.[0-9]+)*$\" -and $_.assets.name -contains 'MochiMonoNF-Wide-Regular.otf' } | ForEach-Object { $_.tag_name -replace \"^v\", \"\" } | Sort-Object { [double]$_ } -Descending | Select-Object -First 1",
+        "regex": "([0-9.]+)"
+    },
+    "autoupdate": {
+        "url": [
+            "https://github.com/Euphrosina/mochi-mono/releases/download/v$version/MochiMonoNF-Wide-Regular.otf",
+            "https://github.com/Euphrosina/mochi-mono/releases/download/v$version/MochiMonoNF-Wide-Bold.otf"
+        ]
+    }
+}

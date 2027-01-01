@@ -1,0 +1,46 @@
+{
+    "version": "2.400",
+    "description": "HarmonyOS Sans SC - Huawei Simplified Chinese system font (SC weights only)",
+    "homepage": "https://developer.huawei.com/consumer/en/design/resource/",
+    "##": "No checkver/autoupdate: Huawei serves an unversioned zip behind a fixed URL and publishes no checksum; version is read from the TTF name table (2.400). Refresh hash manually if Huawei replaces the zip.",
+    "license": {
+        "identifier": "Proprietary",
+        "url": "https://developer.huawei.com/consumer/en/design/resource/"
+    },
+    "url": "https://developer.huawei.com/images/download/next/HarmonyOS-Sans.zip",
+    "hash": "ba7ddf71fc4dee33a7170869564ad76d421a2ed5c58e5aac9a573c39945ef654",
+    "pre_install": [
+        "Get-ChildItem $dir -Filter '*.ttf' -Recurse | Where-Object { $_.FullName -notmatch 'HarmonyOS_SansSC[\\\\/][^\\\\/]+$' } | Remove-Item -Force",
+        "Get-ChildItem $dir -Recurse -Filter '._*' | Remove-Item -Force -ErrorAction SilentlyContinue",
+        "Get-ChildItem $dir -Directory -Recurse | Sort-Object FullName -Descending | Where-Object { -not (Get-ChildItem $_.FullName -Force) } | Remove-Item -Force -ErrorAction SilentlyContinue"
+    ],
+    "installer": {
+        "script": [
+            "$fontInstallDir = if ($global) { \"$env:windir\\Fonts\" } else { \"$env:LOCALAPPDATA\\Microsoft\\Windows\\Fonts\" }",
+            "New-Item $fontInstallDir -ItemType Directory -Force -ErrorAction SilentlyContinue | Out-Null",
+            "if (-not $global) {",
+            "    $acl = Get-Acl $fontInstallDir",
+            "    foreach ($sid in @('S-1-15-2-1', 'S-1-15-2-2')) {",
+            "        $acl.SetAccessRule((New-Object System.Security.AccessControl.FileSystemAccessRule([System.Security.Principal.SecurityIdentifier]::new($sid), 'ReadAndExecute', 'ContainerInherit,ObjectInherit', 'None', 'Allow')))",
+            "    }",
+            "    Set-Acl -Path $fontInstallDir -AclObject $acl",
+            "}",
+            "$registryKey = \"$(if ($global) { 'HKLM' } else { 'HKCU' }):\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Fonts\"",
+            "Get-ChildItem $dir -Filter '*.ttf' -Recurse | ForEach-Object {",
+            "    $value = if ($global) { $_.Name } else { \"$fontInstallDir\\$($_.Name)\" }",
+            "    New-ItemProperty -Path $registryKey -Name $_.Name.Replace($_.Extension, ' (TrueType)') -Value $value -Force | Out-Null",
+            "    Copy-Item -LiteralPath $_.FullName -Destination $fontInstallDir -Force",
+            "}"
+        ]
+    },
+    "uninstaller": {
+        "script": [
+            "$fontInstallDir = if ($global) { \"$env:windir\\Fonts\" } else { \"$env:LOCALAPPDATA\\Microsoft\\Windows\\Fonts\" }",
+            "$registryKey = \"$(if ($global) { 'HKLM' } else { 'HKCU' }):\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Fonts\"",
+            "Get-ChildItem $dir -Filter '*.ttf' -Recurse | ForEach-Object {",
+            "    Remove-ItemProperty -Path $registryKey -Name $_.Name.Replace($_.Extension, ' (TrueType)') -Force -ErrorAction SilentlyContinue",
+            "    Remove-Item \"$fontInstallDir\\$($_.Name)\" -Force -ErrorAction SilentlyContinue",
+            "}"
+        ]
+    }
+}

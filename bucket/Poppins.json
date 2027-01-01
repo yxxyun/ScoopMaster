@@ -1,0 +1,44 @@
+{
+    "version": "4.003",
+    "description": "Poppins - geometric sans-serif typeface by Indian Type Foundry (TTF)",
+    "homepage": "https://github.com/itfoundry/Poppins",
+    "license": "OFL-1.1",
+    "url": "https://raw.githubusercontent.com/itfoundry/Poppins/v4.003/products/Poppins-4.003-GoogleFonts-TTF.zip",
+    "hash": "69cdf3e8bacecc99fd420186d26dd5769c004ee218034457b3691a1cf408967c",
+    "installer": {
+        "script": [
+            "$fontInstallDir = if ($global) { \"$env:windir\\Fonts\" } else { \"$env:LOCALAPPDATA\\Microsoft\\Windows\\Fonts\" }",
+            "New-Item $fontInstallDir -ItemType Directory -Force -ErrorAction SilentlyContinue | Out-Null",
+            "if (-not $global) {",
+            "    $acl = Get-Acl $fontInstallDir",
+            "    foreach ($sid in @('S-1-15-2-1', 'S-1-15-2-2')) {",
+            "        $acl.SetAccessRule((New-Object System.Security.AccessControl.FileSystemAccessRule([System.Security.Principal.SecurityIdentifier]::new($sid), 'ReadAndExecute', 'ContainerInherit,ObjectInherit', 'None', 'Allow')))",
+            "    }",
+            "    Set-Acl -Path $fontInstallDir -AclObject $acl",
+            "}",
+            "$registryKey = \"$(if ($global) { 'HKLM' } else { 'HKCU' }):\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Fonts\"",
+            "Get-ChildItem $dir -Filter '*.ttf' | ForEach-Object {",
+            "    $value = if ($global) { $_.Name } else { \"$fontInstallDir\\$($_.Name)\" }",
+            "    New-ItemProperty -Path $registryKey -Name $_.Name.Replace($_.Extension, ' (TrueType)') -Value $value -Force | Out-Null",
+            "    Copy-Item -LiteralPath $_.FullName -Destination $fontInstallDir -Force",
+            "}"
+        ]
+    },
+    "uninstaller": {
+        "script": [
+            "$fontInstallDir = if ($global) { \"$env:windir\\Fonts\" } else { \"$env:LOCALAPPDATA\\Microsoft\\Windows\\Fonts\" }",
+            "$registryKey = \"$(if ($global) { 'HKLM' } else { 'HKCU' }):\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Fonts\"",
+            "Get-ChildItem $dir -Filter '*.ttf' | ForEach-Object {",
+            "    Remove-ItemProperty -Path $registryKey -Name $_.Name.Replace($_.Extension, ' (TrueType)') -Force -ErrorAction SilentlyContinue",
+            "    Remove-Item \"$fontInstallDir\\$($_.Name)\" -Force -ErrorAction SilentlyContinue",
+            "}"
+        ]
+    },
+    "checkver": {
+        "url": "https://github.com/itfoundry/Poppins/releases",
+        "regex": "/releases/tag/v([0-9]+\\.[0-9]+)"
+    },
+    "autoupdate": {
+        "url": "https://raw.githubusercontent.com/itfoundry/Poppins/v$version/products/Poppins-$version-GoogleFonts-TTF.zip"
+    }
+}

@@ -1,0 +1,51 @@
+{
+    "version": "4.202",
+    "description": "Fira Sans - Mozilla's open-source sans-serif typeface (TTF)",
+    "homepage": "https://github.com/mozilla/Fira",
+    "license": "OFL-1.1",
+    "url": "https://github.com/mozilla/Fira/archive/refs/tags/4.202.zip",
+    "hash": "2d2fb71b186ddd4cdbbccca98ed9bd6a8a94bd05865f94b39b71af80eb3736a4",
+    "pre_install": [
+        "$keep = @('FiraSans-Thin.ttf', 'FiraSans-ExtraLight.ttf', 'FiraSans-Light.ttf', 'FiraSans-Regular.ttf', 'FiraSans-Medium.ttf', 'FiraSans-SemiBold.ttf', 'FiraSans-Bold.ttf', 'FiraSans-ExtraBold.ttf', 'FiraSans-Black.ttf', 'FiraSans-ThinItalic.ttf', 'FiraSans-ExtraLightItalic.ttf', 'FiraSans-LightItalic.ttf', 'FiraSans-MediumItalic.ttf', 'FiraSans-SemiBoldItalic.ttf', 'FiraSans-BoldItalic.ttf', 'FiraSans-ExtraBoldItalic.ttf', 'FiraSans-BlackItalic.ttf', 'FiraSans-Italic.ttf')",
+        "Get-ChildItem $dir -Filter '*.ttf' | Where-Object { $_.Name -notin $keep } | Remove-Item -Force"
+    ],
+    "notes": "Installs the 16 core Fira Sans weights/styles (Thin through ExtraBold; Mozilla 4.202 names its heavier weights Heavy/Ultra instead of Black, which are omitted along with optical sizing variants and Fira Mono).",
+    "installer": {
+        "script": [
+            "$fontInstallDir = if ($global) { \"$env:windir\\Fonts\" } else { \"$env:LOCALAPPDATA\\Microsoft\\Windows\\Fonts\" }",
+            "New-Item $fontInstallDir -ItemType Directory -Force -ErrorAction SilentlyContinue | Out-Null",
+            "if (-not $global) {",
+            "    $acl = Get-Acl $fontInstallDir",
+            "    foreach ($sid in @('S-1-15-2-1', 'S-1-15-2-2')) {",
+            "        $acl.SetAccessRule((New-Object System.Security.AccessControl.FileSystemAccessRule([System.Security.Principal.SecurityIdentifier]::new($sid), 'ReadAndExecute', 'ContainerInherit,ObjectInherit', 'None', 'Allow')))",
+            "    }",
+            "    Set-Acl -Path $fontInstallDir -AclObject $acl",
+            "}",
+            "$registryKey = \"$(if ($global) { 'HKLM' } else { 'HKCU' }):\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Fonts\"",
+            "Get-ChildItem $dir -Filter '*.ttf' | ForEach-Object {",
+            "    $value = if ($global) { $_.Name } else { \"$fontInstallDir\\$($_.Name)\" }",
+            "    New-ItemProperty -Path $registryKey -Name $_.Name.Replace($_.Extension, ' (TrueType)') -Value $value -Force | Out-Null",
+            "    Copy-Item -LiteralPath $_.FullName -Destination $fontInstallDir -Force",
+            "}"
+        ]
+    },
+    "uninstaller": {
+        "script": [
+            "$fontInstallDir = if ($global) { \"$env:windir\\Fonts\" } else { \"$env:LOCALAPPDATA\\Microsoft\\Windows\\Fonts\" }",
+            "$registryKey = \"$(if ($global) { 'HKLM' } else { 'HKCU' }):\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Fonts\"",
+            "Get-ChildItem $dir -Filter '*.ttf' | ForEach-Object {",
+            "    Remove-ItemProperty -Path $registryKey -Name $_.Name.Replace($_.Extension, ' (TrueType)') -Force -ErrorAction SilentlyContinue",
+            "    Remove-Item \"$fontInstallDir\\$($_.Name)\" -Force -ErrorAction SilentlyContinue",
+            "}"
+        ]
+    },
+    "checkver": {
+        "url": "https://github.com/mozilla/Fira/releases",
+        "regex": "/releases/tag/([0-9]+\\.[0-9]+)"
+    },
+    "autoupdate": {
+        "url": "https://github.com/mozilla/Fira/archive/refs/tags/$version.zip",
+        "extract_dir": "Fira-4.202/ttf"
+    },
+    "extract_dir": "Fira-4.202/ttf"
+}

@@ -1,0 +1,48 @@
+{
+    "version": "1.000",
+    "description": "Mochi Mono Ligature - Mochi Mono with programming ligatures, Powerline and common symbols (no full Nerd Font icon set)",
+    "homepage": "https://github.com/Euphrosina/mochi-mono",
+    "license": "OFL-1.1",
+    "url": [
+        "https://github.com/Euphrosina/mochi-mono/releases/download/v1.000-ligature/MochiMonoLigature-Regular.otf",
+        "https://github.com/Euphrosina/mochi-mono/releases/download/v1.000-ligature/MochiMonoLigature-Bold.otf"
+    ],
+    "hash": [
+        "e799779cb3303b05a695ecfd4e5345cd7f1deb2476c47c007404651071083c93",
+        "7d0fe8a493782dc63ffe188fef89549f9e087719a2146be9955ab95817976be7"
+    ],
+    "notes": "Upstream publishes Italic weights in a separate release branch; this package ships Regular and Bold only.",
+    "installer": {
+        "script": [
+            "$fontInstallDir = if ($global) { \"$env:windir\\Fonts\" } else { \"$env:LOCALAPPDATA\\Microsoft\\Windows\\Fonts\" }",
+            "New-Item $fontInstallDir -ItemType Directory -Force -ErrorAction SilentlyContinue | Out-Null",
+            "$registryKey = \"$(if ($global) { 'HKLM' } else { 'HKCU' }):\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Fonts\"",
+            "Get-ChildItem $dir -Filter '*.otf' | ForEach-Object {",
+            "    $value = if ($global) { $_.Name } else { \"$fontInstallDir\\$($_.Name)\" }",
+            "    New-ItemProperty -Path $registryKey -Name $_.Name.Replace($_.Extension, ' (OpenType)') -Value $value -Force | Out-Null",
+            "    Copy-Item -LiteralPath $_.FullName -Destination $fontInstallDir -Force",
+            "}"
+        ]
+    },
+    "uninstaller": {
+        "script": [
+            "$fontInstallDir = if ($global) { \"$env:windir\\Fonts\" } else { \"$env:LOCALAPPDATA\\Microsoft\\Windows\\Fonts\" }",
+            "$registryKey = \"$(if ($global) { 'HKLM' } else { 'HKCU' }):\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Fonts\"",
+            "Get-ChildItem $dir -Filter '*.otf' | ForEach-Object {",
+            "    Remove-ItemProperty -Path $registryKey -Name $_.Name.Replace($_.Extension, ' (OpenType)') -Force -ErrorAction SilentlyContinue",
+            "    Remove-Item \"$fontInstallDir\\$($_.Name)\" -Force -ErrorAction SilentlyContinue",
+            "}"
+        ]
+    },
+    "checkver": {
+        "github": "https://api.github.com/repos/Euphrosina/mochi-mono/releases?per_page=20",
+        "script": "($page | ConvertFrom-Json) | Where-Object { $_.tag_name -match \"^v?[0-9]+(\\.[0-9]+)*-ligature$\" -and $_.assets.name -contains 'MochiMonoLigature-Regular.otf' } | ForEach-Object { ($_.tag_name -replace \"^v\", \"\") -replace \"-ligature$\", \"\" } | Sort-Object { [double]$_ } -Descending | Select-Object -First 1",
+        "regex": "([0-9.]+)"
+    },
+    "autoupdate": {
+        "url": [
+            "https://github.com/Euphrosina/mochi-mono/releases/download/v$version-ligature/MochiMonoLigature-Regular.otf",
+            "https://github.com/Euphrosina/mochi-mono/releases/download/v$version-ligature/MochiMonoLigature-Bold.otf"
+        ]
+    }
+}

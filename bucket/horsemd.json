@@ -1,57 +1,44 @@
 {
     "version": "0.15.3",
-    "description": "A free Typora alternative, and then some — tabs + file-tree + WYSIWYG Markdown editor for Windows & macOS | 免费的 Typora 平替：标签页 + 文件树 + 所见即所得",
-    "homepage": "https://horsemd.yangsir.net/",
-    "license": {
-        "identifier": "MIT license",
-        "url": "https://github.com/BND-1/horseMD#MIT-1-ov-file"
-    },
+    "description": "A free Typora alternative, and then some — tabs + file-tree + WYSIWYG Markdown editor.",
+    "homepage": "https://horsemd.yangsir.net",
+    "license": "MIT",
     "architecture": {
         "64bit": {
             "url": "https://github.com/BND-1/horseMD/releases/download/v0.15.3/HorseMD-Setup-0.15.3.exe#/dl.7z",
-            "hash": "sha512:2360775b4a0ed20c8154447f996e626f26095b0a7fb3ff842ab6b79fb6150e0a45bf44b2698e9217ee385e6edd0be10ab33db7c3b4e0e51a3564e36e9b6b1214",
+            "hash": "8a13f5452ee499a65a8e3cff9c0ade98a466a580c294cbf7cb47773722d97da7",
             "pre_install": [
                 "Expand-7zipArchive \"$dir\\`$PLUGINSDIR\\app-64.7z\" \"$dir\"",
-                "Remove-Item \"$dir\\`$*\", \"$dir\\uninst*\" -Force -Recurse"
+                "Remove-Item \"$dir\\`$*\", \"$dir\\Uninst*\" -Recurse -Force"
             ]
         }
     },
     "installer": {
         "script": [
-            "# handle runtime cache",
-            "Import-Module $(Join-Path $(Find-BucketDirectory -Root -Name apps) scripts/AppsUtils.psm1)",
-            "Mount-ExternalRuntimeData -Source \"$persist_dir\\appdata\" -Target \"$env:APPDATA\\horse\"",
-            "Remove-Module -Name AppsUtils"
+            "if (Test-Path \"$env:AppData\\horse\") {",
+            "    info '[Persistent AppData]: Moving user data...'",
+            "    ensure \"$persist_dir\\UserData\" | Out-Null",
+            "    Copy-Item \"$env:AppData\\horse\\*\" \"$persist_dir\\UserData\\\" -Recurse -Force -ErrorAction 'SilentlyContinue'",
+            "    Remove-Item \"$env:AppData\\horse\" -Recurse -Force -ErrorAction 'SilentlyContinue'",
+            "}"
         ]
     },
-    "uninstaller": {
-        "script": [
-            "Import-Module $(Join-Path $(Find-BucketDirectory -Root -Name apps) scripts/AppsUtils.psm1)",
-            "Dismount-ExternalRuntimeData -Target \"$env:APPDATA\\horse\"",
-            "Remove-Module -Name AppsUtils"
-        ]
-    },
-    "bin": "HorseMD.exe",
     "shortcuts": [
         [
             "HorseMD.exe",
-            "HorseMD"
+            "HorseMD",
+            "--user-data-dir=\"$persist_dir\\UserData\""
         ]
     ],
+    "persist": "UserData",
     "checkver": {
-        "github": "https://api.github.com/repos/BND-1/horseMD/releases",
-        "jp": "$[0].assets[*].browser_download_url",
-        "regex": "/releases/download/v([\\d.]+)/(?<file>HorseMD(?:-|\\.)Setup(?:-|\\.)([\\d.]+)\\.exe)"
+        "github": "https://github.com/BND-1/horseMD"
     },
     "autoupdate": {
         "architecture": {
             "64bit": {
-                "url": "https://github.com/BND-1/horseMD/releases/download/v$version/$matchFile#/dl.7z"
+                "url": "https://github.com/BND-1/horseMD/releases/download/v$version/HorseMD-Setup-$version.exe#/dl.7z"
             }
-        },
-        "hash": {
-            "url": "$baseurl/latest.yml",
-            "regex": "(?sm)$basename.*?sha512:\\s+$base64"
         }
     }
 }

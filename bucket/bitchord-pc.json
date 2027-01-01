@@ -1,0 +1,49 @@
+{
+    "version": "1.12.0",
+    "description": "Desktop YouTube Music client with native playback, lyrics, downloads and desktop integrations.",
+    "homepage": "https://github.com/TeamBitChord/BitChord-PC",
+    "license": "GPL-3.0-only",
+    "notes": "User data is stored under Music\\BitChord.",
+    "depends": [
+        "7zip"
+    ],
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/TeamBitChord/BitChord-PC/releases/download/v1.12/BitChord-1.12.0-win-x64.exe#/dl.7z",
+            "hash": "eece2d3b715f490b767e125ccf84530a9b634d1f816d030a09e8009f657082a6"
+        }
+    },
+    "bin": "BitChord.exe",
+    "shortcuts": [
+        [
+            "BitChord.exe",
+            "BitChord"
+        ]
+    ],
+    "checkver": {
+        "github": "https://github.com/TeamBitChord/BitChord-PC",
+        "regex": "v(?<version>[\\d.]+)",
+        "replace": "${version}.0"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/TeamBitChord/BitChord-PC/releases/download/v$matchVersion/BitChord-$version-win-x64.exe#/dl.7z",
+                "hash": {
+                    "url": "https://api.github.com/repos/TeamBitChord/BitChord-PC/releases/tags/v$matchVersion",
+                    "jsonpath": "$.assets[?(@.name == 'BitChord-$version-win-x64.exe')].digest"
+                }
+            }
+        }
+    },
+    "pre_install": [
+        "$innerArchive = Join-Path $dir '$PLUGINSDIR\\app-64.7z'",
+        "if (-not (Test-Path -LiteralPath $innerArchive -PathType Leaf)) { throw 'BitChord installer payload app-64.7z was not found.' }",
+        "$sevenZip = Join-Path $env:SCOOP 'apps\\7zip\\current\\7z.exe'",
+        "if (-not (Test-Path -LiteralPath $sevenZip -PathType Leaf)) { throw 'The 7-Zip dependency is not available.' }",
+        "& $sevenZip x $innerArchive \"-o$dir\" -y -bd | Out-Null",
+        "if ($LASTEXITCODE -gt 1) { throw \"Could not extract BitChord app-64.7z (7-Zip exit code $LASTEXITCODE).\" }",
+        "Remove-Item -LiteralPath (Join-Path $dir '$PLUGINSDIR') -Recurse -Force",
+        "if (-not (Test-Path -LiteralPath (Join-Path $dir 'BitChord.exe') -PathType Leaf)) { throw 'BitChord.exe is missing after the second-stage extraction.' }"
+    ]
+}

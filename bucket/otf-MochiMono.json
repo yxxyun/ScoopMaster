@@ -1,0 +1,48 @@
+{
+    "version": "1.000",
+    "description": "Mochi Mono - Rounded monospace CJK font based on Noto Sans Mono CJK SC (base family, no ligatures or Nerd icons)",
+    "homepage": "https://github.com/Euphrosina/mochi-mono",
+    "license": "OFL-1.1",
+    "url": [
+        "https://github.com/Euphrosina/mochi-mono/releases/download/v1.000/MochiMono-Regular.otf",
+        "https://github.com/Euphrosina/mochi-mono/releases/download/v1.000/MochiMono-Bold.otf"
+    ],
+    "hash": [
+        "c6d63a03f8b69516ee43544354e96cd364fb19223ff102c73c37225152351826",
+        "c72dd181deda0be07f82659cdfb12e678b5664df92d8ec19e3fe96d3af056fa9"
+    ],
+    "notes": "Upstream publishes Italic weights in a separate release branch; this package ships Regular and Bold only.",
+    "installer": {
+        "script": [
+            "$fontInstallDir = if ($global) { \"$env:windir\\Fonts\" } else { \"$env:LOCALAPPDATA\\Microsoft\\Windows\\Fonts\" }",
+            "New-Item $fontInstallDir -ItemType Directory -Force -ErrorAction SilentlyContinue | Out-Null",
+            "$registryKey = \"$(if ($global) { 'HKLM' } else { 'HKCU' }):\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Fonts\"",
+            "Get-ChildItem $dir -Filter '*.otf' | ForEach-Object {",
+            "    $value = if ($global) { $_.Name } else { \"$fontInstallDir\\$($_.Name)\" }",
+            "    New-ItemProperty -Path $registryKey -Name $_.Name.Replace($_.Extension, ' (OpenType)') -Value $value -Force | Out-Null",
+            "    Copy-Item -LiteralPath $_.FullName -Destination $fontInstallDir -Force",
+            "}"
+        ]
+    },
+    "uninstaller": {
+        "script": [
+            "$fontInstallDir = if ($global) { \"$env:windir\\Fonts\" } else { \"$env:LOCALAPPDATA\\Microsoft\\Windows\\Fonts\" }",
+            "$registryKey = \"$(if ($global) { 'HKLM' } else { 'HKCU' }):\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Fonts\"",
+            "Get-ChildItem $dir -Filter '*.otf' | ForEach-Object {",
+            "    Remove-ItemProperty -Path $registryKey -Name $_.Name.Replace($_.Extension, ' (OpenType)') -Force -ErrorAction SilentlyContinue",
+            "    Remove-Item \"$fontInstallDir\\$($_.Name)\" -Force -ErrorAction SilentlyContinue",
+            "}"
+        ]
+    },
+    "checkver": {
+        "github": "https://api.github.com/repos/Euphrosina/mochi-mono/releases?per_page=20",
+        "script": "($page | ConvertFrom-Json) | Where-Object { $_.tag_name -match \"^v?[0-9]+(\\.[0-9]+)*$\" -and $_.assets.name -contains 'MochiMono-Regular.otf' } | ForEach-Object { $_.tag_name -replace \"^v\", \"\" } | Sort-Object { [double]$_ } -Descending | Select-Object -First 1",
+        "regex": "([0-9.]+)"
+    },
+    "autoupdate": {
+        "url": [
+            "https://github.com/Euphrosina/mochi-mono/releases/download/v$version/MochiMono-Regular.otf",
+            "https://github.com/Euphrosina/mochi-mono/releases/download/v$version/MochiMono-Bold.otf"
+        ]
+    }
+}

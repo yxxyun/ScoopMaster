@@ -3,22 +3,20 @@
     "description": "Windows PC cleaner for temporary files, caches, large files, duplicates, and startup entries.",
     "homepage": "https://github.com/0xCodez/cleanly",
     "license": "Unknown",
-    "architecture": {
-        "64bit": {
-            "url": "https://github.com/0xCodez/cleanly/releases/download/v0.2.0/Cleanly-setup.exe#/dl.7z",
-            "hash": "e5ba6f90f60c39bdd05b1343358bfad3457630cde16424979760ec20d0bb302a"
-        }
+    "url": "https://github.com/0xCodez/cleanly/releases/download/v0.2.0/Cleanly-setup.exe",
+    "hash": "e5ba6f90f60c39bdd05b1343358bfad3457630cde16424979760ec20d0bb302a",
+    "installer": {
+        "args": [
+            "/S",
+            "/D=$dir"
+        ]
     },
-    "pre_install": [
-        "$payload = Join-Path $dir '$PLUGINSDIR\\app-64.7z'",
-        "if (-not (Test-Path -LiteralPath $payload -PathType Leaf)) { throw 'Cleanly application payload archive was not found.' }",
-        "Expand-7zipArchive $payload $dir -Removal",
-        "$mainExe = Join-Path $dir 'Cleanly.exe'",
-        "$appAsar = Join-Path $dir 'resources\\app.asar'",
-        "if (-not (Test-Path -LiteralPath $mainExe -PathType Leaf)) { throw 'Cleanly.exe was not found after extracting the NSIS payload.' }",
-        "if (-not (Test-Path -LiteralPath $appAsar -PathType Leaf)) { throw 'resources\\app.asar was not found after extracting the NSIS payload.' }"
-    ],
-    "post_install": "Remove-Item -LiteralPath (Join-Path $dir '$PLUGINSDIR'), (Join-Path $dir '$R0') -Recurse -Force -ErrorAction SilentlyContinue",
+    "pre_uninstall": "Get-Process -Name 'Cleanly' -ErrorAction SilentlyContinue | Stop-Process -Force",
+    "uninstaller": {
+        "file": "Uninstall Cleanly.exe",
+        "args": "/S"
+    },
+    "post_uninstall": "Start-Sleep -Seconds 5",
     "shortcuts": [
         [
             "Cleanly.exe",
@@ -31,21 +29,12 @@
         "regex": "^v(?<version>[\\d.]+)$"
     },
     "autoupdate": {
-        "architecture": {
-            "64bit": {
-                "url": "https://github.com/0xCodez/cleanly/releases/download/v$version/Cleanly-setup.exe#/dl.7z",
-                "hash": {
-                    "mode": "json",
-                    "url": "https://api.github.com/repos/0xCodez/cleanly/releases/tags/v$version",
-                    "jsonpath": "$.assets[?(@.name == 'Cleanly-setup.exe')].digest",
-                    "regex": "^sha256:([a-fA-F0-9]{64})$"
-                }
-            }
+        "url": "https://github.com/0xCodez/cleanly/releases/download/v$version/Cleanly-setup.exe",
+        "hash": {
+            "mode": "json",
+            "url": "https://api.github.com/repos/0xCodez/cleanly/releases/tags/v$version",
+            "jsonpath": "$.assets[?(@.name == 'Cleanly-setup.exe')].digest",
+            "regex": "^sha256:([a-fA-F0-9]{64})$"
         }
-    },
-    "notes": [
-        "Extracts the app-64.7z payload from the official NSIS setup into the Scoop app directory; the setup is never executed. Cleanly keeps its Electron user data under the user's %APPDATA%.",
-        "The upstream package.json declares UNLICENSED and no LICENSE file is published; confirm the legal terms before redistribution.",
-        "Review cleanup categories before use: caches, temporary files, and logs are permanently deleted; personal files are sent to the Recycle Bin."
-    ]
+    }
 }
