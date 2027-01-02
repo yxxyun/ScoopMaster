@@ -1,9 +1,9 @@
 {
     "version": "0.15.2",
-    "description": "快速、美观的 Windows 文件资源管理器，使用 Rust 与 GPUI 构建。",
+    "description": "A file explorer for Windows that never freezes",
     "homepage": "https://github.com/Koimsurai/Arke",
     "license": "AGPL-3.0-only",
-    "notes": "Arke 将设置保存在 %APPDATA%\\Arke，请使用 scoop update arke 更新。",
+
     "architecture": {
         "64bit": {
             "url": "https://github.com/Koimsurai/Arke/releases/download/v0.15.2/arke-0.15.2.exe#/arke.exe",
@@ -14,19 +14,74 @@
             "hash": "577bd34571bd21c3ddc859735e8c3a189f9e92cfbe694412ec66d9d012580a91"
         }
     },
+
     "bin": "arke.exe",
+
     "shortcuts": [
         [
             "arke.exe",
             "Arke"
         ]
     ],
+
+    "notes": [
+        "Arke settings are stored in %APPDATA%\\Arke and redirected to Scoop's persist directory.",
+        "The search index, logs and downloaded updates in %LOCALAPPDATA%\\Arke are not persisted.",
+        "Before updating, completely exit Arke to avoid file-locking issues.",
+        "Disable automatic updates in Settings → About and updates. Use Scoop to manage versions.",
+        "Update with: scoop update arke",
+        "Arke 的设置存储在 %APPDATA%\\Arke 中，并重定向到 Scoop 的 persist 目录。",
+        "%LOCALAPPDATA%\\Arke 中的搜索索引、日志和已下载的更新不会被持久化保存。",
+        "更新前，请完全退出 Arke，以避免文件锁定问题。",
+        "在 设置 → 关于和更新 中禁用自动更新。使用 Scoop 管理版本。",
+        "使用以下命令更新：scoop update arke"
+    ],
+
+    "installer": {
+        "script": [
+            "$targetPath = Join-Path $env:APPDATA 'Arke'",
+            "ensure $persist_dir | Out-Null",
+
+            "if (Test-Path -LiteralPath $targetPath) {",
+            "    $item = Get-Item -LiteralPath $targetPath -Force",
+
+            "    if ($item.LinkType -eq 'Junction') {",
+            "        $actualTarget = [IO.Path]::GetFullPath([string]$item.Target).TrimEnd('\\')",
+            "        $expectedTarget = [IO.Path]::GetFullPath($persist_dir).TrimEnd('\\')",
+            "        if ($actualTarget -ine $expectedTarget) {",
+            "            throw 'Existing Arke Junction points to another location. Please check it manually.'",
+            "        }",
+            "    } else {",
+
+            "        $conflicts = @(Get-ChildItem -LiteralPath $targetPath -Force | Where-Object {",
+            "            Test-Path -LiteralPath (Join-Path $persist_dir $_.Name)",
+            "        })",
+
+            "        if ($conflicts.Count -gt 0) {",
+            "            $names = ($conflicts | ForEach-Object { $_.Name }) -join ', '",
+            "            throw \"Arke configuration migration conflict: $names. Please resolve manually.\"",
+            "        }",
+
+            "        Get-ChildItem -LiteralPath $targetPath -Force | ForEach-Object {",
+            "            Move-Item -LiteralPath $_.FullName -Destination $persist_dir",
+            "        }",
+
+            "        Remove-Item -LiteralPath $targetPath -Force -Recurse",
+            "    }",
+            "}",
+
+            "if (-not (Test-Path -LiteralPath $targetPath)) {",
+            "    New-Item -ItemType Junction -Path $targetPath -Target $persist_dir | Out-Null",
+            "}"
+        ]
+    },
+
     "pre_uninstall": [
         "if ($cmd -eq 'uninstall') {",
-        "    $arkeArgs = @('--uninstall', '--quiet')",
+        "    $arkeArgs = @('--uninstall', '--quiet', '--keep-settings')",
         "    $scope = if ($global) { ' --global' } else { '' }",
         "    $retry = \"scoop uninstall arke$scope\"",
-        "    if ($purge) { $retry += ' --purge' } else { $arkeArgs += '--keep-settings' }",
+        "    if ($purge) { $retry += ' --purge' }",
         "    $arke = Start-Process \"$dir\\arke.exe\" -ArgumentList $arkeArgs -Wait -PassThru",
         "    if ($arke.ExitCode -ne 0) {",
         "        warn 'Arke could not undo everything it set up (for example the search service, if its administrator prompt was declined).'",
@@ -34,7 +89,25 @@
         "    }",
         "}"
     ],
+
+    "uninstaller": {
+        "script": [
+            "$targetPath = Join-Path $env:APPDATA 'Arke'",
+            "if (Test-Path -LiteralPath $targetPath) {",
+            "    $item = Get-Item -LiteralPath $targetPath -Force",
+            "    if ($item.LinkType -eq 'Junction') {",
+            "        $actualTarget = [IO.Path]::GetFullPath([string]$item.Target).TrimEnd('\\')",
+            "        $expectedTarget = [IO.Path]::GetFullPath($persist_dir).TrimEnd('\\')",
+            "        if ($actualTarget -ieq $expectedTarget) {",
+            "            Remove-Item -LiteralPath $targetPath -Force",
+            "        }",
+            "    }",
+            "}"
+        ]
+    },
+
     "checkver": "github",
+
     "autoupdate": {
         "architecture": {
             "64bit": {

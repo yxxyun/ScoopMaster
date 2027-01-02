@@ -1,14 +1,14 @@
 {
     "version": "0.1.94",
-    "description": "Blazing fast native email client (Gmail, Outlook/Microsoft 365, IMAP, JMAP) written in Rust and drawn on the GPU with GPUI, storing mail locally and working offline",
+    "description": "A native email client for macOS, Windows and Linux, written in Rust and drawn on the GPU with GPUI.",
     "homepage": "https://nimbra.me",
-    "license": "MIT",
-    "suggest": {
-        "Microsoft Edge WebView2": "extras/webview2"
+    "license": "GPL-3.0-or-later",
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/nimbra-mail/desktop/releases/download/v0.1.94/Nimbra-Portable-0.1.94.zip",
+            "hash": "25bf5af9c9ea7abcea5d3bfd83348bbd25c35229586f0b507e11edec28bfd874"
+        }
     },
-    "url": "https://github.com/nimbra-mail/desktop/releases/download/v0.1.94/Nimbra-Setup-0.1.94.exe",
-    "hash": "63584b8cb13bbdfce304db4d2f4a95991c2ba061529773fe1d0089e7928b72f7",
-    "innosetup": true,
     "bin": [
         "nimbra.exe",
         "nimbra-mcp.exe"
@@ -19,17 +19,35 @@
             "Nimbra"
         ]
     ],
+    "persist": [
+        "Data",
+        "Cache",
+        "portable"
+    ],
+    "pre_install": [
+        "if (!(Test-Path \"$dir\\Data\")) { New-Item -ItemType Directory -Path \"$dir\\Data\" -Force | Out-Null }",
+        "if (!(Test-Path \"$dir\\Cache\")) { New-Item -ItemType Directory -Path \"$dir\\Cache\" -Force | Out-Null }"
+    ],
+    "env_set": {
+        "NIMBRA_HOME": "$persist_dir\\Data"
+    },
+    "notes": [
+        "The bundled 'portable' marker file puts Nimbra into portable mode, so settings, mail store and cache stay in Data\\ and Cache\\ inside this folder (NIMBRA_HOME points the data directory there). Without the marker, Nimbra would use %APPDATA%\\Nimbra and %LOCALAPPDATA%\\Nimbra\\Cache instead.",
+        "Generated credentials and the encrypted key are stored in Data\\; back up this directory before upgrading.",
+        "Nimbra also ships its own Windows updater feed (latest-windows.json, Ed25519 signed); this manifest updates via Scoop autoupdate."
+    ],
     "checkver": {
         "github": "https://github.com/nimbra-mail/desktop"
     },
     "autoupdate": {
-        "url": "https://github.com/nimbra-mail/desktop/releases/download/v$version/Nimbra-Setup-$version.exe"
-    },
-    "notes": [
-        "Upstream only ships an Inno Setup installer; scoop extracts the program files automatically (innosetup mode) without running the installer, writing the registry or needing UAC. Shortcuts are created by scoop.",
-        "Mail and settings live in %APPDATA%\\Nimbra (outside the app directory), so no persist is needed.",
-        "Update with 'scoop update nimbra'. Nimbra's built-in updater does not apply to a scoop install: it only updates a copy that has the Inno uninstaller (unins000.exe) beside nimbra.exe, which the scoop layout does not have.",
-        "Nimbra writes its own HKCU entries on first start (the nimbra: toast link, its AppUserModelId for toasts and the taskbar, and the optional open-at-login Run value); scoop uninstall does not remove them.",
-        "For AI assistants that speak MCP (Claude, Cursor, VS Code, ...): 'nimbra-mcp' is on PATH as a stdio MCP server. Turn it on in Settings > Assistants MCP and allow the assistant in Nimbra when it first connects."
-    ]
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/nimbra-mail/desktop/releases/download/v$version/Nimbra-Portable-$version.zip"
+            }
+        },
+        "hash": {
+            "url": "$baseurl/SHA256SUMS.txt",
+            "find": "$basename"
+        }
+    }
 }

@@ -3,29 +3,13 @@
     "description": "The official client for China Mobile 139 Cloud and 139 Email",
     "homepage": "https://c.139.com/",
     "license": "Proprietary",
-    "hash": "45504a2166eaae1a8bc05082a5c729572f2d98f90f13e26835a29987ae386a3d",
+    "notes": [
+        "Login state and sync databases are persisted across updates.",
+        "Turn off in-app auto-update if offered and update with 'scoop update mcloud'; a self-update can desync from Scoop or clash with the persisted databases.",
+        "Quit the client (including tray) before updating so sync databases are checkpointed. The virtual-drive component may ask for administrator rights on first use."
+    ],
     "url": "https://yun.mcloud.139.com/mCloudPc/v8102/mCloud-8.10.2-001.exe#/dl.7z",
-    "installer": {
-        "script": [
-            "Remove-Item -Force -Recurse \"$dir\\*\" -Exclude \"app.7z\"",
-            "Expand-7zipArchive \"$dir\\app.7z\" \"$dir\"",
-            "Remove-Item \"$dir\\app.7z\""
-        ]
-    },
-    "persist": [
-        "clouddb.db",
-        "cloudbackupdb.db",
-        "mountservicedb.db",
-        "syncclouddb.db",
-        "accountdb.db",
-        "config"
-    ],
-    "shortcuts": [
-        [
-            "mCloud.exe",
-            "中国移动云盘"
-        ]
-    ],
+    "hash": "45504a2166eaae1a8bc05082a5c729572f2d98f90f13e26835a29987ae386a3d",
     "pre_install": [
         "function New-PersistFile([String] $path) {",
         "    if (!(Test-Path $path) -or !(Get-Item $path).Length) {",
@@ -38,10 +22,33 @@
         "New-PersistFile \"$persist_dir\\syncclouddb.db\"",
         "New-PersistFile \"$persist_dir\\accountdb.db\""
     ],
+    "installer": {
+        "script": [
+            "Remove-Item -Force -Recurse \"$dir\\*\" -Exclude \"app.7z\"",
+            "Expand-7zipArchive \"$dir\\app.7z\" \"$dir\"",
+            "Remove-Item \"$dir\\app.7z\""
+        ]
+    },
     "pre_uninstall": [
-        "$bucket = $install.bucket",
-        ". \"$bucketsdir\\$bucket\\bin\\utils.ps1\"",
-        "Stop-App"
+        "$proc = Get-Process mCloud -ErrorAction SilentlyContinue",
+        "if ($proc) {",
+        "    $proc.CloseMainWindow() | Out-Null",
+        "    if (!$proc.WaitForExit(10000)) { $proc | Stop-Process -Force }",
+        "}"
+    ],
+    "shortcuts": [
+        [
+            "mCloud.exe",
+            "中国移动云盘"
+        ]
+    ],
+    "persist": [
+        "clouddb.db",
+        "cloudbackupdb.db",
+        "mountservicedb.db",
+        "syncclouddb.db",
+        "accountdb.db",
+        "config"
     ],
     "checkver": {
         "script": "(Invoke-WebRequest -UseBasicParsing -Uri 'https://yun.139.com/platformInfo/advertapi/adv-filter/adv-filter/AdInfoFilter/getAdInfos' -Method Post -ContentType 'application/json' -Body '{\"adpostid\": 2016}' -TimeoutSec 10).Content",

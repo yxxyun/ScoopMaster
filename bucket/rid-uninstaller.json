@@ -1,43 +1,62 @@
 {
-    "version": "0.3.11",
-    "description": "Windows uninstaller with evidence-based leftover review, quarantine, and restore support.",
+    "version": "0.3.12",
+    "description": "Open-source Windows uninstaller: removes programs with their leftovers, shows why each leftover was found, and can restore whatever it deleted. Rust + Tauri.",
     "homepage": "https://github.com/Buggo404/RID-Uninstaller",
-    "license": "MIT",
+    "license": {
+        "identifier": "MIT license",
+        "url": "https://github.com/Buggo404/RID-Uninstaller#MIT-1-ov-file"
+    },
     "architecture": {
         "64bit": {
-            "url": "https://github.com/Buggo404/RID-Uninstaller/releases/download/v0.3.11/RID-Uninstaller-0.3.11-portable.zip",
-            "hash": "15336e0582ad5109f2052c395f1c651ba0b9a51b5f0219afa881aa7efcee6393"
+            "url": "https://github.com/Buggo404/RID-Uninstaller/releases/download/v0.3.12/RID-Uninstaller-0.3.12-setup.exe#/dl.7z",
+            "hash": "21a920ebfa516c6b5f6493006fea3c6a1c385f6ba92322f32f79bc8aee6864fc"
         }
     },
-    "persist": "data",
+    "pre_install": "Remove-Item \"$dir\\`$*\", \"$dir\\uninst*\" -Force -Recurse",
+    "installer": {
+        "script": [
+            "# handle runtime cache",
+            "Import-Module $(Join-Path $(Find-BucketDirectory -Root -Name apps) scripts/AppsUtils.psm1)",
+            "Mount-ExternalRuntimeData -Source \"$persist_dir\\appdata\\com.rid.uninstaller\" -Target \"$env:LOCALAPPDATA\\com.rid.uninstaller\"",
+            "Mount-ExternalRuntimeData -Source \"$persist_dir\\appdata\\Rid Uninstaller\" -Target \"$env:LOCALAPPDATA\\Rid Uninstaller\"",
+            "Mount-ExternalRuntimeData -Source \"$persist_dir\\userdata\\Rid Uninstaller\" -Target \"$env:APPDATA\\Rid Uninstaller\"",
+            "Remove-Module -Name AppsUtils"
+        ]
+    },
+    "uninstaller": {
+        "script": [
+            "Import-Module $(Join-Path $(Find-BucketDirectory -Root -Name apps) scripts/AppsUtils.psm1)",
+            "Dismount-ExternalRuntimeData -Target \"$env:LOCALAPPDATA\\com.rid.uninstaller\"",
+            "Dismount-ExternalRuntimeData -Target \"$env:LOCALAPPDATA\\Rid Uninstaller\"",
+            "Dismount-ExternalRuntimeData -Target \"$env:APPDATA\\Rid Uninstaller\"",
+            "Remove-Module -Name AppsUtils"
+        ]
+    },
     "bin": [
         [
-            "rid.exe",
-            "rid"
+            "Rid Uninstaller.exe",
+            "RidUninstaller"
         ]
     ],
     "shortcuts": [
         [
             "Rid Uninstaller.exe",
-            "RID Uninstaller"
+            "RidUninstaller"
         ]
     ],
     "checkver": {
-        "url": "https://api.github.com/repos/Buggo404/RID-Uninstaller/releases/latest",
-        "jsonpath": "$.tag_name",
-        "regex": "^v(?<version>[\\d.]+)$"
+        "github": "https://api.github.com/repos/Buggo404/RID-Uninstaller/releases",
+        "jp": "$[0].tag_name",
+        "regex": "v([\\d.]+)"
     },
     "autoupdate": {
         "architecture": {
             "64bit": {
-                "url": "https://github.com/Buggo404/RID-Uninstaller/releases/download/v$version/RID-Uninstaller-$version-portable.zip",
-                "hash": {
-                    "url": "https://api.github.com/repos/Buggo404/RID-Uninstaller/releases/latest",
-                    "jsonpath": "$.assets[?(@.name == 'RID-Uninstaller-$version-portable.zip')].digest",
-                    "regex": "^sha256:([a-fA-F0-9]{64})$"
-                }
+                "url": "https://github.com/Buggo404/RID-Uninstaller/releases/download/v$version/RID-Uninstaller-$version-setup.exe#/dl.7z"
             }
+        },
+        "hash": {
+            "url": "$baseurl/SHA256SUMS.txt"
         }
-    },
-    "notes": "Requires Microsoft Edge WebView2 Runtime."
+    }
 }

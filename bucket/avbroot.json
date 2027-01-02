@@ -1,0 +1,61 @@
+{
+    "version": "3.41.1",
+    "description": "Inspect, patch, sign and verify Android A/B OTA packages and Android Verified Boot images.",
+    "homepage": "https://github.com/chenxiaolong/avbroot",
+    "license": {
+        "identifier": "GPL-3.0-only",
+        "url": "https://github.com/chenxiaolong/avbroot/blob/HEAD/LICENSE"
+    },
+    "notes": "Keep private signing keys and firmware files outside the Scoop app directory. Back up your keys securely.",
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/chenxiaolong/avbroot/releases/download/v3.41.1/avbroot-3.41.1-x86_64-pc-windows-msvc.zip",
+            "hash": "dd3cf286c3fa6ce0a0189b21db0402f001de0f2ec4cbb36a1ea32ca6067cd3d7"
+        },
+        "arm64": {
+            "url": "https://github.com/chenxiaolong/avbroot/releases/download/v3.41.1/avbroot-3.41.1-aarch64-pc-windows-msvc.zip",
+            "hash": "44352f6bd009fc508c424723da560174c50be55c19a29cd2e5a36be288477b16"
+        }
+    },
+    "pre_install": [
+        "if ($cmd -eq 'install') {",
+        "  $bucketDir = if ($bucket) { Find-BucketDirectory -Name $bucket -Root } else { $null }",
+        "  $finder = if ($bucketDir) { Join-Path $bucketDir 'scripts\\common\\Find-CommandConflict.ps1' } else { $null }",
+        "  if ($finder -and (Test-Path -LiteralPath $finder)) {",
+        "    $found = @(& $finder -App $app -Command 'avbroot' -ShimDir \"$scoopdir\\shims\", \"$globaldir\\shims\")",
+        "    $owner = $found | Where-Object Kind -eq 'Scoop' | Select-Object -First 1",
+        "    if ($owner) {",
+        "      error \"The Scoop shim for avbroot belongs to $($owner.Owner). Resolve the conflict before retrying. Scoop keeps the download cached. Run 'scoop uninstall avbroot' or retry installation to clean up the extracted files.\"",
+        "      break",
+        "    }",
+        "    foreach ($copy in @($found | Where-Object Kind -eq 'Outside')) {",
+        "      $where = $copy.Path -replace [regex]::Escape($env:USERPROFILE), '%USERPROFILE%'",
+        "      warn \"Another avbroot is on PATH at $where. The first matching command wins.\"",
+        "    }",
+        "  }",
+        "}",
+        "$lines = @('@ECHO OFF', 'ECHO avbroot - inspect and sign Android OTA packages and AVB images.', '\"%~dp0avbroot.exe\" --help', 'PAUSE')",
+        "[IO.File]::WriteAllText((Join-Path $dir 'avbroot.cmd'), ($lines -join \"`r`n\") + \"`r`n\", [Text.Encoding]::ASCII)"
+    ],
+    "bin": "avbroot.exe",
+    "shortcuts": [
+        [
+            "avbroot.cmd",
+            "avbroot"
+        ]
+    ],
+    "checkver": "github",
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/chenxiaolong/avbroot/releases/download/v$version/avbroot-$version-x86_64-pc-windows-msvc.zip"
+            },
+            "arm64": {
+                "url": "https://github.com/chenxiaolong/avbroot/releases/download/v$version/avbroot-$version-aarch64-pc-windows-msvc.zip"
+            }
+        },
+        "hash": {
+            "mode": "github"
+        }
+    }
+}
