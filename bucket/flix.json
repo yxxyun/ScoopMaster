@@ -10,24 +10,27 @@
             "hash": "c5b399d311b1114df0f9412a6bae0cc2cb5de1c909ed7b778e896d84fbf16b5e"
         }
     },
-    "pre_install": [
-        ". \"$bucketsdir\\$bucket\\scripts\\utils.ps1\"",
-        "New-PersistDirectory \"$env:APPDATA\\com.ifreedomer\\flix\" \"$persist_dir\\AppData\" -Migrate"
-    ],
     "shortcuts": [
         [
             "flix.exe",
             "..\\Flix"
         ]
     ],
-    "uninstaller": {
-        "script": [
-            "$bucket = $install.bucket",
-            ". \"$bucketsdir\\$bucket\\scripts\\utils.ps1\"",
-            "Remove-Junction \"$env:APPDATA\\com.ifreedomer\\flix\"",
-            "Remove-EmptyDirectory \"$env:APPDATA\\com.ifreedomer\""
-        ]
-    },
+    "post_uninstall": [
+        "if ($purge) {",
+        "    $dataDir = \"$env:APPDATA\\com.ifreedomer\\flix\"",
+        "    $item = Get-Item -LiteralPath $dataDir -Force -ErrorAction SilentlyContinue",
+        "    if ($null -ne $item) {",
+        "        if ($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) { $item.Delete() }",
+        "        else { Remove-Item -LiteralPath $dataDir -Recurse -Force -ErrorAction SilentlyContinue }",
+        "    }",
+        "    $parent = \"$env:APPDATA\\com.ifreedomer\"",
+        "    $pItem = Get-Item -LiteralPath $parent -Force -ErrorAction SilentlyContinue",
+        "    if ($null -ne $pItem -and $pItem.PSIsContainer -and -not ($pItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -and -not (Get-ChildItem -LiteralPath $parent -Force -ErrorAction SilentlyContinue | Select-Object -First 1)) {",
+        "        Remove-Item -LiteralPath $parent -Force -ErrorAction SilentlyContinue",
+        "    }",
+        "}"
+    ],
     "checkver": {
         "url": "https://github.com/Tobiichi-Origuchi/flix-pkg/releases.atom",
         "regex": "/releases/tag/windows-v(?<version>[\\d.]+)"

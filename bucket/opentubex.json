@@ -31,17 +31,22 @@
     ],
     "uninstaller": {
         "script": [
-            "$bucket = $install.bucket",
-            ". \"$bucketsdir\\$bucket\\scripts\\utils.ps1\"",
-            "Remove-Junction \"$env:APPDATA\\OpenTubeX\""
+            "if ($cmd -eq 'uninstall') {",
+            "    $bucket = $install.bucket",
+            "    if ($bucket -and (Test-Path -LiteralPath \"$bucketsdir\\$bucket\\scripts\\utils.ps1\" -PathType Leaf)) {",
+            "        . \"$bucketsdir\\$bucket\\scripts\\utils.ps1\"",
+            "        Remove-Junction \"$env:APPDATA\\OpenTubeX\" \"$persist_dir\\AppData\"",
+            "    }",
+            "}"
         ]
     },
     "post_uninstall": [
         "if ($cmd -eq 'uninstall') {",
+        "    $appPrefix = (Split-Path -Path $dir -Parent).TrimEnd('\\') + '\\'",
         "    $key = 'HKCU:\\Software\\Classes\\opentubex'",
         "    $command = (Get-ItemProperty -LiteralPath \"$key\\shell\\open\\command\" -ErrorAction Ignore).'(default)'",
-        "    if ($command -like \"*$([WildcardPattern]::Escape((Split-Path $dir)))\\*\") {",
-        "        Remove-Item -LiteralPath $key -Recurse -Force",
+        "    if ($command -is [string] -and $command.Trim().TrimStart('\"').StartsWith($appPrefix, [System.StringComparison]::OrdinalIgnoreCase)) {",
+        "        Remove-Item -LiteralPath $key -Recurse -Force -ErrorAction Ignore",
         "    }",
         "}"
     ],

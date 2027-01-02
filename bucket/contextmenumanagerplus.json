@@ -1,68 +1,54 @@
 {
     "version": "1.9.2",
-    "description": "Context Menu Manager Plus 是一个强大的实用程序，它可帮助您管理 Windows 上的右键菜单",
+    "description": "Context Menu Manager Plus - Windows 右键菜单管理工具，支持传统菜单管理、Win11 新菜单管理、Shell Extension 探测等功能 | A Windows context menu management tool",
     "homepage": "https://github.com/PLFJY/ContextMenuMgr",
     "license": {
-        "identifier": "GPL-3.0 license",
-        "url": "https://github.com/PLFJY/ContextMenuMgr#GPL-3.0-1-ov-file"
+        "identifier": "GPL-3.0-only",
+        "url": "https://github.com/PLFJY/ContextMenuMgr/blob/main/LICENSE"
     },
     "architecture": {
         "64bit": {
-            "url": "https://github.com/PLFJY/ContextMenuMgr/releases/download/v1.9.2/ContextMenuMgrPlus-1.9.2-x64-self-contained-Setup.exe",
-            "hash": "4eef5aedd9dd898808c0035062d61ad2a17a3edab5e1fcca531dd79e453053e0"
-        },
-        "32bit": {
-            "url": "https://github.com/PLFJY/ContextMenuMgr/releases/download/v1.9.2/ContextMenuMgrPlus-1.9.2-x86-self-contained-Setup.exe",
-            "hash": "4eef5aedd9dd898808c0035062d61ad2a17a3edab5e1fcca531dd79e453053e0"
-        },
-        "arm64": {
-            "url": "https://github.com/PLFJY/ContextMenuMgr/releases/download/v1.9.2/ContextMenuMgrPlus-1.9.2-arm64-self-contained-Setup.exe",
-            "hash": "4eef5aedd9dd898808c0035062d61ad2a17a3edab5e1fcca531dd79e453053e0"
+            "url": "https://github.com/PLFJY/ContextMenuMgr/releases/download/v1.9.2/ContextMenuMgrPlus-1.9.2-x64-framework-dependent-portable.exe#/ContextMenuManagerPlus.exe",
+            "hash": "9a0f1a38b951084582aed9dadd37da1eb7e4d9d50d50b4740ca33996fcb59dda"
         }
-    },
-    "innosetup": true,
-    "installer": {
-        "script": [
-            "# handle runtime cache",
-            "Import-Module $(Join-Path $(Find-BucketDirectory -Root -Name apps) scripts/AppsUtils.psm1)",
-            "Mount-ExternalRuntimeData -Source \"$persist_dir\\appdata\" -Target \"$env:ProgramData\\ContextMenuMgr\"",
-            "Remove-Module -Name AppsUtils"
-        ]
     },
     "uninstaller": {
         "script": [
-            "Import-Module $(Join-Path $(Find-BucketDirectory -Root -Name apps) scripts/AppsUtils.psm1)",
-            "Dismount-ExternalRuntimeData -Target \"$env:ProgramData\\ContextMenuMgr\"",
-            "Remove-Module -Name AppsUtils"
+            "# 结束进程（终止后等待文件句柄释放，避免文件锁定导致卸载失败）",
+            "Stop-Process -Name ContextMenuManagerPlus -Force -ErrorAction SilentlyContinue",
+            "Start-Sleep -Milliseconds 1500",
+            "# 清理开始菜单快捷方式残留（校验目标路径指向本应用目录，避免误删同名非 Scoop 快捷方式）",
+            "$appDir = Split-Path $dir -Parent",
+            "$shell = New-Object -ComObject WScript.Shell",
+            "@(\"$env:APPDATA\", \"$env:ProgramData\") | ForEach-Object {",
+            "    $lnk = \"$_\\Microsoft\\Windows\\Start Menu\\Programs\\Context Menu Manager Plus.lnk\"",
+            "    if ((Test-Path $lnk) -and ($shell.CreateShortcut($lnk).TargetPath -like \"$appDir\\*\")) {",
+            "        Remove-Item $lnk -Force -ErrorAction SilentlyContinue",
+            "    }",
+            "}"
         ]
     },
-    "bin": "ContextMenuManagerPlus.exe",
     "shortcuts": [
         [
             "ContextMenuManagerPlus.exe",
-            "ContextMenuManagerPlus"
+            "..\\Context Menu Manager Plus"
         ]
     ],
     "checkver": {
-        "github": "https://api.github.com/repos/PLFJY/ContextMenuMgr/releases/latest",
-        "jp": "$.tag_name",
-        "regex": "v([\\d.]+)"
+        "github": "https://github.com/PLFJY/ContextMenuMgr"
     },
     "autoupdate": {
         "architecture": {
             "64bit": {
-                "url": "https://github.com/PLFJY/ContextMenuMgr/releases/download/v$version/ContextMenuMgrPlus-$version-x64-self-contained-Setup.exe"
-            },
-            "32bit": {
-                "url": "https://github.com/PLFJY/ContextMenuMgr/releases/download/v$version/ContextMenuMgrPlus-$version-x86-self-contained-Setup.exe"
-            },
-            "arm64": {
-                "url": "https://github.com/PLFJY/ContextMenuMgr/releases/download/v$version/ContextMenuMgrPlus-$version-arm64-self-contained-Setup.exe"
+                "url": "https://github.com/PLFJY/ContextMenuMgr/releases/download/v$version/ContextMenuMgrPlus-$version-x64-framework-dependent-portable.exe#/ContextMenuManagerPlus.exe"
             }
-        },
-        "hash": {
-            "url": "https://github.com/PLFJY/ContextMenuMgr/releases/latest",
-            "regex": "(?s)$basename.*?$sha256"
         }
-    }
+    },
+    "notes": [
+        "此便携版需要 .NET 10 Desktop Runtime (x64)",
+        "  https://dotnet.microsoft.com/download/dotnet/10.0",
+        "",
+        "设置和菜单状态保存在程序目录下的 Data 文件夹，更新或卸载前请先备份。",
+        "升级后请在首次启动前将旧版本的 Data 文件夹复制到新版本目录。"
+    ]
 }

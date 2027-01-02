@@ -6,7 +6,7 @@
     "notes": [
         "Requires the Microsoft Edge WebView2 Runtime (bundled with Windows 11).",
         "The build is not code signed; if SmartScreen appears, choose 'More info' and then 'Run anyway'.",
-        "Settings and login data are kept in '$persist_dir\\Roaming' and removed by 'scoop uninstall -p'."
+        "Settings and login data are stored under '%APPDATA%\\com.github.molchuan\\cfluxdo' and removed by 'scoop uninstall -p'."
     ],
     "suggest": {
         "Microsoft Edge WebView2": "extras/webview2"
@@ -18,26 +18,12 @@
             "extract_dir": "cfluxdo-1.3.4-windows-x86_64"
         }
     },
-    "installer": {
-        "script": [
-            ". \"$bucketsdir\\$bucket\\scripts\\utils.ps1\"",
-            "New-PersistDirectory \"$env:APPDATA\\com.github.molchuan\\cfluxdo\" \"$persist_dir\\Roaming\" -Migrate"
-        ]
-    },
     "shortcuts": [
         [
             "cfluxdo.exe",
             "CFluxDo"
         ]
     ],
-    "uninstaller": {
-        "script": [
-            "$bucket = $install.bucket",
-            ". \"$bucketsdir\\$bucket\\scripts\\utils.ps1\"",
-            "Remove-Junction \"$env:APPDATA\\com.github.molchuan\\cfluxdo\"",
-            "Remove-EmptyDirectory \"$env:APPDATA\\com.github.molchuan\""
-        ]
-    },
     "post_uninstall": [
         "if ($cmd -eq 'uninstall') {",
         "    $appRoot = \"*$([WildcardPattern]::Escape((Split-Path $dir)))\\*\"",
@@ -45,6 +31,19 @@
         "        $key = \"HKCU:\\Software\\Classes\\$name\"",
         "        $command = (Get-ItemProperty -LiteralPath \"$key\\shell\\open\\command\" -ErrorAction Ignore).'(default)'",
         "        if ($command -like $appRoot) { Remove-Item -LiteralPath $key -Recurse -Force }",
+        "    }",
+        "}",
+        "if ($purge) {",
+        "    $dataDir = \"$env:APPDATA\\com.github.molchuan\\cfluxdo\"",
+        "    $item = Get-Item -LiteralPath $dataDir -Force -ErrorAction SilentlyContinue",
+        "    if ($null -ne $item) {",
+        "        if ($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) { $item.Delete() }",
+        "        else { Remove-Item -LiteralPath $dataDir -Recurse -Force -ErrorAction SilentlyContinue }",
+        "    }",
+        "    $parent = \"$env:APPDATA\\com.github.molchuan\"",
+        "    $pItem = Get-Item -LiteralPath $parent -Force -ErrorAction SilentlyContinue",
+        "    if ($null -ne $pItem -and $pItem.PSIsContainer -and -not ($pItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -and -not (Get-ChildItem -LiteralPath $parent -Force -ErrorAction SilentlyContinue | Select-Object -First 1)) {",
+        "        Remove-Item -LiteralPath $parent -Force -ErrorAction SilentlyContinue",
         "    }",
         "}"
     ],
